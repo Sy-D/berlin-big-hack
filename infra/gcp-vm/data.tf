@@ -90,12 +90,14 @@ resource "google_sql_database_instance" "app" {
   }
 }
 resource "google_sql_database" "app" {
-  name     = "app"
-  instance = google_sql_database_instance.app.name
+  deletion_policy = "ABANDON"
+  name            = "app"
+  instance        = google_sql_database_instance.app.name
 }
 resource "google_sql_user" "iam" {
-  for_each = toset(["app", "migrator"])
-  instance = google_sql_database_instance.app.name
-  name     = trimsuffix(google_service_account.identity[each.key].email, ".gserviceaccount.com")
-  type     = "CLOUD_IAM_SERVICE_ACCOUNT"
+  deletion_policy = "ABANDON"
+  for_each        = toset(["app", "migrator"])
+  instance        = google_sql_database_instance.app.name
+  name            = trimsuffix(google_service_account.identity[each.key].email, ".gserviceaccount.com")
+  type            = "CLOUD_IAM_SERVICE_ACCOUNT"
 }
