@@ -42,7 +42,7 @@ const closeCodes = {
 interface VoiceSocket {
   connect(socket: ServerWebSocket<VoiceSocket>): void;
   message(message: string | Buffer): void;
-  disconnect(code: number): void;
+  disconnect(code: number, reason: string): void;
 }
 
 export type VoiceEnvironment = {
@@ -61,8 +61,8 @@ export function voiceServer<E extends VoiceEnvironment>(app: Hono<E>) {
     message(ws, message) {
       ws.data.message(message);
     },
-    close(ws, code) {
-      ws.data.disconnect(code);
+    close(ws, code, reason) {
+      ws.data.disconnect(code, reason);
     },
   };
   return {
@@ -157,9 +157,10 @@ export async function upgradeVoice(
           browserReason = "invalid_frame";
           session.close();
         },
-        disconnect(code) {
-          if (code === 1009) browserReason = "frame_too_large";
-          if (code === 1006) browserReason = "transport_closed";
+        disconnect(code, closeMessage) {
+          if (code === 1009 || (code === 1006 && closeMessage === "Received too big message"))
+            browserReason = "frame_too_large";
+          else if (code === 1006) browserReason = "transport_closed";
           session.close();
         },
       },

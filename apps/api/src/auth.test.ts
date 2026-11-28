@@ -597,7 +597,8 @@ test("guest voice streams audio and transcript and reserves one slot across mode
   expect(await receiveVoice(socket, () => wire.hooks.message(JSON.stringify(transcript)))).toEqual(
     transcript,
   );
-  wire.hooks.message(JSON.stringify({ type: "end_of_stream" }));
+  const end = { type: "end_of_stream" };
+  expect(await receiveVoice(socket, () => wire.hooks.message(JSON.stringify(end)))).toEqual(end);
   expect(await closed).toMatchObject({ code: 1000, reason: "ok" });
   expect(wire.terminated).toBe(true);
 
@@ -627,13 +628,24 @@ test("full staff can synthesize audio and malformed client data closes the sessi
 });
 
 test("voice enforces the transport message size limit and returns the slot", async () => {
-  const { socket, wire, closed } = await connectVoice("stt", guestProtocols);
-  socket.send("x".repeat(voiceMaxFrameBytes + 1));
-  expect((await closed).code).toBe(1009);
-  await waitForVoice(() => wire.terminated);
+  const log = spyOn(console, "info");
+  try {
+    const { socket, wire, closed } = await connectVoice("stt", guestProtocols);
+    socket.send("x".repeat(voiceMaxFrameBytes + 1));
+    expect((await closed).code).toBe(1009);
+    await waitForVoice(() => wire.terminated);
+    expect(log.mock.calls).toHaveLength(1);
+    expect(JSON.parse(z.string().parse(log.mock.calls[0]?.[0]))).toMatchObject({
+      event: "voice.session",
+      close_reason: "frame_too_large",
+    });
+  } finally {
+    log.mockRestore();
+  }
   const next = await connectVoice("stt", guestProtocols);
   next.socket.close();
   await next.closed;
+  await waitForVoice(() => next.wire.terminated);
 });
 
 test("voice closes expired sessions and sanitizes upstream failures", async () => {
