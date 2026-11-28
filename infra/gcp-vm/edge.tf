@@ -1,5 +1,6 @@
 resource "google_compute_security_policy" "edge" {
   name = "gce-edge"
+  advanced_options_config { json_parsing = "STANDARD" }
   dynamic "rule" {
     for_each = { 1000 = "sqli", 1010 = "xss", 1020 = "lfi", 1030 = "rce" }
     content {
@@ -22,7 +23,7 @@ resource "google_compute_security_policy" "edge" {
       exceed_action  = "deny(429)"
       enforce_on_key = "IP"
       rate_limit_threshold {
-        count        = 120
+        count        = 1000
         interval_sec = 60
       }
     }

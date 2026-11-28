@@ -43,7 +43,7 @@ Confirm HTTP redirects, the HTTPS certificate, response headers, the method limi
 | Control | Implementation | Standard or guidance |
 | --- | --- | --- |
 | Default-deny private ingress, IAP-only administration, NAT, flow logs | network.tf, hosts.tf | CIS Google Cloud Foundations Benchmark, Networking and VMs |
-| TLS 1.2+, managed cert, WAF SQLi/XSS/LFI/RCE rules, throttle 120 requests per IP per minute | edge.tf | OWASP ASVS communications and validation |
+| TLS 1.2+, managed cert, WAF SQLi/XSS/LFI/RCE rules, throttle 1000 requests per IP per minute | edge.tf | OWASP ASVS communications and validation |
 | Shielded Boot, OS Login 2FA, sshd allowlist, audit rules, automatic security updates | hosts.tf, host/common.sh | NIST SP 800-53 IA-2, AU-2, SI-2 |
 | Wazuh enrollment limited to the app IP, host monitoring, IAP-only dashboard | host/manager.sh.tftpl, host/app.sh.tftpl | BSI IT-Grundschutz DER.1 |
 | Loopback publication, remapped namespaces, read-only root, restricted methods and headers | host/app.sh.tftpl, host/Caddyfile | OWASP ASVS configuration |
