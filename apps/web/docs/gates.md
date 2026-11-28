@@ -35,3 +35,14 @@ Playwright 1.65.1. Each temporary change was removed after its run.
 | CSP on the 3D route  | Made the stage fetch a `blob:` URL and rebuilt.                              | Chromium emitted a `securitypolicyviolation`. The proto spec's page fixture found `data-csp-violation` and the test exited 1.           |
 | Lazy 3D chunk budget | Lowered the `3D stage` limit in `scripts/budget.ts` from 150,000 to 100,000. | `bun run budget` exited 1 at 128,571 Brotli bytes.                                                                                      |
 | Accessibility        | None needed: the first run caught a real defect.                             | axe reported `color-contrast` on a toggle button sampled during its colour transition. The transition was removed and the check passed. |
+
+Two defects in the first push were found by these checks and by CI, then fixed:
+
+- The proto spec's page fixture had dropped the scaffold's exemption for the sampled
+  `POST /api/vitals` beacon, so one session in ten failed on its reserved 404. CI caught it on
+  `Web (react-dom)`. With the sampler forced on for the entry script, 8 beacons returned 404 and
+  all 5 proto tests passed.
+- A look could report itself drawn before the canvas had a size, because the size came only from
+  a `ResizeObserver`. A screenshot taken at that moment was blank, about one run in five. The
+  canvases are now sized when the stage is created. The proto spec then passed 30 of 30 runs
+  (`--repeat-each 6`).

@@ -10,11 +10,18 @@ const test = base.extend<{ browserChecks: void }>({
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       page.on("console", (message) => {
-        if (message.type() === "error") errors.push(message.text());
+        if (message.type() === "error" && !message.location().url.endsWith("/api/vitals")) {
+          errors.push(message.text());
+        }
       });
       page.on("response", (response) => {
-        if (response.status() >= 400) {
-          errors.push(`${response.status()} ${new URL(response.url()).pathname}`);
+        const pathname = new URL(response.url()).pathname;
+        // One session in ten sends web vitals. The endpoint is a reserved 404 until the API has it.
+        if (
+          response.status() >= 400 &&
+          !(pathname === "/api/vitals" && response.status() === 404)
+        ) {
+          errors.push(`${response.status()} ${pathname}`);
         }
       });
       await page.addInitScript(() => {

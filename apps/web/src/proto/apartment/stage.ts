@@ -326,7 +326,12 @@ export function createStage(mounts: readonly Mount[], onPick: (asset: AssetId | 
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.shadowMap.type = PCFShadowMap;
-      surfaces.push({ ...mount, renderer, width: 0, height: 0 });
+      // Sized here, not only by the observer below: a cached model can finish parsing before the
+      // observer's first report, and the look must not count as drawn on a canvas with no size.
+      const width = mount.canvas.clientWidth;
+      const height = mount.canvas.clientHeight;
+      renderer.setSize(width, height, false);
+      surfaces.push({ ...mount, renderer, width, height });
     }
   } catch (error) {
     for (const { renderer } of surfaces) renderer.dispose();
