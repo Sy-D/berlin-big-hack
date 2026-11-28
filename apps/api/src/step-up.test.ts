@@ -7,6 +7,7 @@ import { migrateAuth } from "@spare-key/db/migrate";
 import { z } from "zod";
 import { createApp } from "./app";
 import { reservationAccess } from "./reservations";
+import { seedDemo } from "./seed-demo";
 import { staffAuth } from "./staff";
 import type { Channel } from "./verify";
 
@@ -89,6 +90,13 @@ async function wrongCode(otp: ReturnType<typeof createOTP>) {
 }
 const isFull = async (cookie: string) =>
   (await request("/auth/protected", { cookie })).status === 200;
+let phoneSuffix = 10;
+// Distinct German mobile numbers keep the one-active-request-per-number rule out of the way.
+const phonePair = () => ({
+  a: "+491512345" + String(phoneSuffix++).padStart(4, "0"),
+  b: "+491512345" + String(phoneSuffix++).padStart(4, "0"),
+});
+
 async function login(email: string) {
   const response = await request("/auth/login", { data: { email, password } });
   expect(response.status).toBe(200);
@@ -217,4 +225,90 @@ test("setup confirmation locks after ten misses and restaging keeps the lock", a
   const retry = { cookie, data: { code: await restaged.totp() } };
   expect((await request("/auth/setup/totp/confirm", retry)).status).toBe(401);
   expect(await isFull(cookie)).toBe(false);
+});
+
+test("the guest picks the channel but the code always goes to the booked phone", async () => {
+  const phones = phonePair();
+  const { a, b } = await seedDemo(db, phones);
+  const chosen = await request("/guest/step-up/start", {
+    token: a.token,
+    data: { channel: "whatsapp" },
+  });
+  expect(chosen.status).toBe(200);
+  const { id } = z.object({ id: z.uuid() }).parse(await chosen.json());
+  expect(sent.at(-1)).toEqual({ id: expect.any(String), phone: phones.a, channel: "whatsapp" });
+  const booked = await request("/guest/step-up/start", { token: b.token, data: {} });
+  expect(booked.status).toBe(200);
+  expect(sent.at(-1)).toMatchObject({ phone: phones.b, channel: "whatsapp" });
+  const wrong = await request("/guest/verify/key-box", {
+    token: a.token,
+    data: { id, code: "000000" },
+  });
+  expect(wrong.status).toBe(401);
+  expect(await wrong.json()).toEqual({ error: "invalid_factor", attemptsLeft: 2 });
+  const right = await request("/guest/verify/key-box", {
+    token: a.token,
+    data: { id, code: verifyCode },
+  });
+  expect(right.status).toBe(200);
+  expect(await right.json()).toEqual({ keyBoxCode: demoBox });
+});
+
+test("the third wrong guest code reports no attempts left and closes the request", async () => {
+  const { a } = await seedDemo(db, phonePair());
+  const started = await request("/guest/step-up/start", { token: a.token, data: {} });
+  const { id } = z.object({ id: z.uuid() }).parse(await started.json());
+  const attempt = (code: string) =>
+    request("/guest/verify/key-box", { token: a.token, data: { id, code } });
+  const left = [];
+  for (let i = 0; i < 3; i++)
+    left.push(
+      z.object({ attemptsLeft: z.number() }).parse(await (await attempt("000000")).json())
+        .attemptsLeft,
+    );
+  expect(left).toEqual([2, 1, 0]);
+  const closed = await attempt(verifyCode);
+  expect(closed.status).toBe(401);
+  expect(await closed.json()).toEqual({ error: "invalid_factor" });
+});
+
+test("a channel outside the enum or a guest-supplied phone never reaches the provider", async () => {
+  const { a } = await seedDemo(db, phonePair());
+  const count = sent.length;
+  for (const data of [{ channel: "voice" }, { channel: "sms", phone: "+4915199999999" }]) {
+    expect((await request("/guest/step-up/start", { token: a.token, data })).status).toBe(422);
+  }
+  expect(sent.length).toBe(count);
+});
+
+test("the masked phone never contains the booked digits", async () => {
+  const phones = phonePair();
+  const { a, b } = await seedDemo(db, phones);
+  const hint = z.strictObject({ phoneHint: z.string(), channel: z.enum(["sms", "whatsapp"]) });
+  const first = hint.parse(await (await request("/guest/step-up", { token: a.token })).json());
+  expect(first).toEqual({ phoneHint: "+49 •••• " + phones.a.slice(-3), channel: "sms" });
+  const second = hint.parse(await (await request("/guest/step-up", { token: b.token })).json());
+  expect(second.channel).toBe("whatsapp");
+  for (const [{ phoneHint }, phone] of [
+    [first, phones.a],
+    [second, phones.b],
+  ] as const) {
+    const national = phone.slice(3);
+    expect(phoneHint).not.toContain(phone);
+    expect(phoneHint).not.toContain(national);
+    expect(phoneHint.replace(/\D/g, "")).toBe("49" + phone.slice(-3));
+  }
+  expect((await request("/guest/step-up")).status).toBe(401);
+});
+
+test("an expired guest token gets neither the phone hint nor a code", async () => {
+  const { a } = await seedDemo(db, phonePair());
+  await db
+    .update(schema.reservations)
+    .set({ guestTokenExpiresAt: new Date(Date.now() - 1000) })
+    .where(eq(schema.reservations.id, a.id));
+  const count = sent.length;
+  expect((await request("/guest/step-up", { token: a.token })).status).toBe(401);
+  expect((await request("/guest/step-up/start", { token: a.token, data: {} })).status).toBe(401);
+  expect(sent.length).toBe(count);
 });

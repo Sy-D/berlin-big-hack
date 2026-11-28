@@ -20,14 +20,22 @@ import {
   staffTransaction,
   type StaffSession,
 } from "./staff";
-import { challenges, ipBucket, type Binding, type Limits, type Provider } from "./verify";
+import {
+  challenges,
+  ipBucket,
+  maskPhone,
+  type Binding,
+  type Limits,
+  type Provider,
+} from "./verify";
 import { upgradeVoice, voiceRoute, type VoiceEnvironment } from "./voice";
 const cookie = "__Host-sparekey";
 const options = { secure: true, httpOnly: true, sameSite: "Strict" as const, path: "/" };
 const pin = z.string().regex(/^\d{6}$/);
 const verifyInput = z.strictObject({ id: z.uuid(), code: pin });
 const idInput = z.strictObject({ id: z.uuid() });
-const enrollment = z.strictObject({ phone: z.e164(), channel: z.enum(["sms", "whatsapp"]) });
+const channel = z.enum(["sms", "whatsapp"]);
+const enrollment = z.strictObject({ phone: z.e164(), channel });
 export interface GuestAccess {
   resolve(token: string): Promise<z.infer<typeof guestReservation> | null>;
   keyBox(
@@ -240,23 +248,24 @@ export function createApp(config: Config) {
   app.post("/auth/verify/phone", async (c) => {
     const { id, code } = await input(c, verifyInput);
     const finish = await verify.check(id, await withStaff(c, staffBinding), code);
-    return rotate(
-      c,
-      await withStaff(c, async (tx, s) => {
-        const b = await staffBinding(tx, s);
-        if (!finish) return null;
-        if (!(await finish(tx, b))) {
-          await staff.recordFailure(tx, s.userId);
-          return null;
-        }
-        await tx
-          .update(schema.twoFactor)
-          .set({ lockedUntil: null, failedVerificationCount: 0 })
-          .where(eq(schema.twoFactor.userId, s.userId));
-        await tx.delete(schema.staffSession).where(eq(schema.staffSession.id, s.id));
-        return issue(tx, s.userId, "full");
-      }),
-    );
+    let attemptsLeft: number | undefined;
+    const token = await withStaff(c, async (tx, s) => {
+      const b = await staffBinding(tx, s);
+      if (!finish) return null;
+      const verdict = await finish(tx, b);
+      if (!verdict.verified) {
+        attemptsLeft = verdict.attemptsLeft;
+        await staff.recordFailure(tx, s.userId);
+        return null;
+      }
+      await tx
+        .update(schema.twoFactor)
+        .set({ lockedUntil: null, failedVerificationCount: 0 })
+        .where(eq(schema.twoFactor.userId, s.userId));
+      await tx.delete(schema.staffSession).where(eq(schema.staffSession.id, s.id));
+      return issue(tx, s.userId, "full");
+    });
+    return rotate(c, token, attemptsLeft);
   });
   app.post("/auth/enroll/phone", async (c) => {
     const data = await input(c, enrollment);
@@ -275,7 +284,7 @@ export function createApp(config: Config) {
     const finish = await verify.check(id, binding, code);
     if (!finish) return c.body(null, 401);
     const ok = await withStaff(c, async (tx, s) => {
-      if (!(await finish(tx, enrollBinding(s, data)))) return false;
+      if (!(await finish(tx, enrollBinding(s, data))).verified) return false;
       await tx
         .insert(schema.phoneFactor)
         .values({ userId: s.userId, ...data })
@@ -311,9 +320,15 @@ export function createApp(config: Config) {
       channel: reservation.channel,
     };
   }
+  // The guest picks how the code travels. The destination is always the booked phone.
+  app.get("/guest/step-up", async (c) => {
+    const { reservation } = await resolveGuest(c, config.guest);
+    return c.json({ phoneHint: maskPhone(reservation.phone), channel: reservation.channel });
+  });
   app.post("/guest/step-up/start", async (c) => {
-    await input(c, z.strictObject({}));
-    return c.json({ id: await verify.start(await guest(c), ip(c)) });
+    const body = await input(c, z.strictObject({ channel: channel.optional() }));
+    const b = await guest(c);
+    return c.json({ id: await verify.start({ ...b, channel: body.channel ?? b.channel }, ip(c)) });
   });
   app.post("/guest/step-up/cancel", async (c) => {
     const { id } = await input(c, idInput);
@@ -323,11 +338,14 @@ export function createApp(config: Config) {
     const { id, code } = await input(c, verifyInput),
       b = await guest(c);
     const finish = await verify.check(id, b, code);
-    if (!finish) return c.json({ error: "invalid_factor" }, 401);
-    const key = await db.transaction(async (tx) =>
-      (await finish(tx, b)) ? config.guest.keyBox(b, tx) : undefined,
-    );
-    if (key === undefined) return c.json({ error: "invalid_factor" }, 401);
+    if (!finish) return rejected(c);
+    const { key, attemptsLeft } = await db.transaction(async (tx) => {
+      const verdict = await finish(tx, b);
+      return verdict.verified
+        ? { key: await config.guest.keyBox(b, tx), attemptsLeft: 0 }
+        : { key: undefined, attemptsLeft: verdict.attemptsLeft };
+    });
+    if (key === undefined) return rejected(c, attemptsLeft);
     if (key === null) throw new HTTPException(404);
     return c.json({ keyBoxCode: key });
   });

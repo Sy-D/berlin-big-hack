@@ -28,6 +28,12 @@ export function vonage(applicationId: string, privateKey: string): Provider {
     cancel: (id) => client.cancel(id),
   };
 }
+// Shows the country code and the last three digits only, for example "+49 •••• 789".
+export function maskPhone(e164: string) {
+  const phone = parsePhoneNumberFromString(e164, { extract: false });
+  const country = phone ? "+" + phone.countryCallingCode + " " : "";
+  return country + "•••• " + e164.slice(-3);
+}
 export function ipBucket(value: string | null) {
   if (!value || !ipaddr.isValid(value)) return "missing";
   const address = ipaddr.process(value);
@@ -42,6 +48,13 @@ export interface Binding {
   purpose: Purpose;
   phone: string;
   channel: Channel;
+}
+// Each challenge closes after this many provider checks, matching Vonage Verify v2.
+export const maxChecks = 3;
+export interface Verdict {
+  verified: boolean;
+  // Checks this challenge still accepts. Zero once it closed, expired or succeeded.
+  attemptsLeft: number;
 }
 export interface Limits {
   account: number;
@@ -144,10 +157,11 @@ export function challenges(
         .returning();
       if (!row?.providerId) return null;
       const ok = await provider.check(row.providerId, code).catch(() => false);
-      return async (tx: Transaction, current: Binding) => {
+      return async (tx: Transaction, current: Binding): Promise<Verdict> => {
+        const open = !ok && row.attempts < maxChecks;
         const updated = await tx
           .update(challenge)
-          .set({ busy: false, active: !ok && row.attempts < 3 })
+          .set({ busy: false, active: open })
           .where(
             and(
               matches(id, current),
@@ -156,7 +170,11 @@ export function challenges(
             ),
           )
           .returning({ id: challenge.id });
-        return ok && updated.length === 1;
+        const settled = updated.length === 1;
+        return {
+          verified: ok && settled,
+          attemptsLeft: open && settled ? maxChecks - row.attempts : 0,
+        };
       };
     },
     async cancel(id: string, b: Binding) {
