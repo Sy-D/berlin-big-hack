@@ -46,7 +46,9 @@ cat >/etc/audit/rules.d/50-host.rules <<'EOF'
 -w /var/log/auth.log -p wa -k auth_log
 EOF
 augenrules --load
-echo 'GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX audit=1"' >/etc/default/grub.d/99-audit.cfg
+cat >/etc/default/grub.d/99-audit.cfg <<'EOF'
+GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX audit=1"
+EOF
 update-grub
 cat >/etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
