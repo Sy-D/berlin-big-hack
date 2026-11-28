@@ -40,7 +40,18 @@ const routes = [
   { template: "/", source: "index", fixtures: false },
   { template: "/units", source: "units.index", fixtures: true },
   { template: "/units/$unitId", source: "units.$unitId", fixtures: true },
+  { template: "/proto/landing-layers", source: "proto.landing-layers", fixtures: false },
 ];
+// Lazy chunks load after the first view. Each gets its own budget line instead of counting as cold JS.
+const lazyChunks = [
+  {
+    route: "/proto/landing-layers",
+    name: "3D chunk JS",
+    key: "src/proto/landing-layers/stage.ts",
+    max: 140_000,
+  },
+];
+const lazyKeys = new Set(["src/chart.tsx", ...lazyChunks.map(({ key }) => key)]);
 
 function routeComponent(source: string) {
   return `src/routes/${source}.tsx?tsr-split=component`;
@@ -71,7 +82,7 @@ function startupAssets(route: (typeof routes)[number], routeOnly: boolean) {
     for (const css of chunk.css) assets.add(css);
     for (const dependency of chunk.imports) visit(dependency);
     for (const dependency of chunk.dynamicImports) {
-      if (dependency === "src/chart.tsx") continue;
+      if (lazyKeys.has(dependency)) continue;
       if (routeChunks.has(dependency) && (routeOnly || dependency !== component)) continue;
       if ((routeOnly || !route.fixtures) && dependency === "../../packages/shared/src/fixtures.ts")
         continue;
@@ -117,4 +128,24 @@ for (const route of routes) {
     process.stdout.write(`${route.template} ${asset}: ${actual} / ${max} Brotli bytes\n`);
     if (actual > max) process.exitCode = 1;
   }
+}
+
+for (const { route: template, name, key, max } of lazyChunks) {
+  const route = routes.find((candidate) => candidate.template === template);
+  if (!route) throw new Error(`Missing route ${template} for lazy chunk ${key}`);
+  const loaded = startupAssets(route, false);
+  const files = new Set<string>();
+  const visited = new Set<string>();
+  const visit = (chunkKey: string) => {
+    if (visited.has(chunkKey)) return;
+    visited.add(chunkKey);
+    const chunk = manifest[chunkKey];
+    if (!chunk) throw new Error(`Missing manifest entry ${chunkKey}`);
+    if (!loaded.has(chunk.file)) files.add(chunk.file);
+    for (const dependency of chunk.imports) visit(dependency);
+  };
+  visit(key);
+  const actual = bytes(files, ".js");
+  process.stdout.write(`${template} ${name}: ${actual} / ${max} Brotli bytes\n`);
+  if (actual > max) process.exitCode = 1;
 }
