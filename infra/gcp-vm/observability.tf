@@ -13,12 +13,12 @@ resource "google_logging_project_bucket_config" "security" {
   location       = "global"
   project        = var.project_id
   bucket_id      = "gce-security"
-  retention_days = 30
+  retention_days = 90
 }
 resource "google_logging_project_sink" "security" {
   name                   = "gce-security"
   destination            = "logging.googleapis.com/${google_logging_project_bucket_config.security.id}"
-  filter                 = "resource.type=(\"gce_instance\" OR \"http_load_balancer\" OR \"cloudsql_database\") OR protoPayload.methodName =~ \"(?i)setiampolicy\""
+  filter                 = "resource.type=(\"gce_instance\" OR \"http_load_balancer\" OR \"cloudsql_database\") OR protoPayload.serviceName=\"secretmanager.googleapis.com\" OR protoPayload.methodName =~ \"(?i)setiampolicy\""
   unique_writer_identity = true
 }
 resource "google_project_iam_audit_config" "secrets" {
