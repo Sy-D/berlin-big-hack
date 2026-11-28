@@ -31,3 +31,24 @@ Login admits 10 attempts per account and 50 per trusted IP bucket per five-minut
 Phone replacement requires the current authenticator so staff can replace a lost phone. Enrollment accepts mobile-only numbers in the configured countries. Review number types before extending enrollment beyond Germany. An abandoned enrollment expires after three minutes. Seeded staff already have an authenticator. Sessions in `enroll_required` cannot use protected routes.
 
 A provider check error consumes one PIN attempt. A failed start counts against the daily send budget and releases the destination for retry.
+
+## Voice WebSocket
+
+Set `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID` and `GRADIUM_BROWSER_ORIGINS` on the API server to enable
+`GET /api/voice/stt` and `GET /api/voice/tts`. The origins are a comma-separated list of exact origins.
+A staff browser connects with its full-session cookie. A guest browser opens the WebSocket with protocols
+`["spare-key.voice.v1", "reservation." + token]`, using the signed booking token from `GuestAccess`.
+The server selects only `spare-key.voice.v1`. Use a token that fits WebSocket subprotocol syntax, such as a
+base64url token or a compact signed JWT. Keep the `Sec-WebSocket-Protocol` request header out of proxy logs.
+
+Wait for the JSON `ready` message. For STT, send `{"type":"audio","audio":"…"}` with base64 mono PCM16
+at 16 kHz and read `text` events. For TTS, send `{"type":"text","text":"…"}` and play the base64 mono
+PCM16 audio at 24 kHz. Finish either stream with `{"type":"end_of_stream"}` and wait for the server's
+`end_of_stream` and normal close. Messages are capped at 16 KiB. The adapter defaults to two sockets
+per staff user or guest reservation and a two-minute TTL, across both modes per API process. Upgrade failures
+include 401 for missing or invalid credentials, 403 for a denied Origin and 429 for exhausted socket slots.
+
+Run the live provider smoke from the repository root with `bun apps/api/scripts/voice-smoke.ts`. Pass
+the absolute path to the repo's `.env` as its first argument when running from a separate worktree.
+The script synthesizes one fixed phrase, resamples its audio and checks that STT returns text. Its output
+includes only status, latency and byte counts.

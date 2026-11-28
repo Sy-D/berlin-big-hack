@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+import type { VoiceAdapter } from "@spare-key/integrations";
 import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { bodyLimit } from "hono/body-limit";
@@ -16,6 +18,7 @@ import {
   type StaffSession,
 } from "./staff";
 import { challenges, ipBucket, type Binding, type Limits, type Provider } from "./verify";
+import { upgradeVoice, voiceRoute, type VoiceEnvironment } from "./voice";
 const cookie = "__Host-sparekey";
 const options = { secure: true, httpOnly: true, sameSite: "Strict" as const, path: "/" };
 const pin = z.string().regex(/^\d{6}$/);
@@ -31,6 +34,9 @@ export interface GuestAccess {
   resolve(token: string): Promise<z.infer<typeof reservation> | null>;
   keyBox(reservationId: string, tx: Transaction): Promise<string>;
 }
+export type ApiEnvironment = VoiceEnvironment & {
+  Variables: { userId: string; errorName: string };
+};
 interface Config {
   db: Database;
   origin: string;
@@ -40,6 +46,7 @@ interface Config {
   guest: GuestAccess;
   limits: Limits;
   countries: readonly string[];
+  voice?: VoiceAdapter;
   screen?: (password: string) => Promise<boolean>;
 }
 async function input<T extends z.ZodType>(c: Context, validator: T) {
@@ -80,7 +87,7 @@ export function createApp(config: Config) {
   const { db, origin } = config,
     staff = staffAuth(db, origin, config.secret, config.screen);
   const verify = challenges(db, config.provider, config.secret, config.countries, config.limits);
-  const app = new Hono<{ Variables: { userId: string; errorName: string } }>();
+  const app = new Hono<ApiEnvironment>();
   app.use("*", async (c, next) => {
     const start = performance.now();
     c.header("Cache-Control", "no-store");
@@ -89,6 +96,20 @@ export function createApp(config: Config) {
     else await next();
     const route = routePath(c, -1),
       status = c.res.status;
+    if (route === voiceRoute) {
+      if (!c.get("voiceUpgraded")) {
+        console.info(
+          JSON.stringify({
+            event: "voice.upgrade_rejected",
+            route,
+            status,
+            user_id_hash: c.get("voiceSubject"),
+            duration_ms: Math.round(performance.now() - start),
+          }),
+        );
+      }
+      return;
+    }
     const event =
       status === 429
         ? route === "/auth/login"
@@ -246,17 +267,35 @@ export function createApp(config: Config) {
     });
     return c.body(null, ok ? 204 : 401);
   });
-  async function guest(c: Context): Promise<Binding> {
-    const token = c.req.header("Authorization")?.match(/^Bearer ([^\s]+)$/)?.[1];
+  async function resolveGuest(token: string | undefined) {
     if (!token) throw new HTTPException(401);
     const data = reservation.safeParse(await config.guest.resolve(token));
     if (!data.success) throw new HTTPException(401);
+    return data.data;
+  }
+  app.get(voiceRoute, (c) =>
+    upgradeVoice(c, config.voice, async (guestToken) => {
+      const token = getCookie(c, cookie);
+      if (!guestToken && !token) throw new HTTPException(401);
+      const subject = guestToken
+        ? "guest:" + (await resolveGuest(guestToken)).reservationId
+        : await staffTransaction(db, token ?? "", async (_tx, s) => {
+            if (s.state !== "full") throw new HTTPException(401);
+            return "staff:" + s.userId;
+          });
+      return createHmac("sha256", config.secret).update(subject).digest("hex");
+    }),
+  );
+  async function guest(c: Context): Promise<Binding> {
+    const token = c.req.header("Authorization")?.match(/^Bearer ([^\s]+)$/)?.[1];
+    if (!token) throw new HTTPException(401);
+    const data = await resolveGuest(token);
     return {
-      subject: data.data.reservationId,
+      subject: data.reservationId,
       sessionId: digest(token),
       purpose: "guest_step_up",
-      phone: data.data.phone,
-      channel: data.data.channel,
+      phone: data.phone,
+      channel: data.channel,
     };
   }
   app.post("/guest/step-up/start", async (c) => {
