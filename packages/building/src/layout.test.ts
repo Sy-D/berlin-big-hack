@@ -1,22 +1,30 @@
 import { expect, test } from "bun:test";
-import { buildBuildingScene, buildingInputSchema, highlight, type BuildingInput } from "./index";
+import {
+  buildBuildingScene,
+  buildingInputSchema,
+  highlight,
+  type AssetPath,
+  type BuildingInput,
+  type CameraPreset,
+  type ExteriorWall,
+  type FloorSlab,
+  type HighlightSelection,
+  type Segment,
+  type UnitNode,
+  type WallSide,
+} from "./index";
 
 const apartment = "apartment";
 const demo: BuildingInput = {
-  building: { id: "demo-building", floors: 4, unitsPerFloor: 2 },
-  units: Array.from({ length: 8 }, (_, index) => {
-    const id = String(index + 1);
-    // The illustrative placement aligns units 4 and 7 in the second column.
-    const position = index < 6 ? index % 2 : 1 - (index % 2);
-    return {
-      id,
-      floor: Math.floor(index / 2),
-      position,
-      templateId: apartment,
-      sharedAssetIds: id === "4" || id === "7" ? ["hot-water"] : [],
-    };
-  }),
-  sharedAssets: [{ id: "hot-water", kind: "riser", units: ["4", "7"] }],
+  building: { id: "demo-building", floors: 3, unitsPerFloor: 3 },
+  units: Array.from({ length: 9 }, (_, index) => ({
+    id: String(index + 1),
+    floor: Math.floor(index / 3),
+    position: index % 3,
+    templateId: apartment,
+    sharedAssetIds: index % 3 === 0 ? ["hot-water"] : [],
+  })),
+  sharedAssets: [{ id: "hot-water", kind: "riser", units: ["1", "4", "7"] }],
 };
 
 test("stacks apartment shells and slabs on the GLB storey pitch and retains empty slots", () => {
@@ -28,7 +36,8 @@ test("stacks apartment shells and slabs on the GLB storey pitch and retains empt
     ],
     sharedAssets: [],
   });
-  const [lower, upper] = scene.units;
+  const [lower, upper]: UnitNode[] = scene.units;
+  const topSlab: FloorSlab | undefined = scene.slabs[7];
 
   expect(scene.units).toHaveLength(2);
   expect(scene.slabs).toHaveLength(8);
@@ -37,33 +46,89 @@ test("stacks apartment shells and slabs on the GLB storey pitch and retains empt
   expect(scene.bounds.min).toEqual([-0.2, -0.25, -6.2]);
   expect(scene.bounds.max[0]).toBeCloseTo(47.2);
   expect(scene.bounds.max[1]).toBe(21.75);
-  expect(scene.slabs[7]?.bounds.min[1]).toBe(19);
-  expect(scene.slabs[7]?.bounds.max[1]).toBe(19.25);
+  expect(topSlab?.bounds.min[1]).toBe(19);
+  expect(topSlab?.bounds.max[1]).toBe(19.23);
   expect(upper?.camera.target).toEqual([43.25, 20.375, -3]);
   expect(scene.overviewCamera.frameWidth).toBeGreaterThan(upper?.camera.frameWidth ?? 0);
-  expect(
-    scene.cutaway.walls.filter((wall) => wall.floor === 0 && wall.cut).map((wall) => wall.side),
-  ).toEqual(["south", "west"]);
+
+  const camera: CameraPreset = scene.overviewCamera;
+  for (const x of [scene.bounds.min[0], scene.bounds.max[0]]) {
+    for (const y of [scene.bounds.min[1], scene.bounds.max[1]]) {
+      for (const z of [scene.bounds.min[2], scene.bounds.max[2]]) {
+        const dx = x - camera.target[0];
+        const dy = y - camera.target[1];
+        const dz = z - camera.target[2];
+        const projectedX = (dx + dz) / Math.SQRT2;
+        const projectedY = (dx + 2 * dy - dz) / Math.sqrt(6);
+        expect(Math.abs(projectedX)).toBeLessThanOrEqual(camera.frameWidth / 2);
+        expect(Math.abs(projectedY)).toBeLessThanOrEqual(camera.frameHeight / 2);
+      }
+    }
+  }
 });
 
-test("joins one GLB-height riser segment per floor, including unserved floors", () => {
-  const scene = buildBuildingScene(demo);
-  const riser = scene.sharedAssets[0];
+test("cuts the south, west and party walls and separates every column on each floor", () => {
+  const { cutaway } = buildBuildingScene(demo);
+  const heights = {
+    north: 2.5,
+    east: 2.5,
+    south: 0.3,
+    west: 0.3,
+    party: 0.3,
+  } satisfies Record<WallSide, number>;
+  const partyWalls: ExteriorWall[] = cutaway.walls.filter((wall) => wall.side === "party");
+  expect(cutaway.walls).toHaveLength(18);
+  expect(partyWalls.map(({ nodeId }) => nodeId)).toEqual([
+    "wall:0:party:1",
+    "wall:0:party:2",
+    "wall:1:party:1",
+    "wall:1:party:2",
+    "wall:2:party:1",
+    "wall:2:party:2",
+  ]);
+  for (const [index, { bounds }] of partyWalls.entries()) {
+    expect(bounds.min[0]).toBeCloseTo(index % 2 === 0 ? 7.5 : 15.4);
+    expect(bounds.max[0]).toBeCloseTo(index % 2 === 0 ? 7.9 : 15.8);
+    expect(bounds.min[2]).toBe(-6);
+    expect(bounds.max[2]).toBe(0);
+  }
+  for (const { side, cut, floor, bounds } of cutaway.walls) {
+    expect(cut).toBe(heights[side] === 0.3);
+    expect(bounds.min[1]).toBe(floor * 2.75);
+    expect(bounds.max[1] - bounds.min[1]).toBeCloseTo(heights[side]);
+  }
+});
 
-  expect(riser?.unitIds).toEqual(["4", "7"]);
+test("runs the hot-water riser vertically through demo units 4 and 7", () => {
+  const scene = buildBuildingScene(demo);
+  const riser: AssetPath | undefined = scene.sharedAssets[0];
+
+  expect(riser?.unitIds).toEqual(["1", "4", "7"]);
   expect(riser?.segments.map(({ start, end }) => [start[1], end[1]])).toEqual([
     [-0.25, 2.5],
     [2.5, 5.25],
     [5.25, 8],
-    [8, 10.75],
   ]);
   expect(riser?.segments.map(({ start, end }) => [start[0], start[2], end[0], end[2]])).toEqual(
-    Array.from({ length: 4 }, () => [13.5, -5.92, 13.5, -5.92]),
+    Array.from({ length: 3 }, () => [5.6, -5.92, 5.6, -5.92]),
   );
   expect(riser?.branches).toEqual([]);
+  for (const id of ["4", "7"]) {
+    const unit = scene.units.find(({ unitId }) => unitId === id);
+    const segment: Segment | undefined = riser?.segments.find(({ floor }) => floor === unit?.floor);
+    if (!unit || !segment) throw new Error(`Missing riser segment for unit ${id}`);
+
+    expect(segment.center).toEqual([5.6, unit.transform.position[1] + 1.125, -5.92]);
+    expect(segment.center[0]).toBeGreaterThan(unit.bounds.min[0]);
+    expect(segment.center[0]).toBeLessThan(unit.bounds.max[0]);
+    expect(segment.center[2]).toBeGreaterThan(unit.bounds.min[2]);
+    expect(segment.center[2]).toBeLessThan(unit.bounds.max[2]);
+    expect(segment.start[1]).toBe(unit.bounds.min[1]);
+    expect(segment.end[1]).toBe(unit.bounds.max[1]);
+  }
 });
 
-test("routes shared assets to another column and lights the ticket selection", () => {
+test("routes the uplink from the documented utility chase and lights the ticket selection", async () => {
   const input: BuildingInput = {
     building: { id: "wide", floors: 3, unitsPerFloor: 3 },
     units: [
@@ -75,8 +140,10 @@ test("routes shared assets to another column and lights the ticket selection", (
   };
   const scene = buildBuildingScene(input);
   const asset = scene.sharedAssets[0];
+  const readme = await Bun.file(new URL("../README.md", import.meta.url)).text();
 
   expect(asset?.segments).toHaveLength(2);
+  expect(readme).toContain(`bathroom utility chase at local x = ${asset?.segments[0]?.start[0]} m`);
   expect(asset?.branches.map((branch) => branch.unitId)).toEqual(["c", "b"]);
   expect(asset?.branches[0]?.start).toEqual([5.95, 2.75, -5.92]);
   expect(asset?.branches[0]?.end[0]).toBeCloseTo(13.85);
@@ -94,19 +161,33 @@ test("routes shared assets to another column and lights the ticket selection", (
   expect(highlight(scene, { unitIds: ["b"], sharedAssetIds: [] })).toEqual(["unit:b"]);
 });
 
-test("produces the same demo scene after reordering input and lights units 4 and 7", () => {
-  const scene = buildBuildingScene(demo);
-  const selection = highlight(scene, { unitIds: ["7", "4"], sharedAssetIds: ["hot-water"] });
+test("produces the same scene after reordering units, assets and asset members", () => {
+  const input: BuildingInput = {
+    ...demo,
+    units: demo.units.map((unit) =>
+      unit.id === "1" ? { ...unit, sharedAssetIds: ["hot-water", "internet"] } : unit,
+    ),
+    sharedAssets: [{ id: "internet", kind: "uplink", units: ["1"] }, ...demo.sharedAssets],
+  };
+  const scene = buildBuildingScene(input);
+
+  expect(scene.sharedAssets.map(({ assetId }) => assetId)).toEqual(["hot-water", "internet"]);
   expect(scene).toEqual(
     buildBuildingScene({
-      ...demo,
-      units: demo.units.toReversed(),
-      sharedAssets: demo.sharedAssets.map((asset) => ({
+      ...input,
+      units: input.units.toReversed(),
+      sharedAssets: input.sharedAssets.toReversed().map((asset) => ({
         ...asset,
         units: asset.units.toReversed(),
       })),
     }),
   );
+});
+
+test("lights units 4 and 7 and the hot-water riser in the demo scene", () => {
+  const scene = buildBuildingScene(demo);
+  const ticket: HighlightSelection = { unitIds: ["7", "4"], sharedAssetIds: ["hot-water"] };
+  const selection = highlight(scene, ticket);
   expect({
     bounds: scene.bounds,
     units: scene.units.map((unit) =>
@@ -143,14 +224,37 @@ test("rejects invalid dimensions, duplicate placements and inconsistent asset li
   const invalidInputs: BuildingInput[] = [
     { ...demo, building: { ...demo.building, floors: 0 } },
     { ...demo, building: { ...demo.building, floors: 9 } },
-    { ...demo, building: { ...demo.building, floors: 3 } },
+    { ...demo, building: { ...demo.building, floors: 2 } },
     { ...demo, building: { ...demo.building, unitsPerFloor: 7 } },
     { ...demo, building: { ...demo.building, unitsPerFloor: 1 } },
     { ...demo, units: [...demo.units, { ...unit, id: "collision" }] },
-    { ...demo, units: [...demo.units, { ...unit, floor: 3, position: 0.5 }] },
     { ...demo, sharedAssets: [] },
-    { ...demo, sharedAssets: [{ id: "hot-water", kind: "riser", units: ["4", "7", "missing"] }] },
-    { ...demo, sharedAssets: [{ id: "hot-water", kind: "riser", units: ["4", "7", "7"] }] },
+    {
+      ...demo,
+      sharedAssets: [{ id: "hot-water", kind: "riser", units: ["1", "4", "7", "missing"] }],
+    },
+    { ...demo, sharedAssets: [{ id: "hot-water", kind: "riser", units: ["1", "4", "7", "7"] }] },
+    {
+      ...demo,
+      sharedAssets: [
+        ...demo.sharedAssets,
+        { id: "hot-water", kind: "uplink", units: ["1", "4", "7"] },
+      ],
+    },
+    {
+      ...demo,
+      units: demo.units.map((entry) =>
+        entry.id === "2" ? { ...entry, sharedAssetIds: ["hot-water"] } : entry,
+      ),
+    },
+    {
+      ...demo,
+      units: [...demo.units, { ...unit, id: "fraction", position: 0.5, sharedAssetIds: [] }],
+    },
+    {
+      ...demo,
+      units: [...demo.units, { ...unit, id: "half-floor", floor: 0.5, sharedAssetIds: [] }],
+    },
   ];
 
   for (const input of invalidInputs) {
@@ -160,7 +264,110 @@ test("rejects invalid dimensions, duplicate placements and inconsistent asset li
   expect(
     buildingInputSchema.safeParse({
       ...demo,
-      sharedAssets: [{ id: "hot-water", kind: "other", units: ["4", "7"] }],
+      sharedAssets: [{ id: "hot-water", kind: "other", units: ["1", "4", "7"] }],
     }).success,
   ).toBe(false);
+});
+
+test("requires different trunk columns for two risers, even when they serve different floors", () => {
+  const input: BuildingInput = {
+    building: { id: "two-risers", floors: 3, unitsPerFloor: 2 },
+    units: [
+      {
+        id: "lower",
+        floor: 0,
+        position: 0,
+        templateId: apartment,
+        sharedAssetIds: ["lower-riser"],
+      },
+      {
+        id: "upper",
+        floor: 2,
+        position: 0,
+        templateId: apartment,
+        sharedAssetIds: ["upper-riser"],
+      },
+    ],
+    sharedAssets: [
+      { id: "lower-riser", kind: "riser", units: ["lower"] },
+      { id: "upper-riser", kind: "riser", units: ["upper"] },
+    ],
+  };
+  const result = buildingInputSchema.safeParse(input);
+  expect(result.error?.issues).toContainEqual({
+    code: "custom",
+    path: ["sharedAssets", 1],
+    message: "Assets of the same kind must have different trunk columns",
+  });
+
+  const scene = buildBuildingScene({
+    ...input,
+    units: input.units.map((unit) => (unit.id === "upper" ? { ...unit, position: 1 } : unit)),
+  });
+  expect(scene.sharedAssets[1]?.segments.map(({ center }) => center)).toEqual([
+    [13.5, 1.125, -5.92],
+    [13.5, 3.875, -5.92],
+    [13.5, 6.625, -5.92],
+  ]);
+});
+
+test("rejects IDs longer than 128 characters", () => {
+  expect(
+    buildingInputSchema.safeParse({ ...demo, building: { ...demo.building, id: "x".repeat(128) } })
+      .success,
+  ).toBe(true);
+  expect(
+    buildingInputSchema.safeParse({ ...demo, building: { ...demo.building, id: "x".repeat(129) } })
+      .success,
+  ).toBe(false);
+});
+
+test("reports explicit limits for asset counts and links per unit or asset", () => {
+  const asset = {
+    id: "riser",
+    kind: "riser",
+    units: ["1"],
+  } satisfies BuildingInput["sharedAssets"][number];
+  const input: BuildingInput = {
+    building: { id: "limits", floors: 1 },
+    units: [],
+    sharedAssets: [],
+  };
+  const overLimit = [
+    {
+      input: { ...input, sharedAssets: Array.from({ length: 49 }, () => asset) },
+      path: ["sharedAssets"],
+      maximum: 48,
+    },
+    {
+      input: {
+        ...input,
+        sharedAssets: [{ ...asset, units: Array.from({ length: 49 }, () => "1") }],
+      },
+      path: ["sharedAssets", 0, "units"],
+      maximum: 48,
+    },
+    {
+      input: {
+        ...input,
+        units: [
+          {
+            id: "1",
+            floor: 0,
+            position: 0,
+            templateId: apartment,
+            sharedAssetIds: ["a", "b", "c", "d"],
+          },
+        ],
+      },
+      path: ["units", 0, "sharedAssetIds"],
+      maximum: 3,
+    },
+  ];
+  for (const { input: candidate, path, maximum } of overLimit) {
+    const result = buildingInputSchema.safeParse(candidate);
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ code: "too_big", path, maximum }),
+    );
+  }
 });

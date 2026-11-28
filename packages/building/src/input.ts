@@ -2,7 +2,8 @@ import { z } from "zod";
 
 const maxFloors = 8;
 const maxUnitsPerFloor = 6;
-const id = z.string().min(1);
+const maxUnits = maxFloors * maxUnitsPerFloor;
+const id = z.string().min(1).max(128);
 const unitSchema = z.strictObject({
   id,
   floor: z
@@ -14,12 +15,12 @@ const unitSchema = z.strictObject({
     .min(0)
     .max(maxUnitsPerFloor - 1),
   templateId: id,
-  sharedAssetIds: z.array(id),
+  sharedAssetIds: z.array(id).max(3),
 });
 const assetSchema = z.strictObject({
   id,
   kind: z.enum(["riser", "uplink", "boiler"]),
-  units: z.array(id).min(1),
+  units: z.array(id).min(1).max(maxUnits),
 });
 
 export const buildingInputSchema = z
@@ -29,8 +30,8 @@ export const buildingInputSchema = z
       floors: z.int().min(1).max(maxFloors),
       unitsPerFloor: z.int().min(1).max(maxUnitsPerFloor).optional(),
     }),
-    units: z.array(unitSchema).max(maxFloors * maxUnitsPerFloor),
-    sharedAssets: z.array(assetSchema),
+    units: z.array(unitSchema).max(maxUnits),
+    sharedAssets: z.array(assetSchema).max(48),
   })
   .superRefine(({ building, units, sharedAssets }, ctx) => {
     const slots = new Set<string>();
@@ -76,6 +77,7 @@ export const buildingInputSchema = z
       }
     }
 
+    const trunks = new Set<string>();
     for (const [index, asset] of sharedAssets.entries()) {
       if (
         new Set(asset.units).size !== asset.units.length ||
@@ -86,7 +88,20 @@ export const buildingInputSchema = z
           path: ["sharedAssets", index, "units"],
           message: "Expected unique units that list this asset",
         });
+        continue;
       }
+      const trunkPosition = Math.min(
+        ...asset.units.map((unitId) => unitsById.get(unitId)?.position ?? Infinity),
+      );
+      const trunk = `${asset.kind}:${trunkPosition}`;
+      if (trunks.has(trunk)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["sharedAssets", index],
+          message: "Assets of the same kind must have different trunk columns",
+        });
+      }
+      trunks.add(trunk);
     }
   });
 
