@@ -1,5 +1,5 @@
-import { and, asc, eq, inArray, ne, or, schema, type Transaction } from "@spare-key/db";
-import { caseStateSchema, type CaseState } from "@spare-key/playbook";
+import { and, asc, desc, eq, inArray, ne, or, schema, type Transaction } from "@spare-key/db";
+import { caseStateSchema, type CaseState, type Playbook } from "@spare-key/playbook";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 
@@ -82,6 +82,7 @@ export async function loadState(
   tx: Transaction,
   row: CaseRow,
   site: Site,
+  playbook: Playbook,
   ticket?: TicketRow,
 ): Promise<CaseState> {
   const pending = await tx.query.approvals.findFirst({
@@ -117,6 +118,7 @@ export async function loadState(
               inArray(tickets.status, ["open", "assigned", "blocked"]),
             ),
           );
+  const ticketState = ticket && (await loadTicketState(tx, ticket, playbook));
   return caseStateSchema.parse({
     id: row.id,
     reservationId: row.reservationId,
@@ -127,17 +129,10 @@ export async function loadState(
     status: row.status,
     verifiedIdentity: false,
     guestFacts: {},
-    escalatedRuleIds: ticket
-      ? (
-          await tx
-            .select({ id: caseEvents.stepId })
-            .from(caseEvents)
-            .where(and(eq(caseEvents.ticketId, ticket.id), eq(caseEvents.kind, "ticket_escalated")))
-        ).flatMap(({ id }) => (id === null ? [] : [id]))
-      : [],
+    escalatedRuleIds: ticketState?.escalatedRuleIds ?? [],
     pendingScopeTicketId: pending?.kind === "scope" ? pending.ticketId : undefined,
     pending: pending?.kind === "action" ? { kind: "approval", stepId: pending.stepId } : undefined,
-    ticket: ticket && engineTicket(ticket),
+    ticket: ticketState?.ticket,
     relatedReports: relatedReports.map((report) => ({
       ...report,
       buildingId: site.building.id,
@@ -145,6 +140,38 @@ export async function loadState(
       ticket: engineTicket(report.ticket),
     })),
   });
+}
+
+async function loadTicketState(tx: Transaction, ticket: TicketRow, playbook: Playbook) {
+  const updates = tx
+    .select({ causedBy: caseEvents.causedBy })
+    .from(caseEvents)
+    .where(and(eq(caseEvents.ticketId, ticket.id), eq(caseEvents.kind, "ticket_updated")));
+  // A second guest can reject a repair after the shared ticket was already reopened.
+  const reopened = await tx.query.caseEvents.findFirst({
+    columns: { occurredAt: true, sequence: true },
+    where: and(
+      eq(caseEvents.ticketId, ticket.id),
+      eq(caseEvents.kind, "case_reopened"),
+      inArray(caseEvents.causedBy, updates),
+    ),
+    orderBy: desc(caseEvents.sequence),
+  });
+  const acknowledgmentRules = new Set(
+    playbook.escalate.filter(({ when }) => when.name === "no_ack").map(({ id }) => id),
+  );
+  const escalations = await tx
+    .select({ id: caseEvents.stepId, sequence: caseEvents.sequence })
+    .from(caseEvents)
+    .where(and(eq(caseEvents.ticketId, ticket.id), eq(caseEvents.kind, "ticket_escalated")));
+  return {
+    ticket: { ...engineTicket(ticket), ackStartedAt: reopened?.occurredAt.getTime() },
+    escalatedRuleIds: escalations.flatMap(({ id, sequence }) => {
+      if (id === null || (reopened && sequence < reopened.sequence && acknowledgmentRules.has(id)))
+        return [];
+      return [id];
+    }),
+  };
 }
 
 export const caseId = z.uuid();

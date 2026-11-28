@@ -6,7 +6,7 @@ import { createOTP } from "@better-auth/utils/otp";
 import { connect, eq, schema, sql } from "@spare-key/db";
 import { migrateAuth } from "@spare-key/db/migrate";
 import { caseEventSchema, type CaseEvent } from "@spare-key/integrations";
-import { fakeVoiceAdapter } from "@spare-key/integrations/testing";
+import { fakeCaseEventWriter, fakeVoiceAdapter } from "@spare-key/integrations/testing";
 import { z } from "zod";
 import { createApp } from "./app";
 import { runCaseTimers } from "./case-timer";
@@ -171,17 +171,17 @@ async function tracker(token: string, id: string) {
 
 async function waitForWidening(reader: ReadableStreamDefaultReader<Uint8Array>, id: string) {
   const decoder = new TextDecoder();
+  const frames: string[] = [];
   let data = "";
   while (true) {
     const chunk = await reader.read();
     if (chunk.done) throw new Error("Stream ended before scope widening");
     data += decoder.decode(chunk.value, { stream: true });
-    const frames = data.split("\n\n");
-    data = frames.pop() ?? "";
-    const event = frames.find(
-      (frame) => frame.includes("event: scope_widened") && frame.includes(id),
-    );
-    if (event) return frames;
+    const complete = data.split("\n\n");
+    data = complete.pop() ?? "";
+    frames.push(...complete);
+    if (complete.some((frame) => frame.includes("event: scope_widened") && frame.includes(id)))
+      return frames;
   }
 }
 
@@ -249,7 +249,11 @@ test("two reservations share one widened ticket and confirm independently", asyn
     expect(result.status).toBe(200);
     expect(await result.json()).toEqual({ id: proposal.id, status: "approved" });
     const frames = await waitForWidening(reader, unitTicket.id);
-    expect(frames.join("\n")).not.toContain(a.token);
+    expect(frames[0]).toContain("event: board");
+    for (const frame of frames) {
+      expect(frame).not.toContain(a.token);
+      expect(frame).not.toContain(b.token);
+    }
   } finally {
     abort.abort();
     await reader.cancel().catch(() => {});
@@ -370,6 +374,82 @@ test("two reservations share one widened ticket and confirm independently", asyn
     ]),
   );
 }, 12_000);
+
+test("a reopened ticket starts a new acknowledgment cycle", async () => {
+  const { a, buildingId } = await seedDemo(db, phones);
+  const report = await open(a.token, "No hot water");
+  const job = card.parse(
+    (await snapshot()).groups.operations.find((row) => row.buildingId === buildingId),
+  );
+  const escalations = async () =>
+    (await db.query.caseEvents.findMany({ where: eq(schema.caseEvents.ticketId, job.id) }))
+      .filter(({ kind }) => kind === "ticket_escalated")
+      .map(({ stepId }) => stepId);
+
+  await runCaseTimers(db, new Date(job.ackDueAt));
+  expect(await escalations()).toEqual(["hw.no_ack"]);
+  expect(
+    (
+      await request("/api/ops/tickets/" + job.id + "/assignment", {
+        cookie: session,
+        data: { assigneeId: userId },
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await request("/api/tech/tickets/" + job.id + "/report", {
+        cookie: session,
+        data: { status: "done" },
+      })
+    ).status,
+  ).toBe(200);
+  const response = await request("/api/guest/cases/" + report.id + "/confirmation", {
+    token: a.token,
+    data: { fixed: false },
+  });
+  expect(projection.parse(await response.json()).status).toBe("open");
+  const reopened = card.parse((await snapshot()).groups.operations.find(({ id }) => id === job.id));
+  const due = Date.parse(reopened.ackDueAt);
+  await runCaseTimers(db, new Date(due - 1));
+  expect(await escalations()).toEqual(["hw.no_ack"]);
+  await runCaseTimers(db, new Date(due));
+  expect(await escalations()).toEqual(["hw.no_ack", "hw.no_ack"]);
+});
+
+test("analytics delivery falls back to a null city for unsupported names", async () => {
+  const { a, buildingId } = await seedDemo(db, phones);
+  await db
+    .update(schema.buildings)
+    .set({ city: "Frankfurt (Oder)" })
+    .where(eq(schema.buildings.id, buildingId));
+  const { writer, rows } = fakeCaseEventWriter();
+  const app = createApp({ ...config, caseEventWriter: writer });
+  try {
+    const response = await app.request(origin + "/api/guest/cases", {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        Authorization: "Bearer " + a.token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ message: "No hot water" }),
+    });
+    expect(response.status).toBe(201);
+    const { id } = projection.parse(await response.json());
+    await writer.close();
+    expect(rows).toContainEqual(
+      expect.objectContaining({
+        case_id: id,
+        building_id: buildingId,
+        event_type: "case_opened",
+        city: null,
+      }),
+    );
+  } finally {
+    await writer.close();
+  }
+});
 
 test("an emergency creates an operations ticket and skips the hot-water playbook", async () => {
   const { a, buildingId } = await seedDemo(db, phones);

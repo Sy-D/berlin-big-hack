@@ -29,7 +29,7 @@ export async function runCaseTimers(db: Database, at: Date, writer?: CaseEventWr
         const playbook = demoPlaybook(row.caseType, row.playbookVersion);
         if (!playbook?.escalate.length) return;
         const site = await reservationSite(tx, row.reservationId);
-        const state = await loadState(tx, row, site, ticket);
+        const state = await loadState(tx, row, site, playbook, ticket);
         const event = { id: randomUUID(), kind: "timer", at: at.getTime() } as const;
         if (evaluate({ playbook, state, event }).effects.length === 0) return;
         const change = startChange(tx, site, row, null, at, output);

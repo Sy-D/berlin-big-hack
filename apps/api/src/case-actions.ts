@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, schema, sql, type Transaction } from "@spare-key/db";
-import type { CaseEventWriter } from "@spare-key/integrations";
+import { caseEventCitySchema, type CaseEventWriter } from "@spare-key/integrations";
 import {
   evaluate,
   executeStep,
@@ -67,12 +67,13 @@ export async function append(
     actorId,
     seed: row.seed,
   });
+  const city = caseEventCitySchema.safeParse(site.building.city);
   const event: Analytics = {
     event_id: id,
     case_id: row.id,
     building_id: site.building.id,
     ticket_id: fields.ticket?.id ?? null,
-    city: site.building.city,
+    city: city.success ? city.data : null,
     scope: fields.ticket?.scope ?? null,
     event_type: kind,
     occurred_at: at.toISOString(),
@@ -116,6 +117,13 @@ async function createTicket(
 }
 
 async function applyPatch(change: Change, patch: TicketPatch, because: string, causedBy: string) {
+  const ackMinutes = demoPlaybook(
+    change.row.caseType,
+    change.row.playbookVersion,
+  )?.escalate.flatMap(({ when }) => (when.name === "no_ack" ? [when.minutes] : []));
+  const firstAckCheck = ackMinutes?.length
+    ? change.at.getTime() + Math.min(...ackMinutes) * 60_000
+    : undefined;
   if (patch.kind === "create") {
     return createTicket(
       change,
@@ -123,7 +131,7 @@ async function applyPatch(change: Change, patch: TicketPatch, because: string, c
         title: patch.template,
         ownerTeam: patch.team,
         scope: patch.scope,
-        ackDueAt: new Date(patch.ackDueAt),
+        ackDueAt: new Date(Math.min(patch.ackDueAt, firstAckCheck ?? patch.ackDueAt)),
         resolveDueAt: new Date(patch.resolveDueAt),
         dueAt: new Date(patch.dueAt),
       },
@@ -131,9 +139,6 @@ async function applyPatch(change: Change, patch: TicketPatch, because: string, c
       causedBy,
     );
   }
-  const ackRule = demoPlaybook(change.row.caseType, change.row.playbookVersion)?.escalate.find(
-    ({ when }) => when.name === "no_ack",
-  );
   const updates =
     patch.kind === "status"
       ? ((patch.status === "open"
@@ -142,8 +147,8 @@ async function applyPatch(change: Change, patch: TicketPatch, because: string, c
               waitingOn: "operations",
               assigneeId: null,
               acknowledgedAt: null,
-              ...(ackRule?.when.name === "no_ack" && {
-                ackDueAt: new Date(change.at.getTime() + ackRule.when.minutes * 60_000),
+              ...(firstAckCheck !== undefined && {
+                ackDueAt: new Date(firstAckCheck),
               }),
             }
           : { status: patch.status, waitingOn: "guest" }) satisfies Partial<
@@ -312,9 +317,9 @@ async function applyEffects(change: Change, effects: Effect[], initial?: TicketR
 
 export async function applyTurn(change: Change, event: CaseEvent, ticket?: TicketRow) {
   const { tx, row, site } = change;
-  const state = await loadState(tx, row, site, ticket);
   const playbook = demoPlaybook(row.caseType, row.playbookVersion);
   if (!playbook) throw new Error("Case references an unavailable playbook version");
+  const state = await loadState(tx, row, site, playbook, ticket);
   const turn = { event, playbook, state };
   const evaluation = evaluate(turn);
   const [stepId] = evaluation.allowedStepIds;
