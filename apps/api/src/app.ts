@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+import type { VoiceAdapter } from "@spare-key/integrations";
 import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { bodyLimit } from "hono/body-limit";
@@ -6,7 +8,7 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { CaseEventWriter } from "@spare-key/integrations";
 import { caseRoutes, type RouteEnv } from "./case-routes";
-import { guestReservation, resolveGuest } from "./reservations";
+import { guestReservation, resolveGuest, resolveGuestToken } from "./reservations";
 import { and, eq, ne, schema, type Database, type Transaction } from "@spare-key/db";
 import {
   credentials,
@@ -19,6 +21,7 @@ import {
   type StaffSession,
 } from "./staff";
 import { challenges, ipBucket, type Binding, type Limits, type Provider } from "./verify";
+import { upgradeVoice, voiceRoute, type VoiceEnvironment } from "./voice";
 const cookie = "__Host-sparekey";
 const options = { secure: true, httpOnly: true, sameSite: "Strict" as const, path: "/" };
 const pin = z.string().regex(/^\d{6}$/);
@@ -29,6 +32,7 @@ export interface GuestAccess {
   resolve(token: string): Promise<z.infer<typeof guestReservation> | null>;
   keyBox(reservationId: string, tx: Transaction): Promise<string>;
 }
+export type ApiEnvironment = VoiceEnvironment & RouteEnv;
 interface Config {
   db: Database;
   origin: string;
@@ -39,6 +43,7 @@ interface Config {
   caseEventWriter?: CaseEventWriter | undefined;
   limits: Limits;
   countries: readonly string[];
+  voice?: VoiceAdapter;
   screen?: (password: string) => Promise<boolean>;
 }
 async function input<T extends z.ZodType>(c: Context, validator: T) {
@@ -79,7 +84,7 @@ export function createApp(config: Config) {
   const { db, origin } = config,
     staff = staffAuth(db, origin, config.secret, config.screen);
   const verify = challenges(db, config.provider, config.secret, config.countries, config.limits);
-  const app = new Hono<RouteEnv>();
+  const app = new Hono<ApiEnvironment>();
   app.use("*", async (c, next) => {
     const start = performance.now();
     c.header("Cache-Control", "no-store");
@@ -88,6 +93,22 @@ export function createApp(config: Config) {
     else await next();
     const route = routePath(c, -1),
       status = c.res.status;
+    if (route === voiceRoute) {
+      if (!c.get("voiceUpgraded")) {
+        console.info(
+          JSON.stringify({
+            event: "voice.upgrade_rejected",
+            route,
+            mode: c.get("voiceMode"),
+            status,
+            error_name: status === 500 ? c.get("errorName") : undefined,
+            user_id_hash: c.get("voiceSubject"),
+            duration_ms: Math.round(performance.now() - start),
+          }),
+        );
+      }
+      return;
+    }
     const event = route.startsWith("/api/")
       ? "api.request"
       : status === 429
@@ -250,6 +271,20 @@ export function createApp(config: Config) {
     });
     return c.body(null, ok ? 204 : 401);
   });
+  app.get(voiceRoute, (c) =>
+    upgradeVoice(c, config.voice, async (guestToken) => {
+      const token = getCookie(c, cookie);
+      if (!guestToken && !token) throw new HTTPException(401);
+      if (!guestToken && c.req.header("Origin") !== origin) throw new HTTPException(403);
+      const subject = guestToken
+        ? "guest:" + (await resolveGuestToken(guestToken, config.guest)).reservationId
+        : await staffTransaction(db, token ?? "", async (_tx, s) => {
+            if (s.state !== "full") throw new HTTPException(401);
+            return "staff:" + s.userId;
+          });
+      return createHmac("sha256", config.secret).update(subject).digest("hex");
+    }),
+  );
   async function guest(c: Context): Promise<Binding> {
     const { token, reservation } = await resolveGuest(c, config.guest);
     return {

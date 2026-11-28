@@ -16,9 +16,13 @@ export async function resolveGuest(c: Context, access: GuestAccess) {
   const auth = bearer.safeParse(c.req.header("Authorization"));
   if (!auth.success) throw new HTTPException(401);
   const token = auth.data.slice("Bearer ".length);
+  return { token, reservation: await resolveGuestToken(token, access) };
+}
+
+export async function resolveGuestToken(token: string, access: GuestAccess) {
   const data = guestReservation.safeParse(await access.resolve(token));
   if (!data.success) throw new HTTPException(401);
-  return { token, reservation: data.data };
+  return data.data;
 }
 
 export function reservationAccess(db: Database, demoKeyBoxCode?: string): GuestAccess {

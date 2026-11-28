@@ -1,10 +1,14 @@
-import { createClickHouseCaseEventWriter } from "@spare-key/integrations";
+import {
+  createClickHouseCaseEventWriter,
+  createGradiumVoiceAdapter,
+} from "@spare-key/integrations";
 import { reservationAccess } from "./reservations";
 import { startCaseTimers } from "./case-timer";
 import { connect } from "@spare-key/db";
 import { configSchema } from "./config";
 import { createApp } from "./app";
 import { vonage } from "./verify";
+import { voiceServer } from "./voice";
 const config = configSchema.parse(process.env);
 const db = connect(config.DATABASE_URL);
 
@@ -19,19 +23,27 @@ function analytics() {
 const caseEventWriter = analytics();
 if (import.meta.main) startCaseTimers(db, caseEventWriter);
 
-export default createApp({
-  db,
-  caseEventWriter,
-  origin: config.AUTH_ORIGIN,
-  secret: config.AUTH_SECRET,
-  edgeHeader: config.EDGE_IP_HEADER,
-  countries: config.SMS_COUNTRIES.split(","),
-  limits: {
-    account: config.SMS_ACCOUNT_CAP,
-    destination: config.SMS_DESTINATION_CAP,
-    ip: config.SMS_IP_CAP,
-    global: config.SMS_GLOBAL_CAP,
-  },
-  provider: vonage(config.VONAGE_APPLICATION_ID, config.VONAGE_PRIVATE_KEY),
-  guest: reservationAccess(db, config.DEMO_KEY_BOX_CODE),
-});
+const voice =
+  process.env.GRADIUM_API_KEY === undefined
+    ? undefined
+    : createGradiumVoiceAdapter(process.env, () => {});
+
+export default voiceServer(
+  createApp({
+    ...(voice && { voice }),
+    db,
+    caseEventWriter,
+    origin: config.AUTH_ORIGIN,
+    secret: config.AUTH_SECRET,
+    edgeHeader: config.EDGE_IP_HEADER,
+    countries: config.SMS_COUNTRIES.split(","),
+    limits: {
+      account: config.SMS_ACCOUNT_CAP,
+      destination: config.SMS_DESTINATION_CAP,
+      ip: config.SMS_IP_CAP,
+      global: config.SMS_GLOBAL_CAP,
+    },
+    provider: vonage(config.VONAGE_APPLICATION_ID, config.VONAGE_PRIVATE_KEY),
+    guest: reservationAccess(db, config.DEMO_KEY_BOX_CODE),
+  }),
+);
