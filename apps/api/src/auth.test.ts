@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { randomBytes, randomUUID } from "node:crypto";
+import { get } from "node:http";
+import type { Duplex } from "node:stream";
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import { connect, eq, schema, sql } from "@spare-key/db";
@@ -466,6 +468,68 @@ async function waitForVoice(condition: () => boolean) {
   while (!condition() && performance.now() < deadline) await Bun.sleep(5);
   expect(condition()).toBe(true);
 }
+
+test("voice keeps a slow client connected while audio fits in the send buffer", async () => {
+  const handlers = voiceServer(app);
+  const opened = Promise.withResolvers<() => number>();
+  using slowServer = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    ...handlers,
+    websocket: {
+      ...handlers.websocket,
+      open(socket) {
+        handlers.websocket.open?.(socket);
+        opened.resolve(() => socket.getBufferedAmount());
+      },
+    },
+  });
+  const upgraded = Promise.withResolvers<Duplex>();
+  const request = get(new URL("/api/voice/tts", slowServer.url), {
+    headers: {
+      Origin: voice.origin,
+      Connection: "Upgrade",
+      Upgrade: "websocket",
+      "Sec-WebSocket-Version": "13",
+      "Sec-WebSocket-Key": randomBytes(16).toString("base64"),
+      "Sec-WebSocket-Protocol": guestProtocols.join(", "),
+    },
+  });
+  request.once("upgrade", (_response, socket) => {
+    socket.pause();
+    upgraded.resolve(socket);
+  });
+  request.once("error", upgraded.reject);
+  request.once("response", (response) => {
+    response.resume();
+    upgraded.reject(new Error(`Voice upgrade returned ${response.statusCode}`));
+  });
+  const socket = await upgraded.promise;
+  try {
+    const bufferedAmount = await opened.promise;
+    const wire = voice.wires.at(-1);
+    if (!wire) throw new Error("Missing fake upstream");
+    wire.hooks.opened();
+    wire.hooks.message(JSON.stringify({ ...ready, sample_rate: 24000 }));
+    const audio = JSON.stringify({
+      type: "audio",
+      audio: "AAAA".repeat(3000),
+      start_s: 0,
+      stop_s: 0.08,
+    });
+    for (let sent = 0; sent < 1024 && !wire.terminated && bufferedAmount() === 0; sent++) {
+      wire.hooks.message(audio);
+    }
+    expect(bufferedAmount()).toBeGreaterThan(0);
+    expect(wire.terminated).toBe(false);
+    for (let sent = 0; sent < 1024 && !wire.terminated; sent++) {
+      wire.hooks.message(audio);
+    }
+    expect(wire.terminated).toBe(true);
+  } finally {
+    socket.destroy();
+  }
+});
 
 test("voice rejects foreign or missing Origin, unauthenticated guests and pending staff", async () => {
   const pending = await login();

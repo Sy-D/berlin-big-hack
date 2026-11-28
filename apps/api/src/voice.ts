@@ -128,7 +128,7 @@ export async function upgradeVoice(
     origin,
     mode: mode.data,
     onEvent(event) {
-      if (socket && socket.sendText(JSON.stringify(event)) > 0) return true;
+      if (socket && socket.sendText(JSON.stringify(event)) !== 0) return true;
       browserReason = "backpressure";
       return false;
     },
