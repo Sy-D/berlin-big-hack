@@ -23,3 +23,15 @@ bun run test
 ```
 
 The Playwright server reads the CSP from the production Caddyfile and applies it to the built assets. The overview test checks the exact response header. CI publishes a trace artifact for a failing renderer job. The test server reserves `POST /api/vitals` as an expected 404 until the application endpoint exists.
+
+## Apartment look prototype (`/proto/apartment`)
+
+Negative controls for the checks added with the prototype, run locally with Bun 1.4.5 and
+Playwright 1.65.1. Each temporary change was removed after its run.
+
+| Gate                 | Temporary change                                                             | Result                                                                                                                                  |
+| -------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Canvas is drawn      | Removed the `renderer.render` call from the stage and rebuilt.               | `every look draws the apartment…` exited 1. The screenshot of the canvas held 4 distinct colours, below the required 25.                |
+| CSP on the 3D route  | Made the stage fetch a `blob:` URL and rebuilt.                              | Chromium emitted a `securitypolicyviolation`. The proto spec's page fixture found `data-csp-violation` and the test exited 1.           |
+| Lazy 3D chunk budget | Lowered the `3D stage` limit in `scripts/budget.ts` from 150,000 to 100,000. | `bun run budget` exited 1 at 128,571 Brotli bytes.                                                                                      |
+| Accessibility        | None needed: the first run caught a real defect.                             | axe reported `color-contrast` on a toggle button sampled during its colour transition. The transition was removed and the check passed. |
