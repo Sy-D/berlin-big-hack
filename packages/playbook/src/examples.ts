@@ -132,6 +132,7 @@ const hotWater: Playbook = {
             ticketId: "ticket-4",
             unitIds: ["unit-4", "unit-7"],
           },
+          ack,
         ],
       },
     },

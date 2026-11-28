@@ -46,7 +46,10 @@ describe("publication and replay", () => {
         {
           id: "two-units-75-minutes",
           before: { allowedStepIds: ["hw.ask"] },
-          after: { allowedStepIds: [], effects: [{ kind: "scope_approval" }] },
+          after: {
+            allowedStepIds: [],
+            effects: [{ kind: "scope_approval" }, { kind: "guest_message" }],
+          },
         },
       ],
     });
@@ -403,6 +406,7 @@ describe("ticket reconciliation", () => {
     expect(proposal.allowedStepIds).toEqual([]);
     expect(proposal.effects).toMatchObject([
       { kind: "scope_approval", ticketId: firstReport.ticket.id },
+      { kind: "guest_message", text: turn.playbook.guest.ack },
     ]);
     expect(evaluate({ ...approval, state: turn.state }).effects).toEqual([]);
     expect(evaluate(approval).effects).toMatchObject([
@@ -418,6 +422,20 @@ describe("ticket reconciliation", () => {
       },
       { kind: "guest_message", caseId: turn.state.id, text: "We will update you at 14:00." },
     ]);
+  });
+
+  test("continues triage without a second acknowledgment when widening is declined", () => {
+    const outcome = evaluate({
+      ...approval,
+      event: {
+        kind: "scope_decision",
+        id: "declined",
+        at: approval.event.at,
+        ticketId: firstReport.ticket.id,
+        decision: "decline",
+      },
+    });
+    expect(outcome).toEqual({ allowedStepIds: ["hw.ask"], effects: [] });
   });
 
   test("asks to link a third unit to the active multi-unit ticket", () => {

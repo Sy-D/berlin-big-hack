@@ -116,7 +116,9 @@ function decideKnown(turn: KnownTurn): Decision {
       return continueWith(
         turn,
         playbook.start,
-        guestMessage(turn, playbook.guest.ack, "This case will be handled separately."),
+        event.decision === "approve"
+          ? guestMessage(turn, playbook.guest.ack, "This case will be handled separately.")
+          : [],
       );
     }
     case "step_result": {

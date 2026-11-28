@@ -119,6 +119,7 @@ export function initialScopeEffects(turn: KnownTurn): Effect[] {
       ticketId: candidate.ticket.id,
       unitIds: widenedUnits(turn.state, candidate),
     },
+    ...guestMessage(turn, turn.playbook.guest.ack, "A new case was reported."),
   ];
 }
 
