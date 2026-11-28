@@ -53,8 +53,10 @@ async function input<T extends z.ZodType>(c: Context, validator: T) {
   const value = await c.req.json().catch(() => null);
   return validator.parse(value);
 }
-const rotate = (c: Context, token: string | null) => {
-  if (!token) return c.json({ error: "invalid_factor" }, 401);
+const rejected = (c: Context, attemptsLeft?: number) =>
+  c.json({ error: "invalid_factor", ...(attemptsLeft !== undefined && { attemptsLeft }) }, 401);
+const rotate = (c: Context, token: string | null, attemptsLeft?: number) => {
+  if (!token) return rejected(c, attemptsLeft);
   setCookie(c, cookie, token, options);
   return c.json({ state: "full" });
 };
@@ -211,6 +213,17 @@ export function createApp(config: Config) {
     const { code } = await input(c, z.strictObject({ code: pin }));
     const result = await withStaff(c, (tx, s) => staff.confirmTotp(tx, s, code));
     if (!result) return c.json({ error: "invalid_factor" }, 401);
+    setCookie(c, cookie, result.token, options);
+    return c.json({ state: "full", backupCodes: result.backupCodes });
+  });
+  app.post("/auth/setup/totp", async (c) => {
+    await input(c, z.strictObject({}));
+    return c.json(await withStaff(c, (tx, s) => staff.stageSetup(tx, s)));
+  });
+  app.post("/auth/setup/totp/confirm", async (c) => {
+    const { code } = await input(c, z.strictObject({ code: pin }));
+    const result = await withStaff(c, (tx, s) => staff.confirmSetup(tx, s, code));
+    if (!result) return rejected(c);
     setCookie(c, cookie, result.token, options);
     return c.json({ state: "full", backupCodes: result.backupCodes });
   });
