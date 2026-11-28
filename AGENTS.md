@@ -29,6 +29,12 @@ unexplained type assertions, `unknown`/object-bag parameters, widening then asse
 instead of types, module mocking. Prefer inference, `as const`, `satisfies`, named types and parsing at the boundary
 (zod). A type assertion needs a `// SAFETY:` comment saying why it holds.
 
+Package scripts run under Bun (`bunfig.toml` `[run] bun = true`), including the Oxlint CLI that loads the
+TypeScript anti-slop plugin.
+
+`tools/oxlint/anti-slop/` is a vendored, unchanged copy of the upstream anti-slop plugin. It is excluded from
+format, lint and CodeRabbit review. Do not edit it here; report problems upstream and copy a new release in.
+
 A new gate counts only after it has been seen to fail once (plant a violation locally, run it, record the result
 in `docs/SECURITY.md`, delete the violation). Never commit a real-looking secret, even as a fixture.
 

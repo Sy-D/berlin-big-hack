@@ -2,6 +2,8 @@
 language: en-US
 reviews:
   profile: assertive
+  path_filters:
+    - "!tools/oxlint/anti-slop/**"
   auto_approvals:
     enabled: true
   auto_review:
