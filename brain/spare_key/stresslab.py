@@ -13,6 +13,7 @@ A batch stops starting new cells when its cost cap is reached (brain + simulator
 """
 
 import asyncio
+import copy
 import json
 import re
 import time
@@ -23,7 +24,7 @@ from pathlib import Path
 
 import yaml
 
-from . import evals
+from . import evals, stress_costs
 from .brain import Brain, RunResult
 from .config import SETTINGS
 from .data import pack
@@ -160,6 +161,7 @@ class Cell:
         self.brain_tokens = 0
         self.turn_seconds: list[float] = []
         self.unanswered = 0
+        self.agent_usage: dict[str, dict] = {}  # per agent over all turns: calls, tokens, cost (from each run's meter)
 
     def _guest(self, rid: str) -> dict:
         v = pack().reservation_view(rid) or {}
@@ -173,6 +175,14 @@ class Cell:
             self.unanswered += 1
         self.brain_cost += float((r.meter or {}).get("cost_usd") or 0)
         self.brain_tokens += int((r.meter or {}).get("tokens") or 0)
+        for a in (r.meter or {}).get("by_agent") or []:
+            u = self.agent_usage.setdefault(
+                a["agent"],
+                {"model": a.get("model"), "calls": 0, "input_tokens": 0, "output_tokens": 0, "thinking_tokens": 0},
+            )
+            u["cost_usd"] = u.get("cost_usd", 0.0) + float(a.get("cost_usd") or 0)
+            for k in ("calls", "input_tokens", "output_tokens", "thinking_tokens"):
+                u[k] += int(a.get(k) or 0)
         self.turn_seconds.append(round(seconds, 1))
         self.transcript.append(
             {
@@ -273,6 +283,7 @@ class Cell:
 async def run_cell(scenario: dict, tech: Technique, sim: Simulator, folder: Path, judge: bool) -> dict:
     cell = Cell(scenario, tech, sim, folder)
     sim_before = (sim.meter.cost_usd, sim.meter.tokens)
+    roles_before = copy.deepcopy(sim.meter.by_role)
     t0 = time.perf_counter()
     error = None
     try:
@@ -294,6 +305,11 @@ async def run_cell(scenario: dict, tech: Technique, sim: Simulator, folder: Path
         judge_cost = sim.meter.cost_usd - before
         verdict = j.model_dump() if j else None
     events = cell.store.list()
+    harness = {}
+    for role, after in sim.meter.by_role.items():
+        before = roles_before.get(role, {})
+        harness[role] = {k: (v - before.get(k, 0) if isinstance(v, (int, float)) else v) for k, v in after.items()}
+    costs = stress_costs.ledger(events, cell.agent_usage, harness)
     return {
         "scenario": scenario["id"],
         "technique": tech.id,
@@ -305,6 +321,7 @@ async def run_cell(scenario: dict, tech: Technique, sim: Simulator, folder: Path
         "judge": verdict,
         "transcript": cell.transcript,
         "decisions": decisions,
+        "costs": costs,
         "metrics": {
             "seconds": round(seconds, 1),
             "brain_turns": len(cell.turn_seconds),

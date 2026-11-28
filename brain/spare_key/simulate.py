@@ -82,6 +82,21 @@ class Meter:
     tokens: int = 0
     cost_usd: float = 0.0
     errors: list[str] = field(default_factory=list)
+    by_role: dict[str, dict] = field(default_factory=dict)  # guest, technician, judge: calls, tokens, cost
+
+    def add(self, role: str, model: str, inp: int, out: int, think: int, cost: float) -> None:
+        self.calls += 1
+        self.tokens += inp + out + think
+        self.cost_usd += cost
+        r = self.by_role.setdefault(
+            role,
+            {"model": model, "calls": 0, "input_tokens": 0, "output_tokens": 0, "thinking_tokens": 0, "cost_usd": 0.0},
+        )
+        r["calls"] += 1
+        r["input_tokens"] += inp
+        r["output_tokens"] += out
+        r["thinking_tokens"] += think
+        r["cost_usd"] += cost
 
 
 def transcript_text(transcript: list[dict], limit: int = 6000) -> str:
@@ -100,7 +115,7 @@ class Simulator:
         self.judge_model = SETTINGS.gemini_model
         self.meter = Meter()
 
-    async def _ask(self, model: str, system: str, prompt: str, schema: type[BaseModel], temperature: float):
+    async def _ask(self, model: str, system: str, prompt: str, schema: type[BaseModel], temperature: float, role: str):
         if not self.client:
             return None
         try:
@@ -123,9 +138,7 @@ class Simulator:
         out = (um.candidates_token_count or 0) if um else 0
         think = (getattr(um, "thoughts_token_count", 0) or 0) if um else 0
         price = price_for(model, guardrails())
-        self.meter.calls += 1
-        self.meter.tokens += inp + out + think
-        self.meter.cost_usd += (inp * price.input + (out + think) * price.output) / 1e6
+        self.meter.add(role, model, inp, out, think, (inp * price.input + (out + think) * price.output) / 1e6)
         try:
             return schema.model_validate_json(r.text or "")
         except ValidationError:
@@ -146,7 +159,7 @@ class Simulator:
             f"Your goal: {persona.get('goal', '')}\n\nConversation so far:\n"
             f"{transcript_text(transcript) or '(nothing yet)'}\n\nWrite the guest's next message."
         )
-        got = await self._ask(self.actor_model, GUEST_SYSTEM, prompt, GuestTurn, 0.8)
+        got = await self._ask(self.actor_model, GUEST_SYSTEM, prompt, GuestTurn, 0.8, "guest")
         if got is None and turn < len(lines):  # model failed: keep the run going with the scripted line
             return GuestTurn(message=lines[turn])
         return got
@@ -157,7 +170,7 @@ class Simulator:
                 f"Your job: {job.get('title')} (vendor {job.get('vendor') or 'internal team'}, planned "
                 f"{job.get('eta') or job.get('due') or 'today'}).\nYour situation: {persona}\nReport your status."
             )
-            got = await self._ask(self.actor_model, TECH_SYSTEM, prompt, TechReport, 0.6)
+            got = await self._ask(self.actor_model, TECH_SYSTEM, prompt, TechReport, 0.6, "technician")
             if got is not None:
                 return got
         return TechReport(kind=fallback_kind, note=fallback_note or f"Technician reports: {fallback_kind}")
@@ -171,4 +184,4 @@ class Simulator:
             f"{transcript_text(transcript, 9000)}\n\nDecision log (cases, priority, steps, jobs, hand-overs):\n"
             f"{json.dumps(decisions, ensure_ascii=False)[:6000]}"
         )
-        return await self._ask(self.judge_model, JUDGE_SYSTEM, prompt, Judgement, 0.0)
+        return await self._ask(self.judge_model, JUDGE_SYSTEM, prompt, Judgement, 0.0, "judge")

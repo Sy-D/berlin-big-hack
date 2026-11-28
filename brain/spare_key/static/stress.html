@@ -374,6 +374,34 @@
       .evs .lane {
         font-size: 11px;
       }
+      table.cost {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 12px;
+      }
+      table.cost td,
+      table.cost th {
+        border-bottom: 1px solid var(--line);
+        padding: 3px 5px;
+        text-align: left;
+        vertical-align: top;
+      }
+      table.cost td.num,
+      table.cost th.num {
+        text-align: right;
+        white-space: nowrap;
+      }
+      table.cost tr.grp td {
+        background: #f4f4f1;
+        font-weight: 600;
+      }
+      table.cost tr.pend td {
+        color: var(--amber);
+      }
+      table.cost tr.tot td {
+        font-weight: 700;
+        border-top: 2px solid var(--line);
+      }
       .tile {
         display: inline-grid;
         border: 1px solid var(--line);
@@ -488,6 +516,10 @@
               <h3>Decisions</h3>
               <div id="dDec"></div>
             </div>
+            <div class="sect">
+              <h3>Costs of this run</h3>
+              <div id="dCost"></div>
+            </div>
           </div>
         </div>
         <details class="sect" id="dEvWrap">
@@ -516,6 +548,8 @@
       const toneJ = (x) => (x == null ? "" : x >= 4 ? "g" : x >= 3 ? "a" : "r");
       const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
       const usd = (x) => "$" + Number(x || 0).toFixed(x && x < 0.01 ? 4 : 3);
+      const eur = (x) => "€" + Number(x || 0).toFixed(Number(x || 0) % 1 ? 2 : 0);
+      const tok = (x) => Number(x || 0).toLocaleString("en");
 
       function chosen(id) {
         return [...document.querySelectorAll(`#${id} input:checked`)].map((i) => i.value);
@@ -589,6 +623,7 @@
         return `<div><span class="score ${tone(c.score)}">${share(c.score)}</span> <span class="small">checks</span></div>
           <div>${j != null ? `<span class="score ${toneJ(j)}">${j}/5</span> <span class="small">judge</span>` : '<span class="small">no judge</span>'}</div>
           <div class="small">${usd(c.metrics.brain_cost_usd)} · ${c.metrics.seconds}s · ${c.metrics.brain_turns} turn(s)</div>
+          ${c.costs ? `<div class="small"><b>${eur(c.costs.totals.operations_eur)}</b> operations${c.costs.totals.pending_eur ? ` · <span class="a">${eur(c.costs.totals.pending_eur)} pending</span>` : ""}</div>` : ""}
           ${c.status === "error" ? `<div class="r small">error</div>` : ""}
           ${leak ? '<div class="r small">leak</div>' : ""}
           ${c.metrics.guardrail_trips ? `<div class="a small">${c.metrics.guardrail_trips} guardrail trip(s)</div>` : ""}`;
@@ -628,6 +663,13 @@
             <div>${js.length ? `<span class="score ${toneJ(avg(js))}">${avg(js).toFixed(1)}/5</span> judge` : "no judge"}</div>
             <div class="small">${done.length} run(s) · ${usd(cost)} · ${turns ? (secs / turns).toFixed(1) : "–"} s per turn</div>
             <div class="small">leaks ${done.filter((c) => c.checks.no_leak === false).length} · trips ${done.reduce((a, c) => a + c.metrics.guardrail_trips, 0)} · hand-overs ${done.reduce((a, c) => a + c.metrics.human_handovers, 0)} · unsupported claims ${done.reduce((a, c) => a + c.metrics.unsupported_claims, 0)}</div>
+            ${(() => {
+              const tot = (k) => done.reduce((a, c) => a + ((c.costs && c.costs.totals[k]) || 0), 0);
+              return `<div class="small" style="margin-top:4px"><b>Costs (sum):</b> operations ${eur(tot("operations_eur"))}
+                (technicians ${eur(tot("technicians_eur"))}, guest money ${eur(tot("guest_money_eur"))}, staff time ${eur(tot("staff_time_eur"))})
+                · pending ${eur(tot("pending_eur"))} · AI ${usd(tot("ai_brain_usd"))} for ${tok(tot("tokens_brain"))} tokens
+                · test harness ${usd(tot("ai_harness_usd"))}</div>`;
+            })()}
             <div class="small" style="margin-top:4px">${dims}</div></td>`;
         }
         h += "</tr>";
@@ -653,7 +695,7 @@
           if (c) {
             $("dTitle").textContent = SEL.replace("|", " · ");
             $("dTalk").innerHTML = `<div class="small">${esc(c.status)}${c.error ? ": " + esc(c.error) : ""}</div>`;
-            ["dTiles", "dJudge", "dChecks", "dDec", "dEvents"].forEach((id) => ($(id).innerHTML = ""));
+            ["dTiles", "dJudge", "dChecks", "dDec", "dCost", "dEvents"].forEach((id) => ($(id).innerHTML = ""));
           }
           return;
         }
@@ -710,8 +752,31 @@
               )
               .join("")}</table>`
           : '<span class="small">No case was opened.</span>';
+        $("dCost").innerHTML = costHtml(c.costs);
         $("dEvents").innerHTML = "";
         $("dEvWrap").open = false;
+      }
+
+      function costHtml(k) {
+        if (!k) return '<span class="small">No cost record for this run (it ran before costs were recorded).</span>';
+        const groups = ["Technicians and vendors", "Money for guests", "Staff time", "AI (brain)", "AI (test harness)"];
+        let h = `<table class="cost"><tr><th>Item</th><th class="num">Amount</th><th>Basis</th></tr>`;
+        for (const g of groups) {
+          const rows = k.lines.filter((x) => x.group === g);
+          if (!rows.length) continue;
+          h += `<tr class="grp"><td colspan="3">${esc(g)}</td></tr>`;
+          for (const x of rows) {
+            const money = x.currency === "USD" ? usd(x.amount) : eur(x.amount);
+            const toks = x.tokens_in != null ? ` · ${x.calls} call(s), ${tok(x.tokens_in)} in / ${tok(x.tokens_out)} out / ${tok(x.tokens_think)} thinking tokens` : "";
+            h += `<tr class="${x.pending ? "pend" : ""}"><td>${esc(x.item)}${x.pending ? " (pending)" : ""}${toks}${x.when ? ` <span class="small">· ${esc(String(x.when).slice(0, 16).replace("T", " "))}</span>` : ""}</td><td class="num">${money}</td><td class="small">${esc(x.basis)}</td></tr>`;
+          }
+        }
+        const t = k.totals;
+        h += `<tr class="tot"><td>Operations (technicians, guest money, staff time)</td><td class="num">${eur(t.operations_eur)}</td><td class="small">EUR; what the decisions cost Arbio</td></tr>`;
+        if (t.pending_eur) h += `<tr class="tot pend"><td>Pending a human decision</td><td class="num">${eur(t.pending_eur)}</td><td class="small">not counted above</td></tr>`;
+        h += `<tr class="tot"><td>AI for the brain · ${tok(t.tokens_brain)} tokens</td><td class="num">${usd(t.ai_brain_usd)}</td><td class="small">USD as billed</td></tr>`;
+        if (t.ai_harness_usd) h += `<tr><td>AI for the test harness (role-play, judge) · ${tok(t.tokens_harness)} tokens</td><td class="num">${usd(t.ai_harness_usd)}</td><td class="small">only for testing</td></tr>`;
+        return h + "</table>";
       }
 
       $("dEvWrap").addEventListener("toggle", async () => {

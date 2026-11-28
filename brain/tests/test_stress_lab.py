@@ -84,3 +84,118 @@ def test_deep_thinking_gets_more_time_and_money_the_others_keep_the_limits(tmp_p
     assert deep.run.max_seconds == 2 * std.run.max_seconds
     assert deep.run.max_cost_usd == 3 * std.run.max_cost_usd
     assert deep.agent_timeout_seconds["planner_agent"] == 2 * std.agent_timeout_seconds["planner_agent"]
+
+
+def test_cost_ledger_prices_technicians_staff_money_and_tokens(tmp_path):
+    from spare_key.stress_costs import ledger
+
+    anna_unit = pack().reservation_view("rsv-3eeb36b503f1")["unitId"]
+    store = EventStore(tmp_path / "c.sqlite")
+    add = store.append
+    add("case.opened", run_id="r1", actor="t", summary="c", case_id="case-1", payload={"unit_id": anna_unit})
+    job = {"team": "property_management_de", "category": "heating_hot_water", "title": "Boiler F.28"}
+    add(
+        "job.created",
+        run_id="r1",
+        actor="t",
+        summary="j",
+        case_id="case-1",
+        payload={
+            **job,
+            "job_id": "job-sk-a",
+            "vendor": "Haustechnik Kowalczyk",
+            "est_cost_eur": 330,
+            "price_assumed": True,
+        },
+    )
+    add(
+        "job.created",
+        run_id="r1",
+        actor="t",
+        summary="j",
+        case_id="case-1",
+        payload={**job, "job_id": "job-sk-b", "vendor": "Notdienst Berlin", "est_cost_eur": 400},
+    )
+    add(
+        "job.disrupted",
+        run_id="r2",
+        actor="t",
+        summary="d",
+        case_id="case-1",
+        payload={"job_id": "job-sk-b", "kind": "sick"},
+    )
+    add(
+        "job.created",
+        run_id="r1",
+        actor="t",
+        summary="j",
+        case_id="case-1",
+        payload={
+            "job_id": "job-sk-c",
+            "team": "property_management_de",
+            "vendor": "Sophie Wendt",
+            "category": "lock_battery",
+            "title": "Lock batteries",
+            "est_cost_eur": 0,
+            "eta": "2026-11-28T12:00:00+01:00",
+        },
+    )
+    add(
+        "step.executed",
+        run_id="r1",
+        actor="t",
+        summary="s",
+        case_id="case-1",
+        payload={"step": "propose_compensation", "args": {"amount_eur": 30}},
+    )
+    add("guard.blocked", run_id="r1", actor="t", summary="b", case_id="case-1", payload={"step": "propose_relocation"})
+    for _ in range(2):
+        add("reply.sent", run_id="r1", actor="t", summary="r", case_id="case-1", payload={"text": "x"})
+    add("supervisor.notified", run_id="r2", actor="t", summary="n", case_id="case-1", payload={})
+    agents = {
+        "planner_agent": {
+            "model": "m",
+            "calls": 1,
+            "input_tokens": 1000,
+            "output_tokens": 200,
+            "thinking_tokens": 0,
+            "cost_usd": 0.002,
+        }
+    }
+    harness = {
+        "judge": {
+            "model": "m",
+            "calls": 1,
+            "input_tokens": 3000,
+            "output_tokens": 300,
+            "thinking_tokens": 0,
+            "cost_usd": 0.004,
+        }
+    }
+    k = ledger(store.list(), agents, harness)
+    t = k["totals"]
+    items = {x["item"]: x for x in k["lines"]}
+    assert items["Haustechnik Kowalczyk: Boiler F.28"]["amount"] == 330
+    assert "price assumed" in items["Haustechnik Kowalczyk: Boiler F.28"]["basis"]
+    assert items["Notdienst Berlin: Boiler F.28 (dropped out: sick)"]["amount"] == 0
+    staff = next(x for x in k["lines"] if x["item"].startswith("Sophie Wendt: Lock batteries"))
+    assert staff["amount"] == round(0.5 * 38 * 1.25, 2)  # 0.5 h x 38 EUR/h x on-call surcharge
+    trip = next(x for x in k["lines"] if x["item"].startswith("Round trip"))
+    assert trip["amount"] > 0 and "EUR/km" in trip["basis"]
+    assert t["technicians_eur"] == round(330 + staff["amount"] + trip["amount"], 2)
+    assert t["guest_money_eur"] == 30 and t["pending_eur"] == 148  # relocation at the S11 hotel night, pending
+    assert t["staff_time_eur"] == round(2 * 4 / 60 * 30 + 10 / 60 * 32 + 5 / 60 * 32, 2)
+    assert t["operations_eur"] == round(t["technicians_eur"] + t["guest_money_eur"] + t["staff_time_eur"], 2)
+    assert t["ai_brain_usd"] == 0.002 and t["tokens_brain"] == 1200
+    assert t["ai_harness_usd"] == 0.004 and t["tokens_harness"] == 3300
+
+
+def test_every_stress_run_carries_its_cost_ledger(client):
+    batch = client.post(
+        "/api/stress/run", json={"scenario_ids": ["X06"], "techniques": ["rules"], "judge": False, "wait": True}
+    ).json()
+    k = batch["cells"]["X06|rules"]["costs"]
+    groups = {x["group"] for x in k["lines"]}
+    assert {"Technicians and vendors", "Staff time"} <= groups
+    assert any("dropped out" in x["item"] for x in k["lines"]), "the sick and no-show vendors are listed at 0 EUR"
+    assert k["totals"]["operations_eur"] > 0 and k["totals"]["ai_brain_usd"] == 0  # rules only: no model
