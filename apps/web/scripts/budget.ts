@@ -40,6 +40,19 @@ const routes = [
   { template: "/", source: "index", fixtures: false },
   { template: "/units", source: "units.index", fixtures: true },
   { template: "/units/$unitId", source: "units.$unitId", fixtures: true },
+  { template: "/proto/apartment", source: "proto.apartment", fixtures: false },
+];
+// Chunks a route imports only after it has rendered. They are not startup assets.
+const deferred = ["src/chart.tsx", "src/proto/apartment/stage.ts"];
+// The three.js stage of /proto/apartment has its own line, so the library cannot enter a route
+// budget unnoticed and cannot grow unnoticed either.
+const lazyChunks = [
+  {
+    name: "3D stage",
+    key: "src/proto/apartment/stage.ts",
+    route: "/proto/apartment",
+    max: 150_000,
+  },
 ];
 
 function routeComponent(source: string) {
@@ -71,7 +84,7 @@ function startupAssets(route: (typeof routes)[number], routeOnly: boolean) {
     for (const css of chunk.css) assets.add(css);
     for (const dependency of chunk.imports) visit(dependency);
     for (const dependency of chunk.dynamicImports) {
-      if (dependency === "src/chart.tsx") continue;
+      if (deferred.includes(dependency)) continue;
       if (routeChunks.has(dependency) && (routeOnly || dependency !== component)) continue;
       if ((routeOnly || !route.fixtures) && dependency === "../../packages/shared/src/fixtures.ts")
         continue;
@@ -102,6 +115,27 @@ function bytes(files: Iterable<string>, extension: ".js" | ".css") {
     total += size;
   }
   return total;
+}
+
+function staticAssets(key: string, assets = new Set<string>()) {
+  const chunk = manifest[key];
+  if (!chunk) throw new Error(`Missing manifest entry ${key}`);
+  if (assets.has(chunk.file)) return assets;
+  assets.add(chunk.file);
+  for (const dependency of chunk.imports) staticAssets(dependency, assets);
+  return assets;
+}
+
+for (const { name, key, route: template, max } of lazyChunks) {
+  const route = routes.find((candidate) => candidate.template === template);
+  if (!route) throw new Error(`Missing route ${template} for lazy chunk ${key}`);
+  const startup = startupAssets(route, false);
+  const actual = bytes(
+    [...staticAssets(key)].filter((file) => !startup.has(file)),
+    ".js",
+  );
+  process.stdout.write(`${template} ${name} lazy JS: ${actual} / ${max} Brotli bytes\n`);
+  if (actual > max) process.exitCode = 1;
 }
 
 for (const route of routes) {
