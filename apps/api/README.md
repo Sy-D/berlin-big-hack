@@ -6,21 +6,28 @@ Build with `bun run --filter @spare-key/api build` and launch with `bun run --fi
 
 Send JSON and the configured Origin on every POST. Preserve the session cookie from each successful login and verification.
 
-| POST route                                    | JSON fields                         | Result                                                     |
-| --------------------------------------------- | ----------------------------------- | ---------------------------------------------------------- |
-| /auth/login                                   | email, password                     | Pending cookie and session state                           |
-| /auth/verify/totp or /auth/verify/backup      | code                                | Full session with a rotated cookie                         |
-| /auth/enroll/phone                            | phone, channel                      | Verify request ID for a full session                       |
-| /auth/enroll/phone/confirm                    | phone, channel, id, code, oldCode   | Verify the new phone and prove the current TOTP            |
-| /auth/phone/start                             | empty object                        | Send to the enrolled channel                               |
-| /auth/verify/phone                            | id, code                            | Full session with a rotated cookie                         |
-| /auth/phone/cancel                            | id                                  | Cancel an eligible pending request                         |
-| /auth/change/totp                             | oldCode                             | Replacement authenticator URI and backup codes             |
-| /auth/change/password                         | oldCode, password                   | Change password and revoke sessions                        |
-| /auth/logout                                  | empty object                        | Revoke the current session                                 |
-| /guest/step-up/start or /guest/step-up/cancel | empty object to start, id to cancel | Start or cancel a reservation phone check                  |
-| /guest/verify/key-box                         | id, code                            | Release the key-box code once for the verified reservation |
+| POST route                                    | JSON fields                         | Result                                                                             |
+| --------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------- |
+| /auth/login                                   | email, password                     | Pending cookie and session state                                                   |
+| /auth/verify/totp or /auth/verify/backup      | code                                | Full session with a rotated cookie                                                 |
+| /auth/enroll/phone                            | phone, channel                      | Verify request ID for a full session                                               |
+| /auth/enroll/phone/confirm                    | phone, channel, id, code, oldCode   | Verify the new phone and prove the current TOTP                                    |
+| /auth/phone/start                             | empty object                        | Send to the enrolled channel                                                       |
+| /auth/verify/phone                            | id, code                            | Full session with a rotated cookie                                                 |
+| /auth/phone/cancel                            | id                                  | Cancel an eligible pending request                                                 |
+| /auth/change/totp                             | oldCode                             | Pending authenticator URI                                                          |
+| /auth/change/totp/confirm                     | code                                | Activate the pending authenticator, return new backup codes and rotate the session |
+| /auth/change/password                         | oldCode, currentPassword, password  | Change password and revoke sessions                                                |
+| /auth/logout                                  | empty object                        | Revoke the current session                                                         |
+| /guest/step-up/start or /guest/step-up/cancel | empty object to start, id to cancel | Start or cancel a reservation phone check                                          |
+| /guest/verify/key-box                         | id, code                            | Release the key-box code once for the verified reservation                         |
 
 GET /auth/session returns the session state. GET /auth/protected requires a full staff session. Guest routes require a signed reservation bearer token. The domain workstream supplies the reservation verifier and key-box reader through `GuestAccess`. The standalone server currently denies guest requests.
 
 For local integration tests, point `AUTH_TEST_DATABASE_URL` at a dedicated PostgreSQL database with a name ending in `_test`. Tests clear its challenge and quota tables. Run `bun test` and `bun run --filter @spare-key/api test:built`.
+
+Login admits 10 attempts per account and 50 per trusted IP bucket per five-minute window. All instances share these counters.
+
+Phone replacement requires the current authenticator so staff can replace a lost phone. Enrollment accepts mobile-only numbers in the configured countries. Review number types before extending enrollment beyond Germany. An abandoned enrollment expires after three minutes. Seeded staff already have an authenticator. Sessions in `enroll_required` cannot use protected routes.
+
+A provider check error consumes one PIN attempt. A failed start counts against the daily send budget and releases the destination for retry.
