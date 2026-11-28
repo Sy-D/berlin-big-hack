@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import type { units as fixtureUnits } from "@spare-key/shared/fixtures";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useDeferredValue, useState } from "react";
@@ -21,12 +22,6 @@ function Units() {
   const normalizedFilter = filter.trim().toLowerCase();
   const search = useDeferredValue(normalizedFilter);
   const filterPending = search !== normalizedFilter;
-  const filtered = units.filter((unit) =>
-    `${unit.name} ${unit.district}`.toLowerCase().includes(search),
-  );
-  const first = page * pageSize;
-  const last = Math.min(first + pageSize, filtered.length);
-
   return (
     <>
       <h1>Units</h1>
@@ -42,6 +37,34 @@ function Units() {
           }}
         />
       </div>
+      <UnitList
+        units={units}
+        search={search}
+        page={page}
+        filterPending={filterPending}
+        setPage={setPage}
+      />
+    </>
+  );
+}
+
+type UnitListProps = {
+  units: typeof fixtureUnits;
+  search: string;
+  page: number;
+  filterPending: boolean;
+  setPage: (page: number) => void;
+};
+
+function UnitList({ units, search, page, filterPending, setPage }: UnitListProps) {
+  const filtered = units.filter((unit) =>
+    `${unit.name} ${unit.district}`.toLowerCase().includes(search),
+  );
+  const first = page * pageSize;
+  const last = Math.min(first + pageSize, filtered.length);
+
+  return (
+    <>
       <p role="status">
         {filtered.length === 0
           ? "No matching units"
