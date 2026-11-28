@@ -24,7 +24,7 @@ flowchart LR
 
 Use a dedicated, billing-enabled project with Application Default Credentials, OpenTofu 1.12.x, available regional CPU/SSD quotas, a DNS name, and a verified Monitoring **email** channel compatible with billing budgets. A platform operator needs permission to enable APIs, provision these resources and bind IAM in the project, manage the state bucket, and create a project-filtered budget on the billing account. Review existing audit configs before adopting this in a shared project. The examples use Frankfurt. Set both region and zone when moving.
 
-1. From this directory copy each root's `terraform.tfvars.example` to `terraform.tfvars` and fill in the placeholders. Supply `TF_VAR_state_passphrase` from a password manager in each shell. Use a random value of at least 32 characters and escrow it separately from state. A lost key makes state and saved plans unrecoverable.
+1. From this directory copy the stack's `terraform.full.tfvars.example` and each other root's `terraform.tfvars.example` to `terraform.tfvars` and fill in the placeholders. Supply `TF_VAR_state_passphrase` from a password manager in each shell. Use a random value of at least 32 characters and escrow it separately from state. A lost key makes state and saved plans unrecoverable.
 2. Run `tofu -chdir=bootstrap init`, `tofu -chdir=bootstrap plan -out=bootstrap.tfplan`, then `tofu -chdir=bootstrap apply bootstrap.tfplan` after review. This creates the versioned private GCS bucket and enables APIs. The small bootstrap state starts encrypted locally. Back it up securely, or add a GCS backend declaration to the bootstrap root and migrate it with `tofu -chdir=bootstrap init -migrate-state -backend-config="bucket=$STATE_BUCKET" -backend-config=prefix=gce/bootstrap`. Keep that declaration for subsequent runs. Limit state object administration on the bucket to platform operators.
 3. Set `STATE_BUCKET` to the created bucket name. Protect GitHub's main branch and restrict who can change workflows. Set numeric repository and owner IDs in the federation root. Run `tofu -chdir=federation init -backend-config="bucket=$STATE_BUCKET" -backend-config=prefix=gce/federation`, then review and apply its saved plan. Use its provider name and release email with GitHub Actions OIDC (`id-token: write` only on the publishing job). The job can publish to the app repository once the stack is up. Infrastructure and IAM changes use the operator identity.
 4. Set the root's release email to the federation output. Start with the supplied public placeholder digest. Run `tofu init -backend-config="bucket=$STATE_BUCKET" -backend-config=prefix=gce/stack`, `tofu plan -out=stack.tfplan`, review the plan, then `tofu apply stack.tfplan`. Publish the domain's A record pointing to `tofu output -raw edge_ip`. Remove stale AAAA records and wait for certificate status ACTIVE and a healthy backend.
@@ -95,6 +95,73 @@ On deploy day, verify the SHA-256 pins for the Ops Agent installer, Wazuh instal
 After verifying the expected post-reboot configuration, run `gcloud compute instances update "$VM" --zone="$ZONE" --shielded-learn-integrity-policy` for each VM. Gate the demo on the real release digest and one request that exercises SQL and produces a verified alert.
 
 Confirm HTTP redirects, the HTTPS certificate, response headers, the method limit, blocked direct access, and one denied Cloud Armor request in the load balancer logs. Confirm Wazuh shows an active agent and receives a sudo event. Trigger a single `auth.sms_cap_reached` and five `auth.mfa_failed` events in five minutes and check notification delivery. Exercise a backup restore before onboarding real users.
+
+## Lab mode
+
+Use the lab example for the stack and set `iam_mode = "lab"` in **both** stack and bootstrap variables. Full mode remains the default. Run bootstrap and stack from the operator laptop with ADC and the encrypted state setup above. Skip federation. Replace the example domain and channel ID with a domain you control and a verified email channel. The lab project had no Monitoring channels during the preflight.
+
+| Lab change                                                                                                   | Consequence                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Both hosts use the default Compute Engine service account. Firewall rules select host-specific network tags. | A principal able to attach those tags can place another VM in the matching firewall group. The manager's OAuth scopes permit logging and metric writes. The app needs `cloud-platform` for Secret Manager. Its metadata access tokens can exercise **all** applicable IAM grants held by that identity, including inherited Editor if present. The stack grants access to the named runtime secrets and app SQL password. Inherited grants may extend further. |
+| The operator publishes the digest from the laptop using existing Artifact Registry rights.                   | Release provenance and operator credential security depend on the laptop. Private pulls require an existing VM reader grant.                                                                                                                                                                                                                                                                                                                                   |
+| PostgreSQL uses separate built-in users. Each gets a generated password in a regional secret.                | Passwords persist until rotated and are recoverable from encrypted state by its key holders. Both users explicitly receive PostgreSQL 16's `pg_use_reserved_connections` role to avoid the default Cloud SQL superuser membership. This permits use of reserved connection slots when configured. Only the runtime password has an explicit VM accessor grant.                                                                                                 |
+| Lab skips the project-level Secret Manager DATA_READ policy, budget and organization policies.               | Secret reads depend on existing audit settings. There are no budget notifications from this stack and no organization-wide enforcement against drift. SCC requires separate access.                                                                                                                                                                                                                                                                            |
+
+**Check access after bootstrap and before provisioning the stack.** The project-level test granted the operator VM attachment, OS admin login, SQL provisioning, network peering, logging configuration, alert creation, secret IAM and bucket IAM. It denied project IAM, service-account IAM, repository IAM and IAP tunnel policy writes, and IAP tunnel access. Compute was disabled and the default service account returned HTTP 404. The operator's permissions do not establish the future VM identity's permissions.
+
+1. Verify the default account exists and is enabled. Use IAM Policy Troubleshooter or ask an organizer to verify the operator can act as that account. Verify the account can write logs and metrics, connect to/get the SQL instance, pull the private repository and predict on Vertex AI. If any are absent, ask an organizer for the corresponding narrow grants before deploying. Secret-level IAM and the access-log bucket writer are managed by the stack. Keep state bucket access limited to platform operators.
+2. Have an organizer grant the operator `roles/iap.tunnelResourceAccessor` scoped to the target and destination port (22 on both hosts, 443 on the manager). Verify OS Login with 2FA through IAP; public SSH stays closed.
+3. Publish from the laptop using `gcloud auth configure-docker europe-west3-docker.pkg.dev`, push the release to the deployed repository, then set the digest-qualified image in the stack. The app host runs a pinned Auth Proxy using private IP and client certificates. The container receives its socket and a `DATABASE_URL` built from Secret Manager at each service start. Host root and Docker administrators can read these credentials. Docker persists the URL on the boot disk; rotate after snapshotting or decommissioning.
+4. Connect to database `app` through the private Auth Proxy as `postgres` using the operator's vaulted password. Run:
+
+   ```sql
+   BEGIN;
+   REVOKE ALL ON DATABASE app FROM PUBLIC;
+   GRANT CONNECT ON DATABASE app TO lab_app, lab_migrator;
+   GRANT CREATE ON DATABASE app TO lab_migrator;
+   REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+   GRANT USAGE, CREATE ON SCHEMA public TO lab_migrator;
+   GRANT USAGE ON SCHEMA public TO lab_app;
+   COMMIT;
+   ```
+
+   Reconnect to the same database as `lab_migrator` using its password prompt. Before running migrations, set the grants for objects this role creates:
+
+   ```sql
+   ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO lab_app;
+   ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE ON SEQUENCES TO lab_app;
+   ```
+
+   Run migrations as `lab_migrator` in schema `public`. Verify `lab_app` can read and write application rows but cannot create tables in `public`, create schemas or assume `cloudsqlsuperuser`. Rotate credentials with a reviewed plan replacing the corresponding `random_password.sql` resource, then restart the app service to load the latest version.
+
+5. After deploying the release, reboot the app host once. On the host, check the current boot with `journalctl -b -u google-startup-scripts.service` and confirm the startup script exited with status 0. Run `sudo docker inspect --format '{{.State.Running}} {{.Config.Image}}' gce-app` and confirm it reports `true` and the digest-qualified image from the release.
+
+**Switch to full mode.** Obtain project IAM and WIF administration, billing-account budget access and the verified channel. Organization policy management additionally needs the appropriate hierarchy and roles. Apply bootstrap with `iam_mode = "full"`, then provision the federation root as in step 3. Set the stack to `iam_mode = "full"` with the federation release email and billing account. For an empty database follow step 7 after applying the reviewed plan.
+
+For an existing lab database, schedule a maintenance window and verify a backup. Stop app and migration traffic and disable login for both lab roles as postgres before cutover. Apply the full stack to provision the IAM users. Connect to database `app` as `postgres` with psql variables `runtime=gce-app@$PROJECT.iam` and `migrator=gce-migrator@$PROJECT.iam`, substituting the project ID. The following transaction assumes the dedicated `lab_migrator` owns only this application's objects and neither role membership below was previously granted to `postgres`. Check ownership of shared objects (databases and tablespaces) first because `REASSIGN OWNED` also transfers those.
+
+```sql
+BEGIN;
+GRANT lab_migrator, :"migrator" TO postgres;
+REVOKE ALL ON DATABASE app FROM PUBLIC;
+GRANT CONNECT ON DATABASE app TO :"runtime", :"migrator";
+GRANT CREATE ON DATABASE app TO :"migrator";
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE, CREATE ON SCHEMA public TO :"migrator";
+GRANT USAGE ON SCHEMA public TO :"runtime";
+-- Transfer the public application objects, drizzle schema, ledger and ledger sequence.
+REASSIGN OWNED BY lab_migrator TO :"migrator";
+SET LOCAL ROLE :"migrator";
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"runtime";
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO :"runtime";
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"runtime";
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE ON SEQUENCES TO :"runtime";
+RESET ROLE;
+REVOKE lab_migrator, :"migrator" FROM postgres;
+COMMIT;
+```
+
+Run the repository migrations as the IAM migrator and verify the IAM runtime can read and write application rows and cannot create tables in `public`. Revoke the old users' grants/default privileges and remove the abandoned password users after checking their dependencies. Switch the application to private IAM database authentication, restart the hosts to consume updated metadata, and verify SQL, private image pulls, IAP, Wazuh and alert delivery before resuming traffic. The mode switch changes infrastructure grants and identities; PostgreSQL object ownership requires a database administrator.
 
 ## Controls and evidence
 
