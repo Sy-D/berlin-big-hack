@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+reviews:
+  profile: assertive
+  auto_approvals:
+    enabled: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_instructions:
+    - path: infra/**
+      instructions: >-
+        Review OpenTofu and GCP changes for least-privilege IAM, network exposure,
+        secret handling, and access to state. Treat security findings with a
+        credible impact as blocking.
+    - path: apps/api/**
+      instructions: >-
+        Review better-auth integration, authorization, session lifecycle, and
+        TOTP and Vonage 2FA. Check outbound requests for SSRF and LLM inputs
+        for prompt injection. Treat security findings with a credible impact as
+        blocking.
+    - path: apps/web/**
+      instructions: >-
+        Review CSP compatibility, XSS risks, public environment variables, and
+        the compressed bundle budget. Treat security findings with a credible
+        impact as blocking.

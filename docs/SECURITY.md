@@ -1,0 +1,48 @@
+# Spare Key security
+
+## Threat model
+
+Extend this STRIDE table as application and infrastructure trust boundaries land.
+
+| STRIDE category        | Asset or trust boundary | Threat scenario | Mitigation and verification |
+| ---------------------- | ----------------------- | --------------- | --------------------------- |
+| Spoofing               | TBD                     | TBD             | TBD                         |
+| Tampering              | TBD                     | TBD             | TBD                         |
+| Repudiation            | TBD                     | TBD             | TBD                         |
+| Information disclosure | TBD                     | TBD             | TBD                         |
+| Denial of service      | TBD                     | TBD             | TBD                         |
+| Elevation of privilege | TBD                     | TBD             | TBD                         |
+
+## Controls and standards
+
+| Control                                                                                                                                                             | Standard or reference                                                                      | File                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| Read-only workflow defaults and job-scoped CodeQL and Scorecard write permissions                                                                                   | NIST SP 800-53 Rev. 5 AC-6 (Least Privilege)                                               | `.github/workflows/`                                                      |
+| Full-SHA action pins, checksum-verified scanner downloads, frozen Bun installs, three-day minimum dependency release age, and weekly grouped updates                | OWASP Top 10 2025 A03 (Software Supply Chain Failures)                                     | `.github/workflows/`, `bunfig.toml`, `bun.lock`, `.github/dependabot.yml` |
+| Gitleaks scans the full history reachable from the checked-out commit                                                                                               | NIST SSDF PW.7 (Review or Analyze Human-Readable Code)                                     | `.github/workflows/security.yml`, `.gitleaks.toml`                        |
+| Semgrep fails on findings in the OWASP, TypeScript, and secrets packs                                                                                               | NIST SSDF PW.7 and OWASP Top 10 2025 A05 (Injection)                                       | `.github/workflows/security.yml`                                          |
+| Trivy scans the repository root for high and critical vulnerabilities, secrets, and misconfigurations, including supported config files under `infra/` when present | OWASP Top 10 2025 A02 (Security Misconfiguration) and A03 (Software Supply Chain Failures) | `.github/workflows/security.yml`                                          |
+| Bun audit checks the full lockfile at the high severity threshold. Dependency Review checks PR dependency changes when available.                                   | NIST SSDF RV.1 (Identify and Confirm Vulnerabilities on an Ongoing Basis)                  | `.github/workflows/security.yml`                                          |
+| Non-blocking CodeQL analysis for JavaScript and TypeScript                                                                                                          | NIST SSDF PW.7                                                                             | `.github/workflows/codeql.yml`                                            |
+| OpenSSF Scorecard publication on a weekly schedule and pushes to public `main`                                                                                      | OpenSSF Scorecard checks                                                                   | `.github/workflows/scorecard.yml`                                         |
+| CodeRabbit review instructions for infrastructure, API, and web changes                                                                                             | NIST SSDF PW.7                                                                             | `.coderabbit.yaml`                                                        |
+
+Dependency Review and CodeQL run on public repositories. For a private repository with the corresponding GitHub features enabled, set `ENABLE_PRIVATE_DEPENDENCY_REVIEW` and `ENABLE_PRIVATE_CODEQL` to `true` in Actions variables as applicable. Verify that Dependency Review sees a known transitive `bun.lock` change before requiring that check. Bun audit runs in both repository modes. Scorecard publishes only after the repository is public.
+
+Dependabot version updates have a seven-day cooldown. Bun uses the project's three-day minimum release age. The Semgrep rule that checks for seven days is suppressed on that one setting.
+
+## Gate evidence
+
+Local negative checks run on 2026-11-28 using temporary directories. The directories were deleted after the runs. The synthetic key was committed only to a temporary Git repository.
+
+| Gate            | Command                                                                                                                      | Exit code | Result                                                                           |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------- |
+| Gitleaks 8.30.1 | `gitleaks git --redact --config "$fixture/gitleaks.toml" "$fixture"`                                                         | 1         | Detected one synthetic AWS-style access key in Git history.                      |
+| Semgrep 1.187.0 | `SEMGREP_SEND_METRICS=off semgrep scan --error --config p/owasp-top-ten --config p/typescript --config p/secrets "$fixture"` | 1         | Flagged a TypeScript options object that disabled TLS certificate verification.  |
+| Trivy 0.76.2    | `trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 "$fixture"`                                | 1         | Reported high-severity check DS-0002 for a Dockerfile ending with the root user. |
+| Bun 1.4.5       | `bun install --ignore-scripts --lockfile-only && bun audit --audit-level=high`                                               | 1         | Reported two high-severity advisories for the fixture lockfile's Lodash version. |
+
+## Aikido findings
+
+| Finding | Severity | Affected component | Status | Evidence |
+| ------- | -------- | ------------------ | ------ | -------- |
