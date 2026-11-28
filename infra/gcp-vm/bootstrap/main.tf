@@ -1,0 +1,15 @@
+variable "bucket" { type = string }
+variable "region" { default = "europe-west3" }
+resource "google_storage_bucket" "state" {
+  name                        = var.bucket
+  location                    = var.region
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+  versioning { enabled = true }
+  lifecycle { prevent_destroy = true }
+}
+resource "google_project_service" "api" {
+  for_each           = toset(["cloudresourcemanager", "compute", "servicenetworking", "sqladmin", "artifactregistry", "containerscanning", "containeranalysis", "secretmanager", "logging", "monitoring", "iam", "iamcredentials", "sts", "iap", "aiplatform", "billingbudgets", "oslogin", "securitycenter"])
+  service            = "${each.key}.googleapis.com"
+  disable_on_destroy = false
+}

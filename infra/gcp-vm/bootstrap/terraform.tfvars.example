@@ -1,0 +1,2 @@
+project_id = "YOUR_PROJECT_ID"
+bucket = "YOUR_GLOBALLY_UNIQUE_STATE_BUCKET"
