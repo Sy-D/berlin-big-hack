@@ -10,6 +10,6 @@ dist/
 .terraform/
 
 # Blender (the .blend embeds local paths; rebuild it with -- --save-blend)
-assets3d/apartment.blend
+assets3d/*.blend
 *.blend1
 __pycache__/
