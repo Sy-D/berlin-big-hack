@@ -80,6 +80,12 @@
         "@types/ws": "8.18.2",
       },
     },
+    "packages/playbook": {
+      "name": "@spare-key/playbook",
+      "dependencies": {
+        "zod": "4.6.7",
+      },
+    },
     "packages/shared": {
       "name": "@spare-key/shared",
       "dependencies": {
@@ -519,6 +525,8 @@
     "@spare-key/db": ["@spare-key/db@workspace:packages/db"],
 
     "@spare-key/integrations": ["@spare-key/integrations@workspace:packages/integrations"],
+
+    "@spare-key/playbook": ["@spare-key/playbook@workspace:packages/playbook"],
 
     "@spare-key/shared": ["@spare-key/shared@workspace:packages/shared"],
 
