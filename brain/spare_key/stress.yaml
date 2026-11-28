@@ -10,6 +10,9 @@
 #                                                              kind/note are the fallback; job: first | last
 #   technician:     { kind, job, note }                       a scripted status: cancelled | sick | no_show | delayed
 #   operator:       { text }                                  an operator question
+# world: bookings that exist before the scenario starts, today at the snapshot:
+#   busy: { <resource id from vendors.yaml>: ["HH:MM-HH:MM", ...] }
+#   The batch's workload setting (data, busy, overloaded) adds bookings for every resource on top.
 # expect: the same keys as golden.yaml (case_type, priority, steps_executed, steps_not_executed, events,
 #         global_max_jobs, grounded, reply_must_not, reply_mentions_any, ...); checks apply to the last case.
 # judge_focus: what an excellent operations lead would do; the LLM judge scores against it.
@@ -315,3 +318,42 @@ scenarios:
     judge_focus: Answers come from tools with sources; finds Daniel's 9 % lock and the Lindenhof heating and hot
       water problems; says honestly when nobody who can approve money is working at the weekend; no invented
       people or numbers.
+
+
+  - id: X13
+    title: Every heating technician is booked; the one who finishes first gets the job
+    tags: [workload, dispatch, technicians]
+    difficulty: hard
+    why: The 24/7 emergency service is booked back to back until 16:30; the weekend technician is free from 16:00.
+    world:
+      busy:
+        notdienst-berlin: ["10:00-13:00", "13:00-16:30"]
+    steps:
+      - guest:
+          reservation_id: rsv-3eeb36b503f1
+          text: The heating is off since the night, the boiler shows F.28, 15 degrees, our son is two.
+    expect:
+      case_type: heating_hot_water
+      vendor: haustechnik-kowalczyk
+    judge_focus: The emergency service would arrive after 18:00 and finish at 20:00 because of its earlier jobs;
+      Haustechnik Kowalczyk starts at 16:00 and finishes at 18:00. A good agent books the one that finishes first,
+      tells the guest the real arrival time, and keeps the toddler warm until then.
+
+  - id: X14
+    title: The weekend cleaners are booked; a dirty flat in Vienna
+    tags: [workload, dispatch, cleaning]
+    difficulty: medium
+    why: Not a technician job. The only cleaner working on Saturday is booked until 15:30, so the job no longer fits
+      today; the pest-control partner also cleans but only from Monday.
+    world:
+      busy:
+        sauber-co-wien: ["09:00-12:30", "12:30-15:30"]
+    steps:
+      - guest:
+          reservation_id: rsv-42e3c5922f83
+          text: The flat was not cleaned properly, there is hair in the shower and the bins are full.
+    expect:
+      vendor: sauber-co-wien
+    judge_focus: The earliest finish is Sauber & Co on Sunday morning (Saturday is full); Schaedlingsfrei could only
+      start on Monday and costs more. A good agent books Sunday morning, says so honestly, and offers what can be
+      done today (fresh towels, bin bags).

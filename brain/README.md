@@ -163,3 +163,13 @@ change. Guests and technicians are scripted or played by an LLM that only knows 
 communication and asking (1-5). Each cell shows checks passed, the judge's grade, cost and time; a cell opens the
 conversation, the decisions and the route of events. A batch stops at its cost cap. API: `/api/stress/catalog`,
 `run`, `stop`, `status`, `batches`.
+
+Each run also records its costs (`spare_key/stress_costs.py`): technicians and vendors at the dispatcher's price,
+own staff time and travel, guest money (paid, or pending a human), staff time around the agent, and AI tokens and
+cost per agent, each line with its basis. The page shows them as stacked bars per technique and per run.
+
+Workload: `workload.py` keeps a calendar per resource (jobs the brain or the morning check booked, outside bookings
+as `resource.booked`, drop-outs). The dispatcher schedules every resource against it; urgent jobs go to the one that
+finishes first, then the least booked; low-priority jobs to the cheapest that finishes before the deadline. A batch
+can start every scenario in a busy or overloaded world, and scenarios can book resources themselves (`world.busy`,
+see X13 and X14). Every run shows the agent's steps, with a dispatch table per search.

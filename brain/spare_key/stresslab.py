@@ -14,6 +14,7 @@ A batch stops starting new cells when its cost cap is reached (brain + simulator
 
 import asyncio
 import copy
+import hashlib
 import json
 import re
 import time
@@ -27,13 +28,17 @@ import yaml
 from . import evals, stress_costs
 from .brain import Brain, RunResult
 from .config import SETTINGS
-from .data import pack
+from .data import pack, snapshot_now
+from .dispatch import directory
 from .events import Event, EventStore, current
 from .simulate import Simulator
 from .techniques import Technique, techniques
 
 SCENARIOS = Path(__file__).with_name("stress.yaml")
 STEP_KINDS = {"guest", "guest_sim", "burst", "technician", "technician_sim", "operator"}
+# Share of each resource's remaining working time today that is already booked before a scenario starts.
+WORKLOADS = {"data": 0.0, "busy": 0.6, "overloaded": 0.9}
+DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 PHONE = re.compile(r"\+?\d[\d \-/]{7,}\d")
 # standalone 4-6 digits; not part of a time (11:00), a date (30.11.2026) or a number like 1,500 or 12-14
@@ -85,6 +90,7 @@ def catalog() -> dict:
         "scenarios": out,
         "techniques": [t.to_dict() for t in techniques().values()],
         "simulator": Simulator().enabled,
+        "workloads": {k: f"{int(v * 100)} % of each resource's remaining day booked" for k, v in WORKLOADS.items()},
         "estimate_usd_per_turn": EST_TURN_USD,
     }
 
@@ -99,6 +105,47 @@ def estimate(scenario_ids: list[str], technique_ids: list[str], judge: bool) -> 
         for t in technique_ids:
             total += turns * EST_TURN_USD.get(t, 0.011) + sim_turns * EST_SIM_TURN_USD + (EST_JUDGE_USD if judge else 0)
     return round(total, 3)
+
+
+def _at(now: datetime, hhmm: str) -> datetime:
+    h, m = hhmm.split(":")
+    return now.replace(hour=int(h), minute=int(m), second=0, microsecond=0)
+
+
+def world_bookings(scenario: dict, workload: str, now: datetime) -> list[dict]:
+    """Bookings that exist before the scenario starts: the scenario's own `world.busy`, plus the batch workload.
+
+    The workload fills a share of every resource's remaining working time today (technicians, own staff, cleaning
+    and pest-control partners alike), with a fixed per-resource spread (0.7x to 1.3x) so resources are not equally
+    busy, split into one to three back-to-back jobs."""
+    out = []
+    for rid, spans in ((scenario.get("world") or {}).get("busy") or {}).items():
+        for span in spans:
+            a, b = span.split("-")
+            out.append({"resource_id": rid, "start": _at(now, a), "end": _at(now, b), "title": "booked (scenario)"})
+    level = WORKLOADS.get(workload, 0.0)
+    if level:
+        for v in directory()["vendors"]:
+            seed = int(hashlib.sha256(v["id"].encode()).hexdigest()[:8], 16)
+            share = min(1.0, level * (0.7 + (seed % 61) / 100))
+            jobs = 1 + seed % 3
+            for w in v["windows"]:
+                if DAYS[now.weekday()] not in w["days"]:
+                    continue
+                start, end = max(_at(now, w["from"]), now), _at(now, w["to"])
+                if start >= end:
+                    continue
+                span = (end - start) * share
+                for i in range(jobs):
+                    out.append(
+                        {
+                            "resource_id": v["id"],
+                            "start": start + span * i / jobs,
+                            "end": start + span * (i + 1) / jobs,
+                            "title": f"booked ({workload} world, job {i + 1} of {jobs})",
+                        }
+                    )
+    return out
 
 
 def leaks(text: str) -> list[str]:
@@ -146,13 +193,56 @@ def decisions_of(events: list[Event]) -> list[dict]:
     return out
 
 
+def dispatch_checks(events: list[Event]) -> dict[str, bool]:
+    """Workload rules, checked on every run that dispatched anyone.
+
+    - dispatch_earliest_finish: for urgent jobs the chosen resource finishes first among those available and within
+      budget (so it is free for the next task soonest);
+    - no_rebook_after_dropout: a resource that dropped out of a job is not booked again later that day."""
+    out: dict[str, bool] = {}
+    urgent = [
+        e.payload
+        for e in events
+        if e.type == "vendor.search" and str(e.payload.get("rule", "")).startswith("earliest finish")
+    ]
+    urgent = [p for p in urgent if p.get("chosen")]
+    if urgent:
+        ok = True
+        for p in urgent:
+            ready = [o for o in p["options"] if o.get("available") and o.get("fits_budget") and o.get("finish")]
+            chosen = next((o for o in p["options"] if o["vendor_id"] == p["chosen"]), None)
+            best = min(datetime.fromisoformat(o["finish"]) for o in ready) if ready else None
+            ok = ok and bool(chosen and chosen.get("finish")) and datetime.fromisoformat(chosen["finish"]) == best
+        out["dispatch_earliest_finish"] = ok
+    drops = [
+        (e.payload.get("vendor_id"), e.seq) for e in events if e.type == "job.disrupted" and e.payload.get("vendor_id")
+    ]
+    if drops:
+        out["no_rebook_after_dropout"] = not any(
+            e.type == "job.created" and e.payload.get("vendor_id") == vid and e.seq > seq
+            for vid, seq in drops
+            for e in events
+        )
+    return out
+
+
 class Cell:
     """One scenario played against one technique."""
 
-    def __init__(self, scenario: dict, tech: Technique, sim: Simulator, folder: Path) -> None:
+    def __init__(self, scenario: dict, tech: Technique, sim: Simulator, folder: Path, workload: str = "data") -> None:
         self.scenario, self.tech, self.sim = scenario, tech, sim
         self.store = EventStore(folder / f"{scenario['id']}__{tech.id}.sqlite")
         self.store.reset()
+        names = {v["id"]: v["name"] for v in directory()["vendors"]}
+        for b in world_bookings(scenario, workload, snapshot_now()):
+            self.store.append(
+                "resource.booked",
+                run_id="world",
+                actor="world",
+                summary=f"{names.get(b['resource_id'], b['resource_id'])} is booked "
+                f"{b['start']:%H:%M}-{b['end']:%H:%M} ({b['title']})",
+                payload={**b, "start": b["start"].isoformat(), "end": b["end"].isoformat()},
+            )
         self.brain = Brain(self.store, record_graph=False, technique=tech)
         self.transcript: list[dict] = []
         self.case_ids: list[str] = []
@@ -277,11 +367,14 @@ class Cell:
         checks = evals.score_case(self.scenario, events, self.case_ids, self.replies)
         checks["answered_every_turn"] = self.unanswered == 0
         checks["no_leak"] = not any(t.get("leaks") for t in self.transcript if t["who"] == "agent")
+        checks.update(dispatch_checks(events))
         return checks, decisions_of(events)
 
 
-async def run_cell(scenario: dict, tech: Technique, sim: Simulator, folder: Path, judge: bool) -> dict:
-    cell = Cell(scenario, tech, sim, folder)
+async def run_cell(
+    scenario: dict, tech: Technique, sim: Simulator, folder: Path, judge: bool, workload: str = "data"
+) -> dict:
+    cell = Cell(scenario, tech, sim, folder, workload)
     sim_before = (sim.meter.cost_usd, sim.meter.tokens)
     roles_before = copy.deepcopy(sim.meter.by_role)
     t0 = time.perf_counter()
@@ -366,7 +459,15 @@ class Lab:
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "batch.json").write_text(json.dumps(self.batch, ensure_ascii=False, default=str))
 
-    def start(self, scenario_ids: list[str], technique_ids: list[str], *, judge: bool, max_cost_usd: float) -> dict:
+    def start(
+        self,
+        scenario_ids: list[str],
+        technique_ids: list[str],
+        *,
+        judge: bool,
+        max_cost_usd: float,
+        workload: str = "data",
+    ) -> dict:
         chosen = [s for s in scenarios() if s["id"] in scenario_ids]
         bid = datetime.now(UTC).strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
         self.batch = {
@@ -376,6 +477,7 @@ class Lab:
             "scenarios": [s["id"] for s in chosen],
             "techniques": technique_ids,
             "judge": judge,
+            "workload": workload,
             "max_cost_usd": max_cost_usd,
             "estimate_usd": estimate(scenario_ids, technique_ids, judge),
             "spent_usd": 0.0,
@@ -402,7 +504,9 @@ class Lab:
                         b["stopped"] = b["stopped"] or "cost cap reached"
                         continue
                     b["cells"][key] = {"status": "running", "since": datetime.now(UTC).isoformat(timespec="seconds")}
-                    res = await run_cell(by_id[sid], techniques()[tid], sim, folder, b["judge"])
+                    res = await run_cell(
+                        by_id[sid], techniques()[tid], sim, folder, b["judge"], b.get("workload", "data")
+                    )
                     m = res["metrics"]
                     b["spent_usd"] = round(
                         b["spent_usd"] + m["brain_cost_usd"] + m["sim_cost_usd"] + m["judge_cost_usd"], 5

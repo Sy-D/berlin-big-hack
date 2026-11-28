@@ -873,6 +873,7 @@ class StressRun(BaseModel):
     techniques: list[str] = Field(min_length=1, max_length=5)
     judge: bool = True
     max_cost_usd: float = Field(default=1.0, gt=0, le=5)
+    workload: Literal["data", "busy", "overloaded"] = "data"
     wait: bool = False
 
 
@@ -892,7 +893,9 @@ async def stress_run(body: StressRun) -> dict:
     lab = stresslab.LAB
     if lab.running():
         raise HTTPException(409, "a stress batch is already running")
-    batch = lab.start(body.scenario_ids, body.techniques, judge=body.judge, max_cost_usd=body.max_cost_usd)
+    batch = lab.start(
+        body.scenario_ids, body.techniques, judge=body.judge, max_cost_usd=body.max_cost_usd, workload=body.workload
+    )
     if body.wait:
         return await lab.run()
     lab.task = asyncio.create_task(lab.run())

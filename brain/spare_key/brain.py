@@ -42,6 +42,7 @@ from .graph import graph
 from .guardrails import Guardrails, RunBudget, guardrails
 from .playbook import allowed_steps, guard, initial_priority, playbook, required_steps
 from .techniques import Technique
+from .workload import calendar as workload_calendar
 
 
 def leaks(text: str) -> list[str]:
@@ -328,7 +329,7 @@ class Brain:
                 {"budget_eur": total, "committed_eur": committed, "left_eur": left},
             )
             category = job.get("category") or view.case_type or "broken_item"
-            vendor, blocked_why = self._book_vendor(emit, category, city, prio, left, failed)
+            vendor, blocked_why = self._book_vendor(emit, category, city, prio, left, failed, now=snapshot_now())
             executed: list[str] = []
             refs = [job_id, *[x for x in [job.get("vendor_id")] if x]]
             emit(
@@ -363,6 +364,7 @@ class Brain:
                         "vendor_id": vendor.vendor_id if vendor else None,
                         "vendor": vendor.name if vendor else None,
                         "eta": vendor.eta if vendor else None,
+                        "end": vendor.finish if vendor else None,
                         "est_cost_eur": vendor.est_cost_eur if vendor else 0,
                         "price_assumed": vendor.assumed_price if vendor else False,
                         "budget_left_eur": round(left - float(vendor.est_cost_eur or 0), 2) if vendor else left,
@@ -1159,7 +1161,14 @@ class Brain:
 
         # 6. planner agent chooses from allowed steps; guards decide
         steps = allowed_steps(case_type)
-        _, hint_opts = dispatch.search(case_type, city, clock, priority=prio, budget_left=money_left)
+        _, hint_opts = dispatch.search(
+            case_type,
+            city,
+            clock,
+            priority=prio,
+            budget_left=money_left,
+            calendar=workload_calendar(self.store.list(), dispatch.directory(), clock),
+        )
         vendor_hint = "\n".join(f"- {o.name}: {o.why}" for o in hint_opts) or "- none (internal team)"
         plan: Plan | None = None
         if self._may_call("planner_agent", budget, emit):
@@ -1276,7 +1285,9 @@ class Brain:
                 job_categories.add(category or case_type)
             vendor: dispatch.Option | None = None
             if st.step == "create_job":
-                vendor, blocked_why = self._book_vendor(emit, category or case_type, city, prio, money_left, set())
+                vendor, blocked_why = self._book_vendor(
+                    emit, category or case_type, city, prio, money_left, set(), now=clock
+                )
                 if blocked_why:
                     emit(
                         "guard.blocked",
@@ -1318,6 +1329,7 @@ class Brain:
                         "vendor_id": vendor.vendor_id if vendor else None,
                         "vendor": vendor.name if vendor else None,
                         "eta": vendor.eta if vendor else None,
+                        "end": vendor.finish if vendor else None,
                         "est_cost_eur": vendor.est_cost_eur if vendor else 0,
                         "price_assumed": vendor.assumed_price if vendor else False,
                         "budget_left_eur": money_left,
@@ -1449,11 +1461,29 @@ class Brain:
         return reply
 
     def _book_vendor(
-        self, emit, category: str, city: str, prio: str, money_left: float, exclude: set[str]
+        self,
+        emit,
+        category: str,
+        city: str,
+        prio: str,
+        money_left: float,
+        exclude: set[str],
+        *,
+        now: datetime | None = None,
     ) -> tuple[dispatch.Option | None, str]:
-        """Search vendors for a job. Returns (vendor or None, blocked reason or '')."""
+        """Search every resource for a job against its workload. Returns (resource or None, blocked reason or '')."""
+        now = now or snapshot_now()
+        cal = workload_calendar(self.store.list(), dispatch.directory(), now)
+        deadline = now + timedelta(minutes=playbook()["sla_minutes"][prio])
         chosen, options = dispatch.search(
-            category, city, snapshot_now(), priority=prio, budget_left=money_left, exclude=exclude
+            category,
+            city,
+            now,
+            priority=prio,
+            budget_left=money_left,
+            exclude=exclude,
+            calendar=cal,
+            deadline=deadline,
         )
         if not options:
             return None, ""  # nobody external does this category: the internal team takes it
@@ -1466,6 +1496,10 @@ class Brain:
                 "category": category,
                 "budget_left_eur": money_left,
                 "chosen": chosen.vendor_id if chosen else None,
+                "rule": "earliest finish, then least booked today, then price"
+                if prio in ("P1", "P2")
+                else "cheapest that finishes before the deadline, else earliest finish",
+                "deadline": deadline.isoformat(),
                 "options": [o.to_dict() for o in options],
             },
         )

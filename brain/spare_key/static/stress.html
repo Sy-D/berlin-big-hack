@@ -374,6 +374,85 @@
       .evs .lane {
         font-size: 11px;
       }
+      .charts {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 14px;
+        margin: 6px 0 8px;
+      }
+      .charts figure {
+        margin: 0;
+        min-width: 0;
+      }
+      .charts figcaption {
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      .chart {
+        position: relative;
+        min-width: 0;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        font-size: 11.5px;
+        color: #666;
+        margin-bottom: 4px;
+      }
+      .legend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-right: 4px;
+        vertical-align: -1px;
+      }
+      .legend i.hatch {
+        background: repeating-linear-gradient(135deg, #9c9c9c 0 2px, #fff 2px 5px);
+        outline: 1px solid #9c9c9c;
+      }
+      .tip {
+        position: absolute;
+        pointer-events: none;
+        background: #191919;
+        color: #fff;
+        font-size: 11.5px;
+        padding: 4px 7px;
+        border-radius: 5px;
+        white-space: nowrap;
+        z-index: 3;
+        display: none;
+      }
+      ol.steps {
+        margin: 4px 0 10px;
+        padding-left: 22px;
+        font-size: 12px;
+      }
+      ol.steps li {
+        margin: 2px 0;
+        overflow-wrap: anywhere;
+      }
+      ol.steps .lbl {
+        display: inline-block;
+        min-width: 84px;
+        font-weight: 600;
+        color: #333;
+      }
+      ol.steps li.warn .lbl,
+      ol.steps li.warn {
+        color: var(--red);
+      }
+      .turn {
+        font-weight: 600;
+        font-size: 12.5px;
+        margin-top: 10px;
+      }
+      table.cost tr.chosen td {
+        background: #eef4dc;
+        font-weight: 600;
+      }
       table.cost {
         border-collapse: collapse;
         width: 100%;
@@ -463,6 +542,11 @@
                 value="1"
                 style="width: 70px"
             /></label>
+            <label class="small"
+              >Workload before each scenario
+              <select id="workload" aria-describedby="workloadHow"></select
+            ></label>
+            <span class="small" id="workloadHow"></span>
           </div>
           <div class="est" id="est"></div>
           <div class="row">
@@ -488,6 +572,27 @@
           decisions and why.
         </div>
         <div style="overflow-x: auto"><table class="mx" id="mx"></table></div>
+      </section>
+
+      <section class="card" id="costCard" hidden>
+        <div class="row" style="justify-content: space-between">
+          <h2>Costs by technique</h2>
+          <span class="small">sum over the finished runs of this batch</span>
+        </div>
+        <div class="charts">
+          <figure>
+            <figcaption>Operations, EUR: what the decisions cost Arbio</figcaption>
+            <div class="chart" id="chOps"></div>
+          </figure>
+          <figure>
+            <figcaption>AI for the brain, USD, by agent</figcaption>
+            <div class="chart" id="chAi"></div>
+          </figure>
+        </div>
+        <div class="small">
+          Hatched: money handed to a human (compensation, relocation, paid options), not in the total.
+          Each run's cost table lists every line with its basis.
+        </div>
       </section>
 
       <section class="card" id="detailCard" hidden>
@@ -518,9 +623,17 @@
             </div>
             <div class="sect">
               <h3>Costs of this run</h3>
+              <div class="charts">
+                <div class="chart" id="dChOps"></div>
+                <div class="chart" id="dChAi"></div>
+              </div>
               <div id="dCost"></div>
             </div>
           </div>
+        </div>
+        <div class="sect">
+          <h3>What the agent did, step by step</h3>
+          <div id="dSteps"><span class="small">loading…</span></div>
         </div>
         <details class="sect" id="dEvWrap">
           <summary class="small">Route of events for this run (every decision the brain wrote)</summary>
@@ -598,6 +711,13 @@
         $("simNote").textContent = CAT.simulator
           ? "Model is on: LLM guests, technicians and the judge are live."
           : "Model is off (no key or USE_LLM=0): LLM guests and technicians use their scripted lines and the judge is skipped.";
+        const WL = { data: "As in the data", busy: "Busy", overloaded: "Overloaded" };
+        $("workload").innerHTML = Object.keys(CAT.workloads || { data: "" })
+          .map((k) => `<option value="${esc(k)}">${esc(WL[k] || k)}</option>`)
+          .join("");
+        const how = () => ($("workloadHow").textContent = (CAT.workloads || {})[$("workload").value] || "");
+        $("workload").onchange = how;
+        how();
         document.querySelectorAll("#scen input, #tech input, #judge").forEach((i) => (i.onchange = estimate));
         estimate();
       }
@@ -679,13 +799,217 @@
           td.onkeydown = (e) => e.key === "Enter" && select(td.dataset.k);
         });
         const done = Object.values(BATCH.cells).filter((c) => c.status === "done" || c.status === "error").length;
-        $("batchInfo").textContent = `Batch ${BATCH.id} · ${done}/${Object.keys(BATCH.cells).length} runs · spent ${usd(BATCH.spent_usd)} of ${usd(BATCH.max_cost_usd)} cap${BATCH.stopped ? " · " + BATCH.stopped : ""}`;
+        $("batchInfo").textContent = `Batch ${BATCH.id} · workload ${BATCH.workload || "data"} · ${done}/${Object.keys(BATCH.cells).length} runs · spent ${usd(BATCH.spent_usd)} of ${usd(BATCH.max_cost_usd)} cap${BATCH.stopped ? " · " + BATCH.stopped : ""}`;
+        renderCostCharts();
+      }
+
+      // Cost types keep one colour everywhere (validated palette, slots 1-4); pending money is hatched grey.
+      const OPS = [
+        ["technicians_eur", "Technicians and vendors", "#257de0"],
+        ["guest_money_eur", "Guest money", "#f47230"],
+        ["staff_time_eur", "Staff time", "#00b894"],
+      ];
+      const AGENTS = [
+        ["investigator_agent", "Investigator", "#257de0"],
+        ["planner_agent", "Planner", "#f47230"],
+        ["vision_agent", "Vision (photos)", "#00b894"],
+        ["other", "Other agents", "#f2a600"],
+      ];
+      function aiByAgent(costs) {
+        const out = {};
+        for (const x of (costs && costs.lines) || []) {
+          if (x.group !== "AI (brain)") continue;
+          const a = x.item.split(" · ")[0];
+          const key = AGENTS.some(([k]) => k === a) ? a : "other";
+          out[key] = (out[key] || 0) + x.amount;
+        }
+        return out;
+      }
+      // Horizontal stacked bars: thin bars, 2px surface gaps, rounded data end, total at the end, hover tooltip.
+      function stackChart(el, rows, series, fmt, pendingLabel) {
+        const W = Math.max(280, el.clientWidth || 480);
+        const labelW = Math.min(150, Math.round(W * 0.28));
+        const right = 70;
+        const barH = 16;
+        const gap = 12;
+        const top = 6;
+        const plotW = W - labelW - right;
+        const raw = Math.max(1e-9, ...rows.map((r) => series.reduce((a, [k]) => a + (r.values[k] || 0), 0) + (r.pending || 0)));
+        // a round axis end close to the data (1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10 x 10^n), halves as ticks
+        const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+        const max = mag * [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((f) => raw <= f * mag + 1e-12);
+        const x = (v) => (v / max) * plotW;
+        const H = top + rows.length * (barH + gap) + 18;
+        const ticks = [0, max / 2, max];
+        let svg = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(rows.map((r) => r.label).join(", "))}">
+          <defs><pattern id="hatch-${el.id}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="#9c9c9c" stroke-width="2"/></pattern></defs>`;
+        for (const t of ticks) {
+          const tx = labelW + x(t);
+          svg += `<line x1="${tx}" y1="${top - 2}" x2="${tx}" y2="${H - 16}" stroke="${t ? "#e7e7e7" : "#c2c2c2"}" stroke-width="1"/>
+            <text x="${tx}" y="${H - 4}" font-size="10.5" fill="#666" text-anchor="${t ? (t === max ? "end" : "middle") : "start"}">${esc(fmt(t))}</text>`;
+        }
+        rows.forEach((r, i) => {
+          const y = top + i * (barH + gap);
+          svg += `<text x="${labelW - 8}" y="${y + barH - 4}" font-size="11.5" fill="#191919" text-anchor="end">${esc(r.label)}</text>`;
+          let cx = labelW;
+          const parts = series.filter(([k]) => (r.values[k] || 0) > 0);
+          parts.forEach(([k, name, color], j) => {
+            const w = x(r.values[k]);
+            const last = j === parts.length - 1 && !r.pending;
+            const ww = Math.max(1, w - (j < parts.length - 1 || r.pending ? 2 : 0));
+            const rad = last ? Math.min(4, ww / 2) : 0;
+            const d = `M${cx},${y} h${ww - rad} a${rad},${rad} 0 0 1 ${rad},${rad} v${barH - 2 * rad} a${rad},${rad} 0 0 1 -${rad},${rad} h-${ww - rad} z`;
+            svg += `<path d="${d}" fill="${color}" data-tip="${esc(`${r.label} · ${name}: ${fmt(r.values[k])}`)}"/>`;
+            cx += w;
+          });
+          if (r.pending) {
+            const w = Math.max(2, x(r.pending));
+            svg += `<rect x="${cx}" y="${y}" width="${w}" height="${barH}" fill="url(#hatch-${el.id})" stroke="#9c9c9c" stroke-width="1" data-tip="${esc(`${r.label} · ${pendingLabel}: ${fmt(r.pending)}`)}"/>`;
+            cx += w;
+          }
+          const total = series.reduce((a, [k]) => a + (r.values[k] || 0), 0);
+          svg += `<text x="${cx + 6}" y="${y + barH - 4}" font-size="11.5" font-weight="600" fill="#191919">${esc(fmt(total))}</text>`;
+        });
+        const legend = series
+          .map(([, name, color]) => `<span><i style="background:${color}"></i>${esc(name)}</span>`)
+          .join("") + (pendingLabel && rows.some((r) => r.pending) ? `<span><i class="hatch"></i>${esc(pendingLabel)}</span>` : "");
+        el.innerHTML = `<div class="legend">${legend}</div>${svg}</svg><div class="tip"></div>`;
+        const tip = el.querySelector(".tip");
+        el.onmousemove = (e) => {
+          const t = e.target.getAttribute && e.target.getAttribute("data-tip");
+          if (!t) return (tip.style.display = "none");
+          const b = el.getBoundingClientRect();
+          tip.textContent = t;
+          tip.style.display = "block";
+          tip.style.left = Math.min(e.clientX - b.left + 10, b.width - tip.offsetWidth - 4) + "px";
+          tip.style.top = e.clientY - b.top - 30 + "px";
+        };
+        el.onmouseleave = () => (tip.style.display = "none");
+      }
+      function renderCostCharts() {
+        const ts = BATCH ? BATCH.techniques : [];
+        const label = (t) => (CAT.techniques.find((x) => x.id === t) || {}).label || t;
+        const rows = [];
+        const ai = [];
+        for (const t of ts) {
+          const done = BATCH.scenarios.map((s) => BATCH.cells[`${s}|${t}`]).filter((c) => c && c.costs);
+          if (!done.length) continue;
+          const sum = (k) => done.reduce((a, c) => a + (c.costs.totals[k] || 0), 0);
+          rows.push({ label: label(t), values: Object.fromEntries(OPS.map(([k]) => [k, sum(k)])), pending: sum("pending_eur") });
+          const by = {};
+          done.forEach((c) => Object.entries(aiByAgent(c.costs)).forEach(([k, v]) => (by[k] = (by[k] || 0) + v)));
+          ai.push({ label: label(t), values: by });
+        }
+        $("costCard").hidden = !rows.length;
+        if (!rows.length) return;
+        stackChart($("chOps"), rows, OPS, eur, "Pending a human");
+        stackChart($("chAi"), ai, AGENTS, usd);
+      }
+
+      // ---------- what the agent did, step by step ----------
+      const STEP_LABEL = {
+        "photo.analysed": "Photo",
+        "photo.matched": "Photo",
+        "memory.loaded": "Memory",
+        classified: "Sorted",
+        "agent.output": "Agent",
+        "case.opened": "Case",
+        "case.updated": "Case",
+        "case.similar": "Precedents",
+        "scope.widened": "Scope",
+        "detector.fired": "Check",
+        "conflict.detected": "Conflict",
+        "step.proposed": "Proposed",
+        "planner.voted": "Vote",
+        "guard.passed": "Allowed",
+        "guard.blocked": "Stopped",
+        "budget.checked": "Budget",
+        "vendor.search": "Dispatch",
+        "job.created": "Booked",
+        "job.disrupted": "Dropped out",
+        "supervisor.notified": "Supervisor",
+        "reply.reviewed": "Reviewed",
+        "reply.sent": "Replied",
+        "answer.sent": "Answered",
+        "guardrail.tripped": "Limit hit",
+        "run.completed": "Done",
+      };
+      const WARN = new Set(["guard.blocked", "job.disrupted", "guardrail.tripped", "conflict.detected"]);
+      const hm = (iso) => (iso ? String(iso).slice(11, 16) : "");
+      const dayhm = (iso) => (iso ? `${String(iso).slice(5, 10)} ${hm(iso)}` : "–");
+      function dispatchTable(p) {
+        const rows = (p.options || [])
+          .map((o) => {
+            const l = o.load || {};
+            return `<tr class="${o.vendor_id === p.chosen ? "chosen" : ""}"><td>${esc(o.name)}<div class="small">${esc(o.kind || "")}</div></td>
+              <td>${l.busy_until ? "until " + hm(l.busy_until) : "free"}</td><td class="num">${l.jobs_today ?? 0} · ${l.booked_hours_today ?? 0} h</td>
+              <td class="num">${o.travel_minutes ?? "–"} min</td><td>${o.available ? dayhm(o.eta) : "–"}</td><td>${o.available ? dayhm(o.finish) : "–"}</td>
+              <td class="num">${o.est_cost_eur != null ? eur(o.est_cost_eur) : "–"}</td>
+              <td class="small">${o.vendor_id === p.chosen ? "<b>chosen</b>: " : ""}${esc(o.why)}</td></tr>`;
+          })
+          .join("");
+        return `<div class="small">Rule: ${esc(p.rule || "")}${p.deadline && String(p.rule || "").startsWith("cheapest") ? ` · deadline ${dayhm(p.deadline)}` : ""} · ${eur(p.budget_left_eur)} left on the ticket</div>
+          <div style="overflow-x:auto"><table class="cost"><tr><th>Resource</th><th>Busy</th><th class="num">Jobs today</th><th class="num">Travel</th><th>Start</th><th>Finish</th><th class="num">Price</th><th>Why</th></tr>${rows}</table></div>`;
+      }
+      function stepsHtml(evs) {
+        const world = evs.filter((e) => e.type === "resource.booked");
+        let h = world.length
+          ? `<details><summary class="small">Before the scenario: ${world.length} existing booking(s)</summary><ol class="steps">${world
+              .map((e) => `<li>${esc(e.summary)}</li>`)
+              .join("")}</ol></details>`
+          : "";
+        const runs = [...new Set(evs.filter((e) => e.run_id !== "world").map((e) => e.run_id))];
+        runs.forEach((rid, i) => {
+          const es = evs.filter((e) => e.run_id === rid);
+          const first = es.find((e) => e.type === "message.received" || e.type === "job.disrupted") || es[0];
+          h += `<div class="turn">Turn ${i + 1}: ${esc(first.summary)}${first.payload && first.payload.text ? ` · “${esc(String(first.payload.text).slice(0, 140))}”` : ""}</div><ol class="steps">`;
+          const tools = es.filter((e) => e.type === "tool.called").map((e) => (e.payload && e.payload.tool) || e.summary);
+          let toolsShown = false;
+          for (const e of es) {
+            if (e.type === "tool.called" && !toolsShown) {
+              toolsShown = true;
+              h += `<li><span class="lbl">Looked up</span>${tools.length} tool call(s): ${esc([...new Set(tools)].join(", "))}</li>`;
+              continue;
+            }
+            const lbl = STEP_LABEL[e.type];
+            if (!lbl) continue;
+            const who = e.type === "agent.output" ? String(e.actor).replace("_agent", "").replace("(fallback)", " (rules)") : lbl;
+            h += `<li class="${WARN.has(e.type) ? "warn" : ""}"><span class="lbl">${esc(e.type === "agent.output" ? who : lbl)}</span>${esc(e.summary)}`;
+            if (e.type === "vendor.search") h += dispatchTable(e.payload || {});
+            h += "</li>";
+          }
+          h += "</ol>";
+        });
+        return h || '<span class="small">No events.</span>';
+      }
+      const EVCACHE = {};
+      async function cellEvents(k) {
+        const key = `${BATCH.id}|${k}`; // a cell id repeats across batches
+        if (!EVCACHE[key]) {
+          const [s, t] = k.split("|");
+          EVCACHE[key] = await api(`/api/stress/batches/${BATCH.id}/events?scenario=${encodeURIComponent(s)}&technique=${encodeURIComponent(t)}`);
+        }
+        return EVCACHE[key];
+      }
+      async function renderSteps() {
+        const k = `${BATCH && BATCH.id}|${SEL}`;
+        const c = BATCH && SEL ? BATCH.cells[SEL] : null;
+        if (!c || !c.transcript) return;
+        try {
+          const evs = await cellEvents(SEL);
+          if (k === `${BATCH.id}|${SEL}`) $("dSteps").innerHTML = stepsHtml(evs);
+        } catch (err) {
+          $("dSteps").innerHTML = `<span class="r">${esc(err.message)}</span>`;
+        }
       }
 
       function select(k) {
         SEL = k;
         renderMatrix();
         renderDetail();
+        $("dSteps").innerHTML = '<span class="small">loading…</span>';
+        renderSteps();
       }
 
       function renderDetail() {
@@ -753,6 +1077,13 @@
               .join("")}</table>`
           : '<span class="small">No case was opened.</span>';
         $("dCost").innerHTML = costHtml(c.costs);
+        if (c.costs) {
+          const t = c.costs.totals;
+          stackChart($("dChOps"), [{ label: "This run", values: t, pending: t.pending_eur }], OPS, eur, "Pending a human");
+          stackChart($("dChAi"), [{ label: "AI this run", values: aiByAgent(c.costs) }], AGENTS, usd);
+        } else {
+          $("dChOps").innerHTML = $("dChAi").innerHTML = "";
+        }
         $("dEvents").innerHTML = "";
         $("dEvWrap").open = false;
       }
@@ -784,7 +1115,7 @@
         const [s, t] = SEL.split("|");
         $("dEvents").innerHTML = '<span class="small">loading…</span>';
         try {
-          const evs = await api(`/api/stress/batches/${BATCH.id}/events?scenario=${encodeURIComponent(s)}&technique=${encodeURIComponent(t)}`);
+          const evs = await cellEvents(`${s}|${t}`);
           $("dEvents").innerHTML = evs
             .map(
               (e) => `<div><span class="small">#${e.seq}</span><span>${esc(e.type)}</span><span class="lane" style="color:${actorColor(e.actor)}">${esc(e.actor)}</span><span>${esc(e.summary)}</span></div>`,
@@ -827,6 +1158,7 @@
       $("hist").onchange = async () => {
         if (!$("hist").value) return;
         BATCH = await api(`/api/stress/batches/${$("hist").value}`);
+        Object.keys(EVCACHE).forEach((k) => delete EVCACHE[k]);
         SEL = null;
         renderMatrix();
         renderDetail();
@@ -850,6 +1182,7 @@
               techniques: chosen("tech"),
               judge: $("judge").checked,
               max_cost_usd: Number($("cap").value) || 1,
+              workload: $("workload").value || "data",
             }),
           });
           SEL = null;
