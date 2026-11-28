@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
   caseEventSchema,
+  caseStateSchema,
+  effectSchema,
   evaluate,
   executeStep,
   playbookSchema,
@@ -454,6 +456,7 @@ describe("ticket reconciliation", () => {
         unitIds: ["unit-4", "unit-6", "unit-7"],
       }),
     );
+    expect(effectSchema.array().safeParse(decision.effects).success).toBe(true);
   });
 
   test("applies a second pending approval without dropping the first linked unit", () => {
@@ -474,6 +477,7 @@ describe("ticket reconciliation", () => {
       },
       { kind: "guest_message" },
     ]);
+    expect(effectSchema.array().safeParse(decision.effects).success).toBe(true);
   });
 
   test.each(["closed", "missing"])("starts triage when the pending target is %s", (target) => {
@@ -530,6 +534,17 @@ describe("ticket reconciliation", () => {
         event: { ...timer.event, at: 280 * minuteMs },
       }).effects,
     ).toMatchObject([{ kind: "escalation", ruleId: "hw.unresolved" }]);
+  });
+
+  test("rejects acknowledged tickets with no acknowledgment time", () => {
+    const ticket = { ...firstReport.ticket, status: "acknowledged" };
+    expect(caseStateSchema.safeParse({ ...turn.state, ticket }).success).toBe(false);
+    expect(
+      caseStateSchema.safeParse({
+        ...turn.state,
+        ticket: { ...ticket, acknowledgedAt: 15 * minuteMs },
+      }).success,
+    ).toBe(true);
   });
 
   test("counts later reports within the building predicate's window at the timer event", () => {

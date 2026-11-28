@@ -1,5 +1,6 @@
 export { caseEventSchema, caseStateSchema, caseTypeSchema, stepChoiceSchema } from "./case.js";
 export type { CaseEvent, CaseState, StepChoice } from "./case.js";
+export { effectSchema } from "./effects.js";
 export type { Effect, TicketPatch } from "./effects.js";
 export { evaluate, executeStep } from "./engine.js";
 export { playbookSchema } from "./playbook.js";

@@ -26,25 +26,30 @@ export const minutesSchema = z
   .max(365 * 24 * 60);
 
 const timeLabelSchema = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
-const ticketSchema = z.strictObject({
-  id: idSchema,
-  team: teamSchema,
-  scope: scopeSchema,
-  status: z.enum([
-    "open",
-    "assigned",
-    "acknowledged",
-    "in_progress",
-    "blocked",
-    "done",
-    "confirmed",
-    "merged",
-    "cancelled",
-  ]),
-  openedAt: instantSchema,
-  acknowledgedAt: instantSchema.optional(),
-  resolveDueAt: instantSchema,
-});
+const ticketSchema = z
+  .strictObject({
+    id: idSchema,
+    team: teamSchema,
+    scope: scopeSchema,
+    status: z.enum([
+      "open",
+      "assigned",
+      "acknowledged",
+      "in_progress",
+      "blocked",
+      "done",
+      "confirmed",
+      "merged",
+      "cancelled",
+    ]),
+    openedAt: instantSchema,
+    acknowledgedAt: instantSchema.optional(),
+    resolveDueAt: instantSchema,
+  })
+  .refine((ticket) => ticket.status !== "acknowledged" || ticket.acknowledgedAt !== undefined, {
+    path: ["acknowledgedAt"],
+    message: "Acknowledged tickets require an acknowledgment time",
+  });
 
 export const caseStateSchema = z.strictObject({
   id: idSchema,
