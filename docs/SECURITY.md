@@ -35,12 +35,13 @@ Dependabot version updates have a seven-day cooldown. Bun uses the project's thr
 
 Local negative checks run on 2026-11-28 using temporary directories. The directories were deleted after the runs. The synthetic key was committed only to a temporary Git repository.
 
-| Gate            | Command                                                                                                                      | Exit code | Result                                                                           |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------- |
-| Gitleaks 8.30.1 | `gitleaks git --redact --config "$fixture/gitleaks.toml" "$fixture"`                                                         | 1         | Detected one synthetic AWS-style access key in Git history.                      |
-| Semgrep 1.187.0 | `SEMGREP_SEND_METRICS=off semgrep scan --error --config p/owasp-top-ten --config p/typescript --config p/secrets "$fixture"` | 1         | Flagged a TypeScript options object that disabled TLS certificate verification.  |
-| Trivy 0.76.2    | `trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 "$fixture"`                                | 1         | Reported high-severity check DS-0002 for a Dockerfile ending with the root user. |
-| Bun 1.4.5       | `bun install --ignore-scripts --lockfile-only && bun audit --audit-level=high`                                               | 1         | Reported two high-severity advisories for the fixture lockfile's Lodash version. |
+| Gate                      | Command                                                                                                                           | Exit code | Result                                                                           |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------- |
+| Gitleaks 8.30.1           | `gitleaks git --redact --config "$fixture/gitleaks.toml" "$fixture"`                                                              | 1         | Detected one synthetic AWS-style access key in Git history.                      |
+| Semgrep 1.187.0           | `SEMGREP_SEND_METRICS=off semgrep scan --error --config p/owasp-top-ten --config p/typescript --config p/secrets "$fixture"`      | 1         | Flagged a TypeScript options object that disabled TLS certificate verification.  |
+| Trivy 0.76.2              | `trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 "$fixture"`                                     | 1         | Reported high-severity check DS-0002 for a Dockerfile ending with the root user. |
+| Bun 1.4.5                 | `bun install --ignore-scripts --lockfile-only && bun audit --audit-level=high`                                                    | 1         | Reported two high-severity advisories for the fixture lockfile's Lodash version. |
+| Oxlint 1.95.0 + anti-slop | `bun run lint` with a temporary `packages/shared/src/slop-fixture.ts` (`(x as string) as unknown as number`, `unknown` parameter) | 1         | Six anti-slop diagnostics; fixture deleted afterwards.                           |
 
 ## Aikido findings
 
