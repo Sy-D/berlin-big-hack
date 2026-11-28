@@ -1,0 +1,21 @@
+project_id         = "replace-with-project-id"
+region             = "europe-west3"
+name               = "berlin-demo"
+domain             = "demo.example.com"
+image              = "europe-west3-docker.pkg.dev/replace-with-project-id/berlin-demo/placeholder@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+billing_account_id = "000000-000000-000000"
+notification_email = "ops@example.com"
+
+budget_units                = 120
+max_instances               = 3
+edge_requests_per_minute    = 120
+run_subnet_cidr             = "10.10.0.0/26"
+sql_private_service_address = "10.20.0.0"
+sql_tier                    = "db-custom-1-3840"
+sql_availability_type       = "ZONAL"
+enable_deletion_protection     = true
+sql_query_insights          = true
+enable_org_policies         = false
+
+# The placeholder needs no secrets. Provision versions before referencing them.
+secret_versions = {}
