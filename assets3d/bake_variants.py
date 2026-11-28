@@ -12,16 +12,25 @@ Cam_*) and shapes are the same in all of them. Outputs:
     apps/web/public/models/variants/apartment_ao.glb        AO in COLOR_0 (vertex colours)
     apps/web/public/models/variants/apartment_baked.glb     shared lightmap on TEXCOORD_1
     apps/web/public/models/variants/apartment_textured.glb  lightmap + small tiling textures
+    apps/web/public/models/variants/apartment_lightmap.png  the lightmap those two reference
+    apps/web/public/models/variants/apartment_<planks|tiles|fabric>.png  the tiling textures
     assets3d/variants/<flat|ao|baked|textured>.png          Cam_Unit stills, 960 x 720
+
+The two lightmapped GLBs hold geometry and materials only. Their images are separate PNGs beside
+them, named by relative URI. The web app's Content Security Policy is `default-src 'self'`, and
+a browser can only read an image embedded in a GLB through a `blob:` URL, which that policy
+blocks. A separate PNG is fetched from the same origin.
 
 The lightmap travels in the glTF occlusion slot (occlusionTexture, texCoord 1) because glTF has
 no lightmap slot; the web moves it to material.lightMap (see variants/README.md). It stores
 lighting / LIGHT_SCALE, sRGB encoded. Cycles uses a fixed seed.
 """
 
+import json
 import math
 import runpy
 import shutil
+import struct
 import sys
 from pathlib import Path
 
@@ -117,13 +126,13 @@ def cycles(samples):
     scene.cycles.use_animated_seed = False
 
 
-def write_glb(name, **options):
+def write_glb(name, export_format="GLB", **options):
     VARIANTS.mkdir(parents=True, exist_ok=True)
     for obj in bpy.context.view_layer.objects:
         obj.select_set(obj.type in {"MESH", "CAMERA"})
     bpy.ops.export_scene.gltf(
         filepath=str(VARIANTS / name),
-        export_format="GLB",
+        export_format=export_format,
         use_selection=True,
         export_cameras=True,
         export_lights=False,
@@ -132,6 +141,39 @@ def write_glb(name, **options):
         export_draco_mesh_compression_enable=False,
         **options,
     )
+
+
+def write_glb_with_separate_images(name):
+    """<name>.glb with geometry and materials inside, and one PNG per image beside it.
+
+    The exporter cannot write this directly. Its GLTF_SEPARATE format writes <name>.gltf,
+    <name>.bin and the PNGs, each PNG named after its Blender image. This packs the .gltf and
+    the .bin into a GLB container and leaves the image URIs as they are, so two models that use
+    the same image share one file.
+    """
+    write_glb(
+        f"{name}.gltf",
+        export_format="GLTF_SEPARATE",
+        export_image_format="AUTO",
+        export_keep_originals=False,
+        export_texture_dir="",
+    )
+    gltf_path = VARIANTS / f"{name}.gltf"
+    doc = json.loads(gltf_path.read_text(encoding="utf-8"))
+    (buffer,) = doc["buffers"]
+    bin_path = VARIANTS / buffer.pop("uri")  # a buffer without a URI is the GLB's own chunk
+    chunks = (
+        (b"JSON", json.dumps(doc, separators=(",", ":")).encode("utf-8"), b" "),
+        (b"BIN\0", bin_path.read_bytes(), b"\0"),
+    )
+    body = b""
+    for kind, data, padding in chunks:
+        data += padding * (-len(data) % 4)
+        body += struct.pack("<I4s", len(data), kind) + data
+    header = struct.pack("<4sII", b"glTF", 2, 12 + len(body))
+    (VARIANTS / f"{name}.glb").write_bytes(header + body)
+    gltf_path.unlink()
+    bin_path.unlink()
 
 
 def render_still(name):
@@ -374,7 +416,7 @@ def make_lightmap(objs, materials):
           f"{np.mean(stored[mask].max(axis=-1) > 1.0) * 100:.2f} %")
     rgba = np.ones((LIGHTMAP_SIZE, LIGHTMAP_SIZE, 4), dtype=np.float32)
     rgba[..., :3] = srgb_encode(stored)
-    image = bpy.data.images.new("Lightmap", LIGHTMAP_SIZE, LIGHTMAP_SIZE, alpha=False)
+    image = bpy.data.images.new("apartment_lightmap", LIGHTMAP_SIZE, LIGHTMAP_SIZE, alpha=False)
     image.colorspace_settings.name = "sRGB"
     image.pixels.foreach_set(rgba.ravel())
     image.pack()
@@ -498,7 +540,7 @@ def make_texture(kind):
     gray = np.clip(gray, 0.0, 1.0)
     rgba = np.ones((TEXTURE_SIZE, TEXTURE_SIZE, 4), dtype=np.float32)
     rgba[..., :3] = srgb_encode(gray)[..., None]
-    image = bpy.data.images.new(f"Tex_{kind}", TEXTURE_SIZE, TEXTURE_SIZE, alpha=False)
+    image = bpy.data.images.new(f"apartment_{kind}", TEXTURE_SIZE, TEXTURE_SIZE, alpha=False)
     image.colorspace_settings.name = "sRGB"
     image.pixels.foreach_set(rgba.ravel())
     image.pack()
@@ -536,7 +578,7 @@ def variant_lightmapped(stills):
     for name, textured in (("baked", False), ("textured", True)):
         if textured:
             attach_textures()
-        write_glb(f"apartment_{name}.glb", export_image_format="AUTO")
+        write_glb_with_separate_images(f"apartment_{name}")
         if stills:
             for material in materials:
                 stills_surface(material, unlit=True)

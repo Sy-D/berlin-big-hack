@@ -48,9 +48,12 @@ ns["export"]()
 
 `bake_variants.py` rebuilds the scene with `build_apartment.py` and writes four GLBs of the same
 geometry and names to `apps/web/public/models/variants/`: flat (a copy of `apartment.glb`), AO in
-vertex colours, a Cycles-baked lightmap, and the lightmap plus small tiling textures. It also
-writes one `Cam_Unit` still per variant to `assets3d/variants/`. How to load each variant in
-three.js and its byte size: `apps/web/public/models/variants/README.md`.
+vertex colours, a Cycles-baked lightmap, and the lightmap plus small tiling textures. The two
+lightmapped GLBs hold geometry and materials only. Their images are separate PNGs in the same
+folder, named by relative URI, so the web app can load them under its Content Security Policy.
+Both GLBs reference the same `apartment_lightmap.png`. The script also writes one `Cam_Unit` still
+per variant to `assets3d/variants/`. How to load each variant in three.js and its byte size:
+`apps/web/public/models/variants/README.md`.
 
 ```sh
 blender -b --factory-startup -P assets3d/bake_variants.py
@@ -60,7 +63,7 @@ This takes about 11 minutes on an M3 Max CPU, mostly the 2048² lightmap at 512 
 `-- --gpu` to bake on the GPU (about 2 minutes). GPU bakes differ between runs by one 8-bit step in
 a few texels, so the committed files come from the CPU, which gives the same bytes on every run.
 Add `-- --no-stills` to skip the renders. Like `build_apartment.py`, it writes no `.blend`, and
-its PNGs carry no text chunks.
+its PNGs carry no text chunks. The GLBs hold relative image URIs only, and no path or date.
 
 ## Plan
 

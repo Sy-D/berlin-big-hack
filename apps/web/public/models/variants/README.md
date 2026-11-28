@@ -3,15 +3,28 @@
 Four GLBs of the same apartment for a side-by-side look comparison (issue #4). All four share the
 object names of `../apartment.glb` (`Asset_*`, `Floor_*`, `Shell_*`, `Furniture_*`, `Cam_*`), so
 `scene.getObjectByName("Asset_Boiler")` and the camera presets work the same in each. None uses
-Draco, KTX2, external files or texture-transform extensions. Rebuild them with
-`assets3d/bake_variants.py` (see `assets3d/README.md`).
+Draco, KTX2 or texture-transform extensions. Rebuild them with `assets3d/bake_variants.py` (see
+`assets3d/README.md`). The harness at `/proto/apartment` draws all four.
 
-| File                     | Bytes     | Look                                                   | Extra data in the GLB                                         |
+| File                     | Bytes     | Look                                                   | Extra data                                                    |
 | ------------------------ | --------- | ------------------------------------------------------ | ------------------------------------------------------------- |
 | `apartment_flat.glb`     | 201,576   | Baseline: flat colours, lit by the web scene           | none (byte copy of `../apartment.glb`)                        |
 | `apartment_ao.glb`       | 1,143,952 | Baked AO and contact shadows, lit by the web scene     | `COLOR_0` per vertex, mesh subdivided to 0.25 m edges         |
-| `apartment_baked.glb`    | 1,824,744 | Fully baked warm key / cool fill light, no live lights | one 2048² RGB PNG lightmap on `TEXCOORD_1`                    |
-| `apartment_textured.glb` | 1,862,188 | As `baked`, plus wood planks, floor tiles, fabric      | the lightmap plus three 512² grey detail PNGs on `TEXCOORD_0` |
+| `apartment_baked.glb`    | 320,040   | Fully baked warm key / cool fill light, no live lights | one 2048² RGB PNG lightmap on `TEXCOORD_1`                    |
+| `apartment_textured.glb` | 320,672   | As `baked`, plus wood planks, floor tiles, fabric      | the lightmap plus three 512² grey detail PNGs on `TEXCOORD_0` |
+
+The two lightmapped GLBs hold geometry and materials only. Their images are separate files in
+this folder, which each GLB names by relative URI (see [CSP](#csp)):
+
+| Image                    | Bytes     | Used by                                         |
+| ------------------------ | --------- | ----------------------------------------------- |
+| `apartment_lightmap.png` | 1,504,235 | `apartment_baked.glb`, `apartment_textured.glb` |
+| `apartment_planks.png`   | 7,077     | `apartment_textured.glb`                        |
+| `apartment_tiles.png`    | 5,439     | `apartment_textured.glb`                        |
+| `apartment_fabric.png`   | 24,185    | `apartment_textured.glb`                        |
+
+A browser downloads 1,824,275 bytes for the baked variant and 1,861,608 bytes for the
+textured variant. The lightmap is the same file for both.
 
 Comparison stills (`Cam_Unit`, 960 x 720) are in `assets3d/variants/`.
 
@@ -68,6 +81,7 @@ gltf.scene.traverse((object) => {
       lightMapIntensity: LIGHT_SCALE * Math.PI, // three.js divides lightmaps by PI
       emissive: source.emissive,
       emissiveIntensity: source.emissiveIntensity,
+      side: source.side, // every material is double-sided
     });
     converted.set(source, target);
   }
@@ -97,14 +111,23 @@ mean of the texture, so each surface keeps its average colour. Sampler wrap is `
 ### CSP
 
 `infra/gcp-vm/host/Caddyfile` sends `default-src 'self'` with no `img-src` or `connect-src`.
-`GLTFLoader` decodes images embedded in a GLB through `blob:` URLs: `ImageBitmapLoader` fetches
-them (`connect-src`) and the `TextureLoader` fallback loads them into an `<img>` (`img-src`).
-Under the current policy the two lightmapped variants load without their images. The flat and AO
-variants carry no images and need no change. The options for the lightmapped variants:
+`GLTFLoader` decodes an image embedded in a GLB through a `blob:` URL: `ImageBitmapLoader`
+fetches it (`connect-src`) and the `TextureLoader` fallback loads it into an `<img>`
+(`img-src`). That policy blocks both. The loader then builds the material without the image and
+reports no error to its caller.
 
-1. Allow `blob:` for images only: `img-src 'self' blob:; connect-src 'self' blob:`. This is a
-   CSP relaxation, which issue #4 rules out without a decision.
-2. Keep the CSP. Register a small `GLTFLoaderPlugin` whose `loadTexture` reads the image buffer
-   view, decodes it with `createImageBitmap(new Blob([bytes], { type: mimeType }))`, which
-   needs no URL, and returns a `Texture` with `flipY = false` and `RepeatWrapping`. This is an
-   untested sketch. Check it against the three.js version in use.
+So the two lightmapped GLBs do not embed their images. Each image entry in the GLB is a relative
+URI (`"uri": "apartment_lightmap.png"`), and the loader fetches the PNG from this folder, which
+`'self'` allows. The policy is unchanged. The flat and AO variants carry no images.
+
+The loader resolves those URIs against its resource path. `loader.loadAsync(url)` sets it from
+the URL. With the bytes already in hand, pass the folder of the model:
+
+```ts
+const url = "/models/variants/apartment_baked.glb";
+const gltf = await loader.parseAsync(bytes, LoaderUtils.extractUrlBase(url));
+```
+
+`e2e/proto-apartment.pw.ts` loads both variants under the Caddyfile policy. It checks that the
+lightmap and the detail textures were decoded at their full size and that no policy violation
+was reported.
