@@ -46,3 +46,18 @@ Two defects in the first push were found by these checks and by CI, then fixed:
   a `ResizeObserver`. A screenshot taken at that moment was blank, about one run in five. The
   canvases are now sized when the stage is created. The proto spec then passed 30 of 30 runs
   (`--repeat-each 6`).
+
+### Variant models under the CSP
+
+Negative controls for the checks added when the four variant models were wired in, run locally
+with Bun 1.4.4, Playwright 1.65.1 and the built app under the Caddyfile policy. Each temporary
+change was removed after its run.
+
+| Gate                             | Temporary change                                                                                                  | Result                                                                                                                                                                                              |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lightmap loads under the CSP     | Served the GLB of PR #34, which embeds its lightmap, as `apartment_baked.glb`.                                    | Chromium emitted a `securitypolicyviolation` for the `blob:` URL. `looks/baked.ts` refused to draw a model without a lightmap, so `data-look="baked"` never appeared. `every look draws…` exited 1. |
+| Lightmap size is measured        | Served a 256 px lightmap in place of the 2048 px one.                                                             | The asset note read `lightmap 256 × 256 px`. `every look draws…` exited 1 on the expected `2048 × 2048 px`.                                                                                         |
+| Detail textures reach the screen | Replaced the three detail PNGs with uniform images at each texture's mean, so they load and draw nothing.         | The asset note still read `3 detail textures, 512 × 512 px`. The pixel comparison of baked against textured found 0 changed pixels, below the required 1.5 %. `every look draws…` exited 1.         |
+| Models stay out of the cold view | Added `<link rel="preload" as="image" href="/models/variants/apartment_lightmap.png">` to the built `index.html`. | `a look fetches its own files…` exited 1: the overview route had fetched `apartment_lightmap.png`.                                                                                                  |
+
+With the real files the baked and textured renders differ in 3.5 % of their pixels.

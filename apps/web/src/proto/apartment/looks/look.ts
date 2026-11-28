@@ -4,8 +4,11 @@ import type { Group, Light, Object3D, ToneMapping } from "three";
 export type HaloStep = { px: number; opacity: number };
 
 export type LookRig = {
-  /** Scales every light the look owns. 1 is the look's default. */
-  setLight(scale: number): void;
+  /**
+   * Scales the look's lighting. 1 is the look's default. `units` are the drawn apartments, for a
+   * look whose light is in their materials and not in the rig.
+   */
+  setLight(scale: number, units: readonly Group[]): void;
   /** A shadow catcher under the slab. The stage lowers it when a second storey is shown. */
   ground?: Object3D;
 };

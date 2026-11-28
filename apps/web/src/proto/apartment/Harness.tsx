@@ -5,7 +5,7 @@ import { Controls } from "./Controls";
 import { assetIds, assets, lookIds, looks, viewIds, views } from "./registry";
 import type { AssetId, LookId, Tuning, ViewId } from "./registry";
 import { Segmented } from "./Segmented";
-import type { Stage } from "./stage";
+import type { Contents, Stage } from "./stage";
 import { color, radius } from "./tokens.stylex";
 
 const route = getRouteApi("/proto/apartment");
@@ -20,8 +20,25 @@ const defaultTunings = {
   flat: looks.flat.defaults,
   studio: looks.studio.defaults,
   baked: looks.baked.defaults,
+  textured: looks.textured.defaults,
   ops: looks.ops.defaults,
 } satisfies Record<LookId, Tuning>;
+
+const pixels = ({ width, height }: { width: number; height: number }) => `${width} × ${height} px`;
+
+/** What the browser loaded for the drawn look, in words. */
+function describe({ vertexColours, lightMap, detailMaps }: Contents) {
+  const parts: string[] = [];
+  if (vertexColours) parts.push("ambient occlusion in vertex colours");
+  if (lightMap) parts.push(`lightmap ${pixels(lightMap)}`);
+  if (detailMaps.length > 0) {
+    const sizes = [...new Set(detailMaps.map(pixels))].join(" and ");
+    parts.push(
+      `${detailMaps.length} detail ${detailMaps.length === 1 ? "texture" : "textures"}, ${sizes}`,
+    );
+  }
+  return parts.length > 0 ? parts.join(" · ") : "no textures";
+}
 
 export function Harness() {
   const { v: lookId } = route.useSearch();
@@ -32,7 +49,7 @@ export function Harness() {
   const tileLabel = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<Stage | null>(null);
   const [failure, setFailure] = useState<"webgl" | "model" | null>(null);
-  const [drawn, setDrawn] = useState<LookId | null>(null);
+  const [drawn, setDrawn] = useState<{ look: LookId; contents: Contents } | null>(null);
   const [view, setView] = useState<ViewId>("unit");
   const [selection, setSelection] = useState<AssetId | null>(null);
   const [widened, setWidened] = useState(false);
@@ -69,8 +86,8 @@ export function Harness() {
     let live = true;
     // The tuning is read once per switch on purpose. Later slider moves go through setTuning.
     stage.setLook(lookId, tunings[lookId]).then(
-      (isCurrent) => {
-        if (live && isCurrent) setDrawn(lookId);
+      (contents) => {
+        if (live && contents) setDrawn({ look: lookId, contents });
       },
       () => {
         if (live) setFailure("model");
@@ -82,7 +99,7 @@ export function Harness() {
   }, [stage, lookId]);
 
   useEffect(() => {
-    if (drawn) stage?.setTuning(tunings[drawn]);
+    if (drawn) stage?.setTuning(tunings[drawn.look]);
   }, [stage, drawn, tunings]);
   useEffect(() => stage?.setView(view), [stage, view]);
   useEffect(() => stage?.setSelection(selection), [stage, selection]);
@@ -109,11 +126,11 @@ export function Harness() {
   const sceneName = `Apartment cutaway, ${look.name} look, ${views[view].name} view`;
 
   return (
-    <section data-look={drawn ?? ""} {...stylex.props(styles.page)}>
+    <section data-look={drawn?.look ?? ""} {...stylex.props(styles.page)}>
       <header {...stylex.props(styles.header)}>
         <h1 {...stylex.props(styles.title)}>Apartment look</h1>
         <p {...stylex.props(styles.lede)}>
-          Four ways to render the unit for issue #4, each doing the same job. Keys 1–4 switch the
+          Five ways to render the unit for issue #4, each doing the same job. Keys 1–5 switch the
           variant.
         </p>
         <Segmented
@@ -124,10 +141,10 @@ export function Harness() {
         />
         <div {...stylex.props(styles.about)}>
           <p {...stylex.props(styles.axis)}>{look.axis}</p>
-          {look.pending && (
-            <p {...stylex.props(styles.pending)}>
-              <strong {...stylex.props(styles.badge)}>Asset pending</strong>
-              {`${look.pending} is not on main yet. Showing apartment.glb with this look’s lighting.`}
+          {drawn?.look === lookId && (
+            <p {...stylex.props(styles.asset)}>
+              <strong {...stylex.props(styles.badge)}>Asset</strong>{" "}
+              {`${look.model.replace("/models/", "")} · ${describe(drawn.contents)}`}
             </p>
           )}
         </div>
@@ -262,8 +279,8 @@ const styles = stylex.create({
     maxWidth: "65ch",
     color: color.muted,
   },
-  // Tall enough for the axis line plus the pending note, so the view below does not move when
-  // the note comes and goes between variants.
+  // Tall enough for the axis line plus the asset note, so the view below does not move while
+  // the note is away during a variant switch.
   about: {
     display: "grid",
     alignContent: "start",
@@ -274,7 +291,7 @@ const styles = stylex.create({
     margin: 0,
     fontSize: "0.9375rem",
   },
-  pending: {
+  asset: {
     display: "flex",
     flexWrap: "wrap",
     alignItems: "baseline",
@@ -286,8 +303,8 @@ const styles = stylex.create({
   badge: {
     paddingInline: "0.5rem",
     borderRadius: "999px",
-    backgroundColor: "#fdecc8",
-    color: "#5c3d00",
+    backgroundColor: color.sunken,
+    color: color.text,
     fontSize: "0.8125rem",
     fontWeight: 600,
     lineHeight: "1.5rem",
@@ -417,5 +434,6 @@ const backdrops = stylex.create({
   flat: { backgroundColor: color.page },
   studio: { backgroundColor: "#e8e5e0" },
   baked: { backgroundColor: "#aba5be" },
+  textured: { backgroundColor: "#aba5be" },
   ops: { backgroundColor: "#ffffff" },
 });

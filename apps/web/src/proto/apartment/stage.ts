@@ -6,9 +6,11 @@ import {
   DirectionalLight,
   Group,
   LineSegments,
+  LoaderUtils,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  MeshLambertMaterial,
   MeshStandardMaterial,
   MeshToonMaterial,
   NotEqualStencilFunc,
@@ -20,7 +22,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import type { Object3D } from "three";
+import type { Object3D, Texture } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { baked } from "./looks/baked";
 import { flat } from "./looks/flat";
@@ -31,7 +33,13 @@ import { studio } from "./looks/studio";
 import { assetIds, floorNames, looks, storeyHeight, views } from "./registry";
 import type { AssetId, LookId, Tuning, ViewId } from "./registry";
 
-const lookImplementations = { flat, studio, baked, ops } satisfies Record<LookId, Look>;
+const lookImplementations = {
+  flat,
+  studio,
+  baked,
+  textured: baked,
+  ops,
+} satisfies Record<LookId, Look>;
 const signal = new Color(0xff6a1a);
 const tweenMs = 650;
 /** Half of a 44 px touch target: a tap this close to a small asset still selects it. */
@@ -39,9 +47,24 @@ const pickRadiusPx = 22;
 
 export type Mount = { canvas: HTMLCanvasElement; label: HTMLElement };
 
+type Size = { width: number; height: number };
+
+/** What the drawn model carries. Measured on the loaded model, not read from the registry. */
+export type Contents = {
+  /** Ambient occlusion in the vertex colours. */
+  vertexColours: boolean;
+  /** The decoded lightmap image, or null when the materials have none. */
+  lightMap: Size | null;
+  /** One entry per decoded base colour image. */
+  detailMaps: Size[];
+};
+
 export type Stage = {
-  /** Resolves true once the look has drawn its first frame, false when a newer call replaced it. */
-  setLook(id: LookId, tuning: Tuning): Promise<boolean>;
+  /**
+   * Resolves with the model's contents once the look has drawn its first frame, or with null
+   * when a newer call replaced it.
+   */
+  setLook(id: LookId, tuning: Tuning): Promise<Contents | null>;
   setTuning(tuning: Tuning): void;
   setView(id: ViewId): void;
   setSelection(asset: AssetId | null): void;
@@ -53,8 +76,10 @@ export type Stage = {
 
 type Pose = { position: Vector3; quaternion: Quaternion; projection: Matrix4 };
 
+type Lit = MeshStandardMaterial | MeshLambertMaterial | MeshToonMaterial;
+
 type Paint = {
-  material: MeshStandardMaterial | MeshToonMaterial | MeshBasicMaterial;
+  material: Lit | MeshBasicMaterial;
   color: Color;
   emissive: Color;
   emissiveIntensity: number;
@@ -124,6 +149,36 @@ function meshesOf(object: Object3D) {
   return meshes;
 }
 
+function isLit(material: Mesh["material"]): material is Lit {
+  return (
+    material instanceof MeshStandardMaterial ||
+    material instanceof MeshLambertMaterial ||
+    material instanceof MeshToonMaterial
+  );
+}
+
+function imageSize(texture: Texture | null): Size | null {
+  const image = texture?.image;
+  return image instanceof ImageBitmap || image instanceof HTMLImageElement
+    ? { width: image.width, height: image.height }
+    : null;
+}
+
+function measure(apartment: Group): Contents {
+  let vertexColours = false;
+  let lightMap: Size | null = null;
+  // GLTFLoader gives each material its own Texture. The Source below them is one per image.
+  const detailMaps = new Map<Texture["source"], Size>();
+  for (const { geometry, material } of meshesOf(apartment)) {
+    vertexColours ||= geometry.hasAttribute("color");
+    if (!isLit(material)) continue;
+    lightMap ??= imageSize(material.lightMap);
+    const detail = imageSize(material.map);
+    if (material.map && detail) detailMaps.set(material.map.source, detail);
+  }
+  return { vertexColours, lightMap, detailMaps: [...detailMaps.values()] };
+}
+
 /** Gives every mesh under `object` its own material, so one room or asset can change colour. */
 function takePaints(object: Object3D): Paint[] {
   const paints: Paint[] = [];
@@ -138,7 +193,7 @@ function takePaints(object: Object3D): Paint[] {
         emissive: new Color(0),
         emissiveIntensity: 0,
       });
-    } else if (shared instanceof MeshStandardMaterial || shared instanceof MeshToonMaterial) {
+    } else if (isLit(shared)) {
       const material = shared.clone();
       mesh.material = material;
       paints.push({
@@ -283,6 +338,11 @@ function discard(dressed: Dressed) {
       const materials = [child.material].flat();
       for (const material of materials) {
         if (material instanceof MeshToonMaterial) material.gradientMap?.dispose();
+        // Every switch parses the model again, so its textures go with it.
+        if (isLit(material)) {
+          material.lightMap?.dispose();
+          material.map?.dispose();
+        }
         material.dispose();
       }
     });
@@ -549,8 +609,13 @@ export function createStage(mounts: readonly Mount[], onPick: (asset: AssetId | 
     async setLook(id, nextTuning) {
       request += 1;
       const ticket = request;
-      const { scene: apartment } = await loader.parseAsync(await loadModel(looks[id].model), "");
-      if (ticket !== request || disposed) return false;
+      const url = looks[id].model;
+      // The folder of the model, so the loader finds the images a GLB names by relative URI.
+      const { scene: apartment } = await loader.parseAsync(
+        await loadModel(url),
+        LoaderUtils.extractUrlBase(url),
+      );
+      if (ticket !== request || disposed) return null;
 
       if (dressed) discard(dressed);
       dressed = dress(id, apartment);
@@ -563,11 +628,11 @@ export function createStage(mounts: readonly Mount[], onPick: (asset: AssetId | 
       placeEye(dressed.poses[view]);
       stage.setTuning(nextTuning);
       draw();
-      return true;
+      return measure(dressed.apartment);
     },
     setTuning(next) {
       tuning = next;
-      dressed?.lights.setLight(tuning.light);
+      dressed?.lights.setLight(tuning.light, [dressed.apartment, dressed.lower]);
       for (const { renderer } of surfaces) renderer.toneMappingExposure = tuning.exposure;
       refreshHighlights();
       invalidate();

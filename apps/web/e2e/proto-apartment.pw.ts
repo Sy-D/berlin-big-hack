@@ -43,10 +43,22 @@ const lookNames = {
   flat: "Flat",
   studio: "Soft studio",
   baked: "Baked dollhouse",
+  textured: "Textured dollhouse",
   ops: "Clean ops",
 } as const;
 type LookId = keyof typeof lookNames;
-const lookIds: LookId[] = ["flat", "studio", "baked", "ops"];
+const lookIds: LookId[] = ["flat", "studio", "baked", "textured", "ops"];
+
+// The page writes this note from the model it drew: the sizes are those of the images the
+// browser decoded for the materials. A lightmap that did not load leaves no size to print.
+const assetNotes = {
+  flat: "variants/apartment_flat.glb · no textures",
+  studio: "variants/apartment_ao.glb · ambient occlusion in vertex colours",
+  baked: "variants/apartment_baked.glb · lightmap 2048 × 2048 px",
+  textured:
+    "variants/apartment_textured.glb · lightmap 2048 × 2048 px · 3 detail textures, 512 × 512 px",
+  ops: "apartment.glb · no textures",
+} satisfies Record<LookId, string>;
 
 type Pixels = {
   /** Distinct colours after rounding each channel to 16 steps. */
@@ -59,7 +71,11 @@ type Pixels = {
 
 /** Reads the pixels the browser composited for `canvas`, from a screenshot of it. */
 async function samplePixels(page: Page, canvas: Locator): Promise<Pixels> {
-  const png = (await canvas.screenshot()).toString("base64");
+  return readPixels(page, await canvas.screenshot());
+}
+
+async function readPixels(page: Page, screenshot: Buffer): Promise<Pixels> {
+  const png = screenshot.toString("base64");
   return page.evaluate(async (encoded) => {
     const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
@@ -93,6 +109,41 @@ async function samplePixels(page: Page, canvas: Locator): Promise<Pixels> {
       cells: sums.map((sum) => sum / pixelsPerCell),
     };
   }, png);
+}
+
+/**
+ * Share of pixels that differ between two screenshots of the same size by more than 2 of 255 in
+ * any colour channel. It finds fine detail that the cell means of `difference` average away.
+ */
+async function changedPixels(page: Page, a: Buffer, b: Buffer) {
+  return page.evaluate(
+    async (encoded) => {
+      const [first, second] = await Promise.all(
+        encoded.map(async (png) => {
+          const bytes = Uint8Array.from(atob(png), (character) => character.charCodeAt(0));
+          const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+          const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+          if (!context) throw new Error("No 2D context");
+          context.drawImage(bitmap, 0, 0);
+          return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+        }),
+      );
+      if (!first || !second || first.length !== second.length) {
+        throw new Error("The screenshots differ in size");
+      }
+      let changed = 0;
+      for (let offset = 0; offset < first.length; offset += 4) {
+        const step = Math.max(
+          Math.abs((first[offset] ?? 0) - (second[offset] ?? 0)),
+          Math.abs((first[offset + 1] ?? 0) - (second[offset + 1] ?? 0)),
+          Math.abs((first[offset + 2] ?? 0) - (second[offset + 2] ?? 0)),
+        );
+        if (step > 2) changed += 1;
+      }
+      return changed / (first.length / 4);
+    },
+    [a.toString("base64"), b.toString("base64")],
+  );
 }
 
 /** Mean absolute difference per colour channel between two renders, on a 0-255 scale. */
@@ -131,53 +182,110 @@ function expectDrawn(pixels: Pixels) {
 const fullView = (page: Page) => page.getByRole("img", { name: /view$/ });
 const tileView = (page: Page) => page.getByRole("img", { name: /320 pixel tile$/ });
 const drawnLook = (page: Page, look: LookId) => page.locator(`[data-look="${look}"]`);
+const assetNote = (page: Page) =>
+  page.getByRole("paragraph").filter({ has: page.getByText("Asset", { exact: true }) });
 
 test("every look draws the apartment in the full view and the tile under the CSP", async ({
   page,
 }) => {
   const renders = new Map<LookId, Pixels>();
+  const screenshots = new Map<LookId, Buffer>();
   for (const look of lookIds) {
     const response = await page.goto(`/proto/apartment?v=${look}`);
     expect(response?.headers()["content-security-policy"]).toBe(csp);
     await expect(drawnLook(page, look)).toBeVisible();
     await expect(page.getByRole("radio", { name: lookNames[look] })).toBeChecked();
+    await expect(assetNote(page)).toHaveText(`Asset ${assetNotes[look]}`);
 
-    const full = await samplePixels(page, fullView(page));
+    const screenshot = await fullView(page).screenshot();
+    const full = await readPixels(page, screenshot);
     expectDrawn(full);
     expectDrawn(await samplePixels(page, tileView(page)));
     renders.set(look, full);
+    screenshots.set(look, screenshot);
   }
 
-  // Four looks, not one look under four names.
+  // Five looks, not one look under five names.
+  const render = (look: LookId) => {
+    const pixels = renders.get(look);
+    if (!pixels) throw new Error(`No render for ${look}`);
+    return pixels;
+  };
   for (const [index, look] of lookIds.entries()) {
     for (const other of lookIds.slice(index + 1)) {
-      const a = renders.get(look);
-      const b = renders.get(other);
-      if (!a || !b) throw new Error(`No render for ${look} or ${other}`);
-      expect(difference(a, b), `${look} against ${other}`).toBeGreaterThan(3);
+      // The detail textures keep each surface's mean colour, so this pair is compared below.
+      if (look === "baked" && other === "textured") continue;
+      expect(difference(render(look), render(other)), `${look} against ${other}`).toBeGreaterThan(
+        3,
+      );
     }
   }
+  // Plank seams and tile grout reach the screen. The textures are faint at this distance: they
+  // change 3.5 % of the pixels here, and a model without them changes none.
+  const baked = screenshots.get("baked");
+  const textured = screenshots.get("textured");
+  if (!baked || !textured) throw new Error("No screenshot of baked or textured");
+  expect(await changedPixels(page, baked, textured)).toBeGreaterThan(0.015);
 });
 
-test("the variant toggle works by click, by keys 1-4 and by arrow keys, and sets ?v=", async ({
+test("a look fetches its own files, and no model file is fetched before the 3D view", async ({
+  page,
+}) => {
+  const fetched: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith("/models/")) fetched.push(pathname.replace("/models/variants/", ""));
+  });
+  /** The model files requested since the last call, once `look` has drawn. */
+  const fetchedFor = async (look: LookId) => {
+    await expect(drawnLook(page, look)).toBeVisible();
+    return fetched.splice(0).toSorted();
+  };
+
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  expect(fetched).toEqual([]);
+
+  await page.goto("/proto/apartment?v=flat");
+  expect(await fetchedFor("flat")).toEqual(["apartment_flat.glb"]);
+  await page.keyboard.press("2");
+  expect(await fetchedFor("studio")).toEqual(["apartment_ao.glb"]);
+  await page.keyboard.press("3");
+  expect(await fetchedFor("baked")).toEqual(["apartment_baked.glb", "apartment_lightmap.png"]);
+  await page.keyboard.press("4");
+  expect(await fetchedFor("textured")).toEqual([
+    "apartment_fabric.png",
+    "apartment_lightmap.png",
+    "apartment_planks.png",
+    "apartment_textured.glb",
+    "apartment_tiles.png",
+  ]);
+});
+
+test("the variant toggle works by click, by keys 1-5 and by arrow keys, and sets ?v=", async ({
   page,
 }) => {
   await page.goto("/proto/apartment");
   await expect(drawnLook(page, "flat")).toBeVisible();
   const toggle = page.getByRole("radiogroup", { name: "Look variant" });
-  await expect(toggle.getByRole("radio")).toHaveCount(4);
+  await expect(toggle.getByRole("radio")).toHaveCount(5);
   await expect(toggle.getByRole("radio", { name: "Flat" })).toBeChecked();
 
   await toggle.getByRole("radio", { name: "Soft studio" }).click();
   await expect(page).toHaveURL(/\/proto\/apartment\?v=studio$/);
   await expect(drawnLook(page, "studio")).toBeVisible();
-  await expect(page.getByText("Asset pending")).toBeVisible();
+  await expect(assetNote(page)).toHaveText(`Asset ${assetNotes.studio}`);
 
-  await page.keyboard.press("4");
+  await page.keyboard.press("5");
   await expect(page).toHaveURL(/\?v=ops$/);
   await expect(toggle.getByRole("radio", { name: "Clean ops" })).toBeChecked();
   await expect(drawnLook(page, "ops")).toBeVisible();
-  await expect(page.getByText("Asset pending")).toHaveCount(0);
+  await expect(assetNote(page)).toHaveText(`Asset ${assetNotes.ops}`);
+
+  await page.keyboard.press("4");
+  await expect(page).toHaveURL(/\?v=textured$/);
+  await expect(toggle.getByRole("radio", { name: "Textured dollhouse" })).toBeChecked();
+  await expect(drawnLook(page, "textured")).toBeVisible();
 
   await page.keyboard.press("3");
   await expect(toggle.getByRole("radio", { name: "Baked dollhouse" })).toBeChecked();

@@ -11,10 +11,8 @@ export type Tuning = { light: number; exposure: number; highlight: number };
 type LookInfo = {
   name: string;
   axis: string;
-  /** The GLB this look renders today. */
+  /** The GLB this look draws. Its images, if it has any, are separate files beside it. */
   model: string;
-  /** The GLB this look is designed for, while another branch still produces it. */
-  pending: string | null;
   defaults: Tuning;
 };
 
@@ -22,29 +20,31 @@ export const looks = {
   flat: {
     name: "Flat",
     axis: "Baseline: the current GLB under one hemisphere and one sun, no shadows, no tone mapping.",
-    model: "/models/apartment.glb",
-    pending: null,
+    model: "/models/variants/apartment_flat.glb",
     defaults: { light: 1, exposure: 1, highlight: 1 },
   },
   studio: {
     name: "Soft studio",
-    axis: "Real-time lighting: warm key, cool fill, a soft shadow map and ACES tone mapping.",
-    model: "/models/apartment.glb",
-    pending: "variants/apartment_ao.glb",
+    axis: "Real-time lighting: warm key, cool fill, a soft shadow map and ACES tone mapping, over ambient occlusion baked into the vertices.",
+    model: "/models/variants/apartment_ao.glb",
     defaults: { light: 1, exposure: 1, highlight: 1 },
   },
   baked: {
     name: "Baked dollhouse",
     axis: "Offline lighting: a baked lightmap carries the mood, the browser only displays it.",
-    model: "/models/apartment.glb",
-    pending: "variants/apartment_baked.glb",
+    model: "/models/variants/apartment_baked.glb",
+    defaults: { light: 1, exposure: 1, highlight: 1 },
+  },
+  textured: {
+    name: "Textured dollhouse",
+    axis: "Offline lighting plus material detail: the same lightmap over tiling wood, tile and fabric textures.",
+    model: "/models/variants/apartment_textured.glb",
     defaults: { light: 1, exposure: 1, highlight: 1 },
   },
   ops: {
     name: "Clean ops",
     axis: "Diagram: muted room, ink edges, registry assets in one colour, a hard outline highlight.",
     model: "/models/apartment.glb",
-    pending: null,
     defaults: { light: 1, exposure: 1, highlight: 1 },
   },
 } satisfies Record<LookId, LookInfo>;
