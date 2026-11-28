@@ -13,7 +13,7 @@ At the API boundary, parse the playbook, case state, and event with `playbookSch
 
 Persist the input event and apply its effects in one transaction, using the case and event IDs to prevent retries from applying a batch twice. Run external work through the application's delivery or job mechanism. The API owns authorization, reservation and ticket access, and identity verification. Populate the case snapshot from those trusted records. In particular, only the API can report approval, set `verifiedIdentity`, or supply a tool result. Run the raw guest message through the engine's safety check before mapping it to a step result or guest confirmation.
 
-Record interactive steps as pending results, and action approval requests as pending approvals. Advance only on the matching result or approval. Store escalation IDs after emission so later timer events skip those rules. The `nextCheckInAt` snapshot value is the earliest check-in relevant to the ticket's scope.
+Record interactive steps as pending results, and action approval requests as pending approvals. Advance only on the matching result or operator decision. Use `action_decision` with `approve` or `decline` and the pending step ID. A decline follows the action's failure branch. Store escalation IDs after emission so later timer events skip those rules. The `nextCheckInAt` snapshot value is the earliest check-in relevant to the ticket's scope.
 
 Record a scope proposal's ticket ID as `pendingScopeTicketId`. Approval rechecks the candidate against active reports. Apply a widen patch by linking the new case to the existing ticket and adding the new unit in the same transaction. A link is a separate record the operator can undo. Keep the ticket's team and existing evidence when its status changes.
 

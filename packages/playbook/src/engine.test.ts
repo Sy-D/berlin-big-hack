@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  caseEventSchema,
   evaluate,
   executeStep,
   playbookSchema,
@@ -296,6 +297,47 @@ describe("guest intake", () => {
       evaluate({ ...approval, state: { ...approval.state, verifiedIdentity: false } }).effects,
     ).toEqual([]);
   });
+
+  test.each(["fallback", "empty"])(
+    "declines action approval with a %s failure branch",
+    (branch) => {
+      const playbook = playbookSchema.parse({
+        ...lockout,
+        steps: [
+          {
+            id: "lock.code",
+            kind: "action",
+            tool: "release_door_code",
+            autonomy: "approve",
+            requires: ["verified_identity"],
+            next: { ok: [], fail: branch === "fallback" ? ["lock.help"] : [] },
+          },
+          {
+            id: "lock.help",
+            kind: "handover",
+            reason: "An operator declined to release the code.",
+          },
+        ],
+      });
+      const declined = {
+        ...unverified,
+        playbook,
+        state: { ...unverified.state, pending: { kind: "approval", stepId: "lock.code" } },
+        event: caseEventSchema.parse({
+          id: "declined",
+          at: 45 * minuteMs,
+          kind: "action_decision",
+          stepId: "lock.code",
+          decision: "decline",
+        }),
+      } satisfies Turn;
+      expect(evaluate(declined)).toMatchObject(
+        branch === "fallback"
+          ? { allowedStepIds: ["lock.help"], effects: [] }
+          : { allowedStepIds: [], effects: [noStep] },
+      );
+    },
+  );
 });
 
 describe("ticket reconciliation", () => {

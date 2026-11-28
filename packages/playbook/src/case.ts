@@ -93,6 +93,12 @@ export const caseEventSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...eventFields, kind: z.literal("action_approved"), stepId: ruleIdSchema }),
   z.strictObject({
     ...eventFields,
+    kind: z.literal("action_decision"),
+    stepId: ruleIdSchema,
+    decision: z.enum(["approve", "decline"]),
+  }),
+  z.strictObject({
+    ...eventFields,
     kind: z.literal("scope_decision"),
     ticketId: idSchema,
     decision: z.enum(["approve", "decline"]),

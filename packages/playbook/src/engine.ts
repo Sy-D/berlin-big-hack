@@ -142,7 +142,8 @@ function decideKnown(turn: KnownTurn): Decision {
       }
       return continueWith(turn, next);
     }
-    case "action_approved": {
+    case "action_approved":
+    case "action_decision": {
       if (
         state.status !== "open" ||
         state.pending?.kind !== "approval" ||
@@ -150,8 +151,11 @@ function decideKnown(turn: KnownTurn): Decision {
       ) {
         return { steps: [], effects: [] };
       }
-      const step = allowed(turn, [event.stepId])[0];
+      const step = playbook.steps.find(({ id }) => id === event.stepId);
       if (step?.kind !== "action" || step.autonomy !== "approve") return { steps: [], effects: [] };
+      if (event.kind === "action_decision" && event.decision === "decline")
+        return continueWith(turn, step.next.fail);
+      if (allowed(turn, [step.id]).length === 0) return { steps: [], effects: [] };
       return {
         steps: [],
         effects: [
