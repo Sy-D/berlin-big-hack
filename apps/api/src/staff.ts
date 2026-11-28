@@ -1,0 +1,185 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { and, eq, gt, schema, sql, type Database, type Transaction } from "@spare-key/db";
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import { twoFactor } from "better-auth/plugins/two-factor";
+import { hashPassword, symmetricEncrypt, symmetricDecrypt } from "better-auth/crypto";
+import { createOTP } from "@better-auth/utils/otp";
+import { HTTPException } from "hono/http-exception";
+import { z } from "zod";
+import { compromised } from "./password";
+export const credentials = z.strictObject({
+  email: z.email().transform((s) => s.toLowerCase()),
+  password: z.string().min(1).max(128),
+});
+export const passwordRule = z.string().min(12).max(128);
+const { user, staffSession, account } = schema;
+export type StaffSession = typeof staffSession.$inferSelect;
+export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+export async function issue(
+  tx: Transaction,
+  userId: string,
+  state: StaffSession["state"],
+  pendingCookie: string | null = null,
+) {
+  const token = randomBytes(32).toString("base64url");
+  await tx.insert(staffSession).values({
+    id: digest(token),
+    userId,
+    state,
+    pendingCookie,
+    expiresAt: new Date(Date.now() + (state === "full" ? 8 * 3600 : 300) * 1000),
+  });
+  return token;
+}
+async function lock(tx: Transaction, subject: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${subject},123))`);
+}
+export async function staffTransaction<T>(
+  db: Database,
+  token: string,
+  work: (tx: Transaction, s: StaffSession) => Promise<T>,
+) {
+  return db.transaction(async (tx) => {
+    const condition = and(
+      eq(staffSession.id, digest(token)),
+      gt(staffSession.expiresAt, sql`clock_timestamp()`),
+    );
+    const initial = await tx.query.staffSession.findFirst({ where: condition });
+    if (!initial) throw new HTTPException(401);
+    await lock(tx, initial.userId);
+    const s = await tx.query.staffSession.findFirst({ where: condition });
+    if (!s) throw new HTTPException(401);
+    return work(tx, s);
+  });
+}
+// The browser receives only the application's rotated, state-bound session.
+async function discardInternalSession(tx: Transaction, response: Response) {
+  const { token } = z.object({ token: z.string().min(1) }).parse(await response.json());
+  await tx.delete(schema.session).where(eq(schema.session.token, token));
+}
+export function staffAuth(db: Database, origin: string, secret: string, screen = compromised) {
+  const authFor = (tx: Transaction) =>
+    betterAuth({
+      appName: "Spare Key",
+      baseURL: origin,
+      secret,
+      database: drizzleAdapter(tx, { provider: "pg", schema, transaction: true }),
+      emailAndPassword: { enabled: true, disableSignUp: true },
+      session: { cookieCache: { enabled: false } },
+      advanced: {
+        useSecureCookies: false,
+        cookiePrefix: "__Host-sparekey",
+        defaultCookieAttributes: { secure: true, httpOnly: true, sameSite: "strict", path: "/" },
+        ipAddress: { disableIpTracking: true },
+      },
+      logger: { disabled: true },
+      plugins: [
+        twoFactor({ issuer: "Spare Key", backupCodeOptions: { storeBackupCodes: "encrypted" } }),
+      ],
+    });
+  async function setFactor(tx: Transaction, userId: string, email: string) {
+    const raw = randomBytes(32).toString("base64url"),
+      backupCodes = Array.from({ length: 10 }, () => randomBytes(12).toString("base64url"));
+    const fields = {
+      secret: await symmetricEncrypt({ key: secret, data: raw }),
+      backupCodes: await symmetricEncrypt({ key: secret, data: JSON.stringify(backupCodes) }),
+      verified: true,
+      failedVerificationCount: 0,
+      lockedUntil: null,
+    };
+    await tx
+      .insert(schema.twoFactor)
+      .values({ id: randomUUID(), userId, ...fields })
+      .onConflictDoUpdate({ target: schema.twoFactor.userId, set: fields });
+    await tx.update(user).set({ twoFactorEnabled: true }).where(eq(user.id, userId));
+    return { totpURI: createOTP(raw).url("Spare Key", email), backupCodes };
+  }
+  async function newHash(password: string) {
+    passwordRule.parse(password);
+    if (await screen(password)) throw new HTTPException(422);
+    return hashPassword(password);
+  }
+  async function oldFactor(tx: Transaction, s: StaffSession, code: string) {
+    if (s.state !== "full") throw new HTTPException(403);
+    const f = await tx.query.twoFactor.findFirst({ where: eq(schema.twoFactor.userId, s.userId) });
+    if (!f || (f.lockedUntil && f.lockedUntil.getTime() > Date.now())) return false;
+    const raw = await symmetricDecrypt({ key: secret, data: f.secret });
+    const ok = await createOTP(raw).verify(code);
+    const misses = ok ? 0 : (f.lockedUntil ? 0 : (f.failedVerificationCount ?? 0)) + 1;
+    await tx
+      .update(schema.twoFactor)
+      .set({
+        failedVerificationCount: misses,
+        lockedUntil: misses >= 10 ? new Date(Date.now() + 900000) : null,
+      })
+      .where(eq(schema.twoFactor.id, f.id));
+    return ok;
+  }
+  return {
+    oldFactor,
+    async seed(email: string, password: string) {
+      const body = credentials.parse({ email, password }),
+        hash = await newHash(body.password);
+      return db.transaction(async (tx) => {
+        const id = randomUUID();
+        await tx.insert(user).values({ id, email: body.email, name: "Staff", emailVerified: true });
+        await tx.insert(account).values({
+          id: randomUUID(),
+          userId: id,
+          accountId: id,
+          providerId: "credential",
+          password: hash,
+        });
+        return setFactor(tx, id, body.email);
+      });
+    },
+    async login(body: z.infer<typeof credentials>) {
+      return db.transaction(async (tx) => {
+        const existing = await tx.query.user.findFirst({ where: eq(user.email, body.email) });
+        if (existing) await lock(tx, existing.id);
+        const result = await authFor(tx).api.signInEmail({ body, asResponse: true });
+        if (!result.ok || !existing) throw new HTTPException(401);
+        const cookie = result.headers
+          .getSetCookie()
+          .map((line) => line.split(";")[0])
+          .find((v) => v?.startsWith("__Host-sparekey.two_factor="));
+        if (!cookie) await discardInternalSession(tx, result);
+        const state = cookie ? "mfa_pending" : "enroll_required";
+        return { token: await issue(tx, existing.id, state, cookie), state };
+      });
+    },
+    async verify(tx: Transaction, s: StaffSession, method: "totp" | "backup", code: string) {
+      if (s.state !== "mfa_pending" || !s.pendingCookie) throw new HTTPException(403);
+      const input = {
+        headers: new Headers({ cookie: s.pendingCookie }),
+        body: { code },
+        asResponse: true as const,
+      };
+      const auth = authFor(tx);
+      const response =
+        method === "totp"
+          ? await auth.api.verifyTOTP(input)
+          : await auth.api.verifyBackupCode(input);
+      if (!response.ok) return null;
+      await discardInternalSession(tx, response);
+      await tx.delete(staffSession).where(eq(staffSession.id, s.id));
+      return issue(tx, s.userId, "full");
+    },
+    async replace(tx: Transaction, s: StaffSession, code: string, password?: string) {
+      if (!(await oldFactor(tx, s, code))) return null;
+      const u = await tx.query.user.findFirst({ where: eq(user.id, s.userId) });
+      if (!u) throw new HTTPException(401);
+      await tx.delete(staffSession).where(eq(staffSession.userId, s.userId));
+      await tx.delete(schema.session).where(eq(schema.session.userId, s.userId));
+      if (password) {
+        await tx
+          .update(account)
+          .set({ password: await newHash(password) })
+          .where(and(eq(account.userId, s.userId), eq(account.providerId, "credential")));
+        return { updated: true };
+      }
+      return setFactor(tx, s.userId, u.email);
+    },
+  };
+}
