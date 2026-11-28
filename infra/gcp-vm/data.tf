@@ -1,0 +1,101 @@
+resource "google_service_account" "identity" {
+  for_each   = toset(["app", "migrator", "manager"])
+  account_id = "gce-${each.key}"
+}
+locals {
+  identity_roles = {
+    app      = ["logging.logWriter", "monitoring.metricWriter", "cloudsql.client", "cloudsql.instanceUser"]
+    manager  = ["logging.logWriter", "monitoring.metricWriter"]
+    migrator = ["cloudsql.client", "cloudsql.instanceUser"]
+  }
+  bindings = merge([for identity, roles in local.identity_roles : { for role in roles : "${identity}-${role}" => { identity = identity, role = role } }]...)
+}
+resource "google_project_iam_member" "runtime" {
+  for_each = local.bindings
+  project  = var.project_id
+  role     = "roles/${each.value.role}"
+  member   = "serviceAccount:${google_service_account.identity[each.value.identity].email}"
+}
+resource "google_project_iam_custom_role" "inference" {
+  role_id     = "gceModelInference"
+  title       = "Vertex model inference"
+  permissions = ["aiplatform.endpoints.predict"]
+}
+resource "google_project_iam_member" "inference" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.inference.name
+  member  = "serviceAccount:${google_service_account.identity["app"].email}"
+}
+resource "google_artifact_registry_repository" "app" {
+  location      = var.region
+  repository_id = "gce-app"
+  format        = "DOCKER"
+  vulnerability_scanning_config { enablement_config = "INHERITED" }
+}
+resource "google_artifact_registry_repository_iam_member" "reader" {
+  location   = var.region
+  repository = google_artifact_registry_repository.app.name
+  role       = "roles/artifactregistry.reader"
+  member     = "serviceAccount:${google_service_account.identity["app"].email}"
+}
+resource "google_artifact_registry_repository_iam_member" "publisher" {
+  location   = var.region
+  repository = google_artifact_registry_repository.app.name
+  role       = "roles/artifactregistry.writer"
+  member     = "serviceAccount:${var.release_email}"
+}
+resource "google_secret_manager_secret" "app" {
+  for_each  = toset(var.secrets)
+  secret_id = each.key
+  replication {
+    user_managed {
+      replicas { location = var.region }
+    }
+  }
+}
+resource "google_secret_manager_secret_iam_member" "reader" {
+  for_each  = google_secret_manager_secret.app
+  secret_id = each.value.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.identity["app"].email}"
+}
+resource "google_sql_database_instance" "app" {
+  name                = "gce-postgres"
+  database_version    = "POSTGRES_16"
+  region              = var.region
+  deletion_protection = var.sql_deletion_protection
+  depends_on          = [google_service_networking_connection.sql]
+  settings {
+    edition                     = "ENTERPRISE"
+    tier                        = "db-custom-1-3840"
+    disk_type                   = "PD_SSD"
+    disk_autoresize             = true
+    deletion_protection_enabled = var.sql_deletion_protection
+    ip_configuration {
+      ipv4_enabled    = false
+      private_network = google_compute_network.private.id
+      ssl_mode        = "ENCRYPTED_ONLY"
+    }
+    backup_configuration {
+      enabled                        = true
+      point_in_time_recovery_enabled = true
+    }
+    dynamic "database_flags" {
+      for_each = { "cloudsql.iam_authentication" = "on", log_connections = "on", log_disconnections = "on", log_checkpoints = "on", log_min_messages = "warning", log_min_error_statement = "error" }
+      content {
+        name  = database_flags.key
+        value = database_flags.value
+      }
+    }
+  }
+}
+resource "google_sql_database" "app" {
+  name     = "app"
+  instance = google_sql_database_instance.app.name
+}
+resource "google_sql_user" "iam" {
+  for_each = toset(["app", "migrator"])
+  instance = google_sql_database_instance.app.name
+  name     = trimsuffix(google_service_account.identity[each.key].email, ".gserviceaccount.com")
+  type     = "CLOUD_IAM_SERVICE_ACCOUNT"
+}

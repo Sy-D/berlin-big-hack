@@ -1,0 +1,33 @@
+{
+	auto_https off
+	admin off
+	servers {
+		timeouts {
+			read_header 5s
+			read_body 30s
+			write 120s
+			idle 60s
+		}
+	}
+}
+:8080 {
+	@unsupported not method GET HEAD POST PUT PATCH DELETE OPTIONS
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), geolocation=(), microphone=(self)"
+		Content-Security-Policy "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'"
+	}
+	route {
+		respond @unsupported "Method unavailable" 405
+		request_body {
+			max_size 8MB
+		}
+		reverse_proxy 127.0.0.1:18080
+	}
+	handle_errors {
+		respond "Request could not be served ({err.status_code})." {err.status_code}
+	}
+}
