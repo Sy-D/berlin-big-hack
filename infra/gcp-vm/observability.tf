@@ -21,15 +21,6 @@ resource "google_logging_project_sink" "security" {
   filter                 = "resource.type=(\"gce_instance\" OR \"http_load_balancer\" OR \"cloudsql_database\") OR protoPayload.methodName =~ \"(?i)setiampolicy\""
   unique_writer_identity = true
 }
-resource "google_project_iam_member" "sink" {
-  project = var.project_id
-  role    = "roles/logging.bucketWriter"
-  member  = google_logging_project_sink.security.writer_identity
-  condition {
-    title      = "OnlySecurityBucket"
-    expression = "resource.name.endsWith('/locations/global/buckets/gce-security')"
-  }
-}
 resource "google_project_iam_audit_config" "secrets" {
   project = var.project_id
   service = "secretmanager.googleapis.com"
