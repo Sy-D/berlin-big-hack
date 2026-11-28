@@ -36,5 +36,5 @@ resource "google_compute_instance" "host" {
     caddy      = file("${path.module}/host/Caddyfile")
     connection = google_sql_database_instance.app.connection_name
   })])
-  depends_on = [google_compute_router_nat.nat, google_compute_firewall.ingress, google_project_iam_member.runtime, google_artifact_registry_repository_iam_member.reader]
+  depends_on = [google_compute_router_nat.nat, google_compute_firewall.ingress, google_project_iam_member.runtime, google_artifact_registry_repository_iam_member.reader, google_secret_manager_secret_iam_member.reader, google_project_iam_member.inference]
 }

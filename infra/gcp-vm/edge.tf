@@ -28,6 +28,7 @@ resource "google_compute_security_policy" "edge" {
       }
     }
   }
+  # The catch-all throttle currently matches before this required default rule.
   rule {
     priority = 2147483647
     action   = "deny(403)"

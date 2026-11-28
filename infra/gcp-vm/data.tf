@@ -81,7 +81,7 @@ resource "google_sql_database_instance" "app" {
       point_in_time_recovery_enabled = true
     }
     dynamic "database_flags" {
-      for_each = { "cloudsql.iam_authentication" = "on", log_connections = "on", log_disconnections = "on", log_checkpoints = "on", log_min_messages = "warning", log_min_error_statement = "error" }
+      for_each = { "cloudsql.iam_authentication" = "on", log_temp_files = "0", log_lock_waits = "on", log_connections = "on", log_disconnections = "on", log_checkpoints = "on", log_min_messages = "warning", log_min_error_statement = "error" }
       content {
         name  = database_flags.key
         value = database_flags.value
