@@ -1,5 +1,9 @@
 import { z } from "zod";
 export const configSchema = z.object({
+  DEMO_KEY_BOX_CODE: z
+    .string()
+    .regex(/^\d{4,8}$/)
+    .optional(),
   DATABASE_URL: z.url(),
   AUTH_ORIGIN: z.url({ protocol: /^https$/ }).refine((s) => new URL(s).origin === s),
   AUTH_SECRET: z.string().min(32),

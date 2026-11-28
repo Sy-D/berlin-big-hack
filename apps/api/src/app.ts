@@ -4,6 +4,9 @@ import { bodyLimit } from "hono/body-limit";
 import { routePath } from "hono/route";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
+import type { CaseEventWriter } from "@spare-key/integrations";
+import { caseRoutes, type RouteEnv } from "./case-routes";
+import { guestReservation, resolveGuest } from "./reservations";
 import { and, eq, ne, schema, type Database, type Transaction } from "@spare-key/db";
 import {
   credentials,
@@ -22,13 +25,8 @@ const pin = z.string().regex(/^\d{6}$/);
 const verifyInput = z.strictObject({ id: z.uuid(), code: pin });
 const idInput = z.strictObject({ id: z.uuid() });
 const enrollment = z.strictObject({ phone: z.e164(), channel: z.enum(["sms", "whatsapp"]) });
-const reservation = z.strictObject({
-  reservationId: z.string().min(1),
-  phone: z.e164(),
-  channel: z.enum(["sms", "whatsapp"]),
-});
 export interface GuestAccess {
-  resolve(token: string): Promise<z.infer<typeof reservation> | null>;
+  resolve(token: string): Promise<z.infer<typeof guestReservation> | null>;
   keyBox(reservationId: string, tx: Transaction): Promise<string>;
 }
 interface Config {
@@ -38,6 +36,7 @@ interface Config {
   edgeHeader: string;
   provider: Provider;
   guest: GuestAccess;
+  caseEventWriter?: CaseEventWriter | undefined;
   limits: Limits;
   countries: readonly string[];
   screen?: (password: string) => Promise<boolean>;
@@ -80,7 +79,7 @@ export function createApp(config: Config) {
   const { db, origin } = config,
     staff = staffAuth(db, origin, config.secret, config.screen);
   const verify = challenges(db, config.provider, config.secret, config.countries, config.limits);
-  const app = new Hono<{ Variables: { userId: string; errorName: string } }>();
+  const app = new Hono<RouteEnv>();
   app.use("*", async (c, next) => {
     const start = performance.now();
     c.header("Cache-Control", "no-store");
@@ -89,8 +88,9 @@ export function createApp(config: Config) {
     else await next();
     const route = routePath(c, -1),
       status = c.res.status;
-    const event =
-      status === 429
+    const event = route.startsWith("/api/")
+      ? "api.request"
+      : status === 429
         ? route === "/auth/login"
           ? "auth.login_rate_limited"
           : "auth.sms_cap_reached"
@@ -105,6 +105,10 @@ export function createApp(config: Config) {
     console.info(
       JSON.stringify({
         userId: c.get("userId"),
+        case_id: c.get("caseId"),
+        ticket_id: c.get("ticketId"),
+        playbook_step: c.get("playbookStep"),
+        ...c.get("vital"),
         error_name: status === 500 ? c.get("errorName") : undefined,
         event,
         route,
@@ -247,16 +251,13 @@ export function createApp(config: Config) {
     return c.body(null, ok ? 204 : 401);
   });
   async function guest(c: Context): Promise<Binding> {
-    const token = c.req.header("Authorization")?.match(/^Bearer ([^\s]+)$/)?.[1];
-    if (!token) throw new HTTPException(401);
-    const data = reservation.safeParse(await config.guest.resolve(token));
-    if (!data.success) throw new HTTPException(401);
+    const { token, reservation } = await resolveGuest(c, config.guest);
     return {
-      subject: data.data.reservationId,
+      subject: reservation.reservationId,
       sessionId: digest(token),
       purpose: "guest_step_up",
-      phone: data.data.phone,
-      channel: data.data.channel,
+      phone: reservation.phone,
+      channel: reservation.channel,
     };
   }
   app.post("/guest/step-up/start", async (c) => {
@@ -277,5 +278,22 @@ export function createApp(config: Config) {
     );
     return key === null ? c.json({ error: "invalid_factor" }, 401) : c.json({ keyBoxCode: key });
   });
+  app.post("/api/vitals", async (c) => {
+    const { name, value, route, release } = await input(
+      c,
+      z.strictObject({
+        name: z.enum(["CLS", "INP", "LCP", "revisit-navigation"]),
+        value: z.number().min(0).max(3_600_000),
+        route: z.enum(["/", "/units", "/units/", "/units/$unitId"]),
+        release: z.string().regex(/^(?:local|[0-9a-f]{7,40})$/),
+      }),
+    );
+    c.set("vital", { metric: name, value, page: route, release });
+    return c.body(null, 204);
+  });
+  app.route(
+    "/api",
+    caseRoutes({ db, guest: config.guest, writer: config.caseEventWriter, cookie }),
+  );
   return app;
 }
