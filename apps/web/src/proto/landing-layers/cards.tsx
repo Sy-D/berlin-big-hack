@@ -134,7 +134,10 @@ export function ScopeFlip({ widened, className }: { widened: boolean; className?
 
 const steps = [
   { label: "Collect the key from the box at the side entrance", state: "done" },
-  { label: "Read the boiler pressure in the plant room. Expected 1.0–2.0 bar", state: "now" },
+  {
+    label: "Read the boiler pressure in the plant room. Expected 1.0\u2060–\u20602.0\u00a0bar",
+    state: "now",
+  },
   { label: "Bleed riser 1 at the top-floor valve", state: "next" },
   { label: "Ask both guests if the water runs hot again", state: "next" },
 ] as const;

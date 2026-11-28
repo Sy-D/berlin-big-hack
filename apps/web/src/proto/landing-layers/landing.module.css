@@ -46,6 +46,14 @@
   will-change: transform;
 }
 
+/* Phones get the still composition: on a narrow panel the near layers would scroll out of frame. */
+@media (width < 48rem) {
+  .heroLayer {
+    transform: none;
+    will-change: auto;
+  }
+}
+
 .heroLayer[data-depth="map"] {
   --depth: -0.5;
 }
@@ -129,10 +137,10 @@
   }
 }
 
+/* Transform only: text keeps full contrast at every scroll position. */
 @keyframes momentRise {
   from {
-    opacity: 0.35;
-    transform: translateY(40px) scale(0.98);
+    transform: translateY(48px) scale(0.97);
   }
 }
 

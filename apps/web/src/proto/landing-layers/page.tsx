@@ -325,47 +325,49 @@ function Story({ stage, scene }: { stage: Stage | null; scene: SceneState }) {
         How one fault travels
       </h2>
       <div className="md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-12">
-        <ol className="relative flex flex-col gap-16 py-16 md:gap-0 md:py-0">
+        <div className="relative">
           <span
             aria-hidden
             className="absolute top-0 bottom-0 left-0 hidden w-px bg-(--line) md:block"
           >
             <span className={cn(styles.storyRail, "block h-full w-px bg-(--ink)")} />
           </span>
-          {storySteps.map((step, index) => {
-            const still = stepStills[index];
-            return (
-              <li
-                key={step.title}
-                className="flex flex-col justify-center gap-4 md:min-h-[100svh] md:pl-10"
-              >
-                <p className="font-mono text-xs tracking-[0.06em] text-(--heat-ink) uppercase">
-                  {step.kicker}
-                </p>
-                <h3 className="text-[clamp(1.75rem,3.2vw,2.5rem)] leading-[1.08] font-[560] tracking-[-0.03em] text-balance">
-                  {step.title}
-                </h3>
-                <p className="max-w-[40ch] text-lg leading-relaxed text-pretty text-(--ink-2)">
-                  {step.body}
-                </p>
-                <div className="mt-4 overflow-hidden rounded-3xl bg-(--wash) md:hidden">
-                  {still ? (
-                    <img
-                      src={still}
-                      width={960}
-                      height={720}
-                      alt={stepAlts[index]}
-                      loading="lazy"
-                      className="block h-auto w-full"
-                    />
-                  ) : (
-                    <EuropeMap className="p-6" />
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+          <ol className="flex flex-col gap-16 py-16 md:gap-0 md:py-0">
+            {storySteps.map((step, index) => {
+              const still = stepStills[index];
+              return (
+                <li
+                  key={step.title}
+                  className="flex flex-col justify-center gap-4 md:min-h-[100svh] md:pl-10"
+                >
+                  <p className="font-mono text-xs tracking-[0.06em] text-(--heat-ink) uppercase">
+                    {step.kicker}
+                  </p>
+                  <h3 className="text-[clamp(1.75rem,3.2vw,2.5rem)] leading-[1.08] font-[560] tracking-[-0.03em] text-balance">
+                    {step.title}
+                  </h3>
+                  <p className="max-w-[40ch] text-lg leading-relaxed text-pretty text-(--ink-2)">
+                    {step.body}
+                  </p>
+                  <div className="mt-4 overflow-hidden rounded-3xl bg-(--wash) md:hidden">
+                    {still ? (
+                      <img
+                        src={still}
+                        width={960}
+                        height={720}
+                        alt={stepAlts[index]}
+                        loading="lazy"
+                        className="block h-auto w-full"
+                      />
+                    ) : (
+                      <EuropeMap className="p-6" />
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
 
         <div className="hidden md:block">
           <div
