@@ -56,6 +56,24 @@ base("CSP blocks inline styles", async ({ page }) => {
   );
 });
 
+base("CSP blocks inline style attributes", async ({ page }) => {
+  await page.goto("/");
+  const result = await page.evaluate(async () => {
+    const violation = new Promise<string>((resolve) => {
+      document.addEventListener("securitypolicyviolation", (event) =>
+        resolve(event.effectiveDirective),
+      );
+      setTimeout(() => resolve("no violation"), 2000);
+    });
+    const probe = document.createElement("div");
+    probe.setAttribute("style", "color: rgb(255, 0, 0)");
+    document.body.append(probe);
+    return { color: getComputedStyle(probe).color, directive: await violation };
+  });
+  expect(result.color).not.toBe("rgb(255, 0, 0)");
+  expect(result.directive).toBe("style-src-attr");
+});
+
 test("cold overview and warm navigation work under CSP with extracted CSS", async ({ page }) => {
   await page.addInitScript(() => {
     new PerformanceObserver((list) => {
@@ -136,6 +154,30 @@ test("a direct link loads the secondary panel, portal form and chart", async ({ 
   await chart.click();
   await expect(page.getByRole("meter")).toBeVisible();
   await checkAccessibility(page);
+});
+
+test.describe("iOS WebKit", () => {
+  test.use({
+    hasTouch: true,
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+    viewport: { width: 390, height: 844 },
+  });
+
+  test("the dialog scroll lock applies its hashed style under CSP", async ({ page }) => {
+    // React Aria detects iOS from the platform and caches the result before the app runs.
+    await page.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, "platform", { get: () => "iPhone" });
+      Object.defineProperty(Navigator.prototype, "userAgentData", { get: () => undefined });
+    });
+    await page.goto("/units/unit-1999");
+    await page.getByRole("button", { name: "Preview a note" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.locator("[data-slot=dialog-content]")).toHaveCSS(
+      "overscroll-behavior",
+      "contain",
+    );
+  });
 });
 
 test.describe("touch", () => {

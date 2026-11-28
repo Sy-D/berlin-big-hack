@@ -16,10 +16,17 @@ The follow-up run also confirmed that the environment check rejected the private
 
 ## React Aria under the CSP
 
-The UI components come from shadcn/ui on React Aria Components. The policy has no `style-src`, so `default-src 'self'` blocks `<style>` elements and `style` attributes in markup. React's `style` prop and React Aria's `element.style` writes go through the CSSOM, which the policy allows.
+The UI components come from shadcn/ui on React Aria Components. The policy blocks `<style>` elements except one hashed stylesheet (`style-src-elem`) and blocks every `style` attribute in markup (`style-src-attr 'none'`). React's `style` prop and React Aria's `element.style` writes go through the CSSOM, which the policy allows.
 
 - React Aria's `usePress` injects a `<style id="react-aria-pressable-style">` for `touch-action`. It skips the injection when an element with that id exists. `index.html` holds an empty `<template>` with the id, and `base.css` carries the same rule. If a React Aria upgrade renames the id, the injection returns and the CSP fixture in the Playwright tests fails.
-- On iOS WebKit, React Aria's `usePreventScroll` (used by every modal and modal popover) injects `* { overscroll-behavior: contain }` as a `<style>` element when an overlay opens. The CSP blocks it and reports one `style-src-elem` violation. The overlay still works; only overscroll containment inside it is lost. There is no id guard for this one. The fix is a team decision: add the exact hash `'sha256-gYiS/BvZvRcK27JIXTuwhZ3hs2+VJ1X+2gUlE+farlg='` to `style-src` (re-check on every React Aria upgrade), or accept the blocked rule. Reproduce it in Chromium by overriding `navigator.platform` to `iPhone`, `navigator.userAgentData` to `undefined` and the user agent to iOS Safari, then opening the note dialog.
+- On iOS WebKit, React Aria's `usePreventScroll` (used by every modal and modal popover) injects `* { overscroll-behavior: contain }` as a `<style>` element when an overlay opens. From iOS 26 the rule must exist before `touchstart`, so a script fallback does not replace it. The team chose to allow this exact text by hash: `'sha256-gYiS/BvZvRcK27JIXTuwhZ3hs2+VJ1X+2gUlE+farlg='` in `style-src-elem`, computed from the trimmed text in `react-aria@3.53.1` `usePreventScroll.mjs`. A nonce would need per-response generation, which the static deploy cannot do. **Re-check the hash on every React Aria upgrade.** The test `iOS WebKit › the dialog scroll lock applies its hashed style under CSP` emulates iOS in Chromium (`navigator.platform` set to `iPhone`, `navigator.userAgentData` removed, iOS Safari user agent). It asserts `overscroll-behavior: contain` while the dialog is open, and the CSP fixture asserts zero violations. A changed string makes it fail.
+
+| Gate             | Temporary change                                       | Result                                                                                                                            |
+| ---------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| iOS scroll lock  | Changed the first hash character in the Caddyfile.     | The iOS test exited 1: `overscroll-behavior` stayed `auto`, and the fixture recorded one `style-src-elem` violation (2026-11-28). |
+| Style attributes | Set `style-src-attr 'unsafe-inline'` in the Caddyfile. | `CSP blocks inline style attributes` exited 1: the probe's `style` attribute applied `rgb(255, 0, 0)` (2026-11-28).               |
+
+WebKit (Playwright `webkit-2388`, run locally with `bun run test --browser=webkit`) passes every scaffold test except the buffered CLS test. WebKit has no `layout-shift` entry type, so that test cannot pass there. CI runs Chromium.
 
 Set `RENDERER` to `redact` or `react-dom` before running the checks from `apps/web`.
 
