@@ -47,7 +47,7 @@ Local negative checks run on 2026-11-28 using temporary directories. The directo
 | Bun test                  | `bun test` with a temporary failing `packages/shared/src/fail-fixture.test.ts`                                                                         | 1         | One failing test; fixture deleted.                                               |
 | Lint under Bun            | `bun run lint` with a non-Node `PATH` and the anti-slop fixture (after `[run] bun = true`)                                                             | 1         | The TypeScript plugin loaded under Bun and reported the violations.              |
 
-The [web gate evidence](../apps/web/docs/gates.md) records the negative controls for bundle budgets, environment variable exposure, CSP enforcement and axe checks.
+The [web gate evidence](../apps/web/docs/gates.md) records the negative controls for bundle budgets (JavaScript and CSS), environment variable exposure, CSP enforcement and axe checks. It also records how React Aria's injected styles meet the CSP, including one open iOS WebKit violation that needs a team decision.
 
 ## Aikido findings
 
