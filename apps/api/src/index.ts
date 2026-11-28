@@ -39,7 +39,7 @@ const voice =
     ? undefined
     : createGradiumVoiceAdapter(process.env, () => {});
 
-export default voiceServer(
+const server = voiceServer(
   createApp({
     ...(voice && { voice }),
     db,
@@ -58,3 +58,4 @@ export default voiceServer(
     guest: reservationAccess(db, config.DEMO_KEY_BOX_CODE),
   }),
 );
+export default { ...server, hostname: config.API_HOST };

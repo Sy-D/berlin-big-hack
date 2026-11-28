@@ -1,5 +1,6 @@
 import { z } from "zod";
 export const configSchema = z.object({
+  API_HOST: z.union([z.ipv4(), z.ipv6(), z.hostname()]).default("0.0.0.0"),
   DEMO_KEY_BOX_CODE: z
     .string()
     .regex(/^\d{4,8}$/)
