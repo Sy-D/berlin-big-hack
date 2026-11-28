@@ -19,6 +19,7 @@ function event(): CaseEvent {
     case_id: randomUUID(),
     ticket_id: null,
     building_id: null,
+    city: null,
     event_type: "case_opened",
     scope: "reservation",
     occurred_at: "2026-11-28T12:00:00.000Z",
@@ -33,6 +34,7 @@ test("ClickHouse accepts bounded metadata while unavailable and resumes after re
   });
   const invalid = { ...event(), transcript: "Private guest message" };
   assert.equal(writer.enqueue(invalid), false);
+  assert.equal(writer.enqueue({ ...event(), city: "Berlin, unit 123" }), false);
   setReachable(false);
   assert.equal(writer.enqueue(event()), true);
   assert.equal(writer.enqueue(event()), true);
@@ -40,7 +42,7 @@ test("ClickHouse accepts bounded metadata while unavailable and resumes after re
   await delay(0);
   assert.deepEqual(rows, []);
   setReachable(true);
-  const recovered = event();
+  const recovered = { ...event(), city: "München" };
   assert.equal(writer.enqueue(recovered), true);
   await writer.close();
   assert.deepEqual(rows, [recovered]);

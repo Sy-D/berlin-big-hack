@@ -58,7 +58,8 @@ reason that the proxy can map to a browser close code. Upstream messages and pro
 ## ClickHouse case events
 
 Apply `case_events.sql` with the migration account. Provision an application account with only `INSERT`
-on that table. The schema accepts UUID identifiers, fixed event and scope values, and a UTC timestamp.
+on that table. The schema accepts UUID identifiers, a nullable city name, fixed event and scope values,
+and a UTC timestamp.
 Rows expire after 90 days.
 
 `enqueue` returns immediately. A true result means the row entered the in-memory queue. Overflow drops the

@@ -31,6 +31,7 @@ export const caseEventSchema = z.strictObject({
   case_id: z.uuid(),
   ticket_id: z.uuid().nullable(),
   building_id: z.uuid().nullable(),
+  city: z.string().regex(/^[\p{L} .'-]{1,64}$/u).nullable(),
   event_type: z.enum([
     "case_opened",
     "case_resolved",

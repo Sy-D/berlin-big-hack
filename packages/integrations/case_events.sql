@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS case_events
     case_id UUID,
     ticket_id Nullable(UUID),
     building_id Nullable(UUID),
+    city LowCardinality(Nullable(String)),
     event_type Enum8(
         'case_opened' = 1,
         'case_resolved' = 2,
