@@ -1,10 +1,11 @@
-import * as stylex from "@stylexjs/stylex";
 import type { units as fixtureUnits } from "@spare-key/shared/fixtures";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useDeferredValue, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { unitsQuery } from "../queries";
-import { styles } from "../styles";
 
 const pageSize = 50;
 
@@ -24,10 +25,10 @@ function Units() {
   const filterPending = search !== normalizedFilter;
   return (
     <>
-      <h1>Units</h1>
-      <div {...stylex.props(styles.controls)}>
-        <label htmlFor="unit-filter">Filter units</label>
-        <input
+      <h1 className="font-heading text-2xl font-semibold">Units</h1>
+      <div className="mt-6 grid max-w-sm gap-2">
+        <Label htmlFor="unit-filter">Filter units</Label>
+        <Input
           id="unit-filter"
           type="search"
           value={filter}
@@ -65,36 +66,41 @@ function UnitList({ units, search, page, filterPending, setPage }: UnitListProps
 
   return (
     <>
-      <p role="status">
+      <p role="status" className="mt-6 text-sm text-muted-foreground">
         {filtered.length === 0
           ? "No matching units"
           : `Showing ${first + 1}–${last} of ${filtered.length} units`}
       </p>
-      <ul>
+      <ul className="mt-2 divide-y border-y">
         {filtered.slice(first, last).map((unit) => (
-          <li key={unit.id}>
-            <Link to="/units/$unitId" params={{ unitId: unit.id }} preload={false}>
+          <li key={unit.id} className="flex items-baseline justify-between gap-4 py-2.5">
+            <Link
+              to="/units/$unitId"
+              params={{ unitId: unit.id }}
+              preload={false}
+              className="font-medium underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
+            >
               {unit.name}
-            </Link>{" "}
-            · {unit.district}
+            </Link>
+            <span className="text-sm text-muted-foreground">{unit.district}</span>
           </li>
         ))}
       </ul>
-      <div {...stylex.props(styles.controls)}>
-        <button
-          type="button"
-          disabled={filterPending || page === 0}
-          onClick={() => setPage(page - 1)}
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        <Button
+          variant="outline"
+          isDisabled={filterPending || page === 0}
+          onPress={() => setPage(page - 1)}
         >
           Previous page
-        </button>
-        <button
-          type="button"
-          disabled={filterPending || last >= filtered.length}
-          onClick={() => setPage(page + 1)}
+        </Button>
+        <Button
+          variant="outline"
+          isDisabled={filterPending || last >= filtered.length}
+          onPress={() => setPage(page + 1)}
         >
           Next page
-        </button>
+        </Button>
       </div>
     </>
   );

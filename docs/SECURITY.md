@@ -52,7 +52,16 @@ The Compose Trivy check scans `compose.yaml` as YAML with
 published on `0.0.0.0` and Mailpit using `:latest` exited 1 and reported two high-severity
 `SPAREKEY-COMPOSE-001` findings. The fixture was deleted and the actual file passed.
 
-The [web gate evidence](../apps/web/docs/gates.md) records the negative controls for bundle budgets, environment variable exposure, CSP enforcement and axe checks.
+The [web gate evidence](../apps/web/docs/gates.md) records the negative controls for bundle budgets (JavaScript and CSS), environment variable exposure, CSP enforcement and axe checks. It also records how React Aria's injected styles meet the CSP.
+
+The CSP allows one inline stylesheet by hash: React Aria's iOS scroll lock, `* { overscroll-behavior: contain }` inside `@layer`. `style-src-elem 'self' 'sha256-gYiS/BvZvRcK27JIXTuwhZ3hs2+VJ1X+2gUlE+farlg='` permits only that exact text, and `style-src-attr 'none'` keeps `style` attributes blocked. `'unsafe-inline'` stays absent. Two Playwright tests guard it, and both were seen to fail on 2026-11-28 (Chromium, Playwright 1.65.1, Caddyfile restored after each run):
+
+| Temporary Caddyfile change                           | Test                                                           | Result                                                                                                                  |
+| ---------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| First hash character changed from `g` to `h`         | `iOS WebKit › the dialog scroll lock applies its hashed style` | Exited 1. `overscroll-behavior` stayed `auto` instead of `contain`, and the fixture saw one `style-src-elem` violation. |
+| `style-src-attr 'none'` changed to `'unsafe-inline'` | `CSP blocks inline style attributes`                           | Exited 1. The probe's `style` attribute applied `rgb(255, 0, 0)`.                                                       |
+
+If a React Aria upgrade changes the injected text, the hash stops matching and the iOS test fails. Recompute the hash from the new text before merging the upgrade.
 
 ## Aikido findings
 
