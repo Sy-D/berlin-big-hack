@@ -1,22 +1,21 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
-export const csp = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self'",
-  "img-src 'self' data:",
-  "connect-src 'self'",
-  "font-src 'self'",
-  "frame-ancestors 'none'",
-  "base-uri 'none'",
-  "form-action 'self'",
-  "object-src 'none'",
-].join("; ");
+const caddyfile = readFileSync(
+  new URL("../../../infra/gcp-vm/host/Caddyfile", import.meta.url),
+  "utf8",
+);
+const policies = [
+  ...caddyfile.matchAll(/^\s*Content-Security-Policy[ \t]+"([^"\r\n]+)"[ \t]*$/gim),
+];
+const policy = policies[0]?.[1];
+if (policies.length !== 1 || !policy) {
+  throw new Error("Expected exactly one quoted Content-Security-Policy header in the Caddyfile");
+}
+export const csp = policy;
 
 if (import.meta.main) {
   const output = Bun.argv[2] ?? "dist";
-  process.env.PORT ??= "4173";
   const files = new Map<string, ReturnType<typeof Bun.file>>(
     readdirSync(output, { recursive: true, withFileTypes: true })
       .filter((file) => file.isFile())
@@ -28,6 +27,7 @@ if (import.meta.main) {
 
   Bun.serve({
     hostname: "127.0.0.1",
+    port: Number(process.env.PORT ?? 4173),
     fetch(request) {
       const { pathname } = new URL(request.url);
       const headers = { "Content-Security-Policy": csp };
