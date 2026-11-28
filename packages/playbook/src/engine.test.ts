@@ -348,26 +348,36 @@ describe("guest intake", () => {
     expect(result).toMatchObject({ allowedStepIds: [], effects: [noStep] });
   });
 
-  test("requires verified identity again when approving a code release", () => {
-    expect(executeStep(unverified, { stepId: "lock.code" })).toEqual({ kind: "rejected" });
+  test.each(["action_approved", "action_decision"] as const)(
+    "hands over a code release if identity is no longer verified at %s",
+    (kind) => {
+      expect(executeStep(unverified, { stepId: "lock.code" })).toEqual({ kind: "rejected" });
 
-    const verified = { ...unverified, state: { ...unverified.state, verifiedIdentity: true } };
-    expect(executeStep(verified, { stepId: "lock.code" })).toMatchObject({
-      kind: "applied",
-      effects: [{ kind: "guest_message" }, { kind: "action_approval", tool: "release_door_code" }],
-    });
-    const approval: Turn = {
-      ...verified,
-      state: { ...verified.state, pending: { kind: "approval", stepId: "lock.code" } },
-      event: { id: "approval", kind: "action_approved", stepId: "lock.code", at: 45 * minuteMs },
-    };
-    expect(evaluate(approval).effects).toMatchObject([
-      { kind: "action", tool: "release_door_code" },
-    ]);
-    expect(
-      evaluate({ ...approval, state: { ...approval.state, verifiedIdentity: false } }).effects,
-    ).toEqual([]);
-  });
+      const verified = { ...unverified, state: { ...unverified.state, verifiedIdentity: true } };
+      expect(executeStep(verified, { stepId: "lock.code" })).toMatchObject({
+        kind: "applied",
+        effects: [
+          { kind: "guest_message" },
+          { kind: "action_approval", tool: "release_door_code" },
+        ],
+      });
+      const approvalEvent = { id: "approval", stepId: "lock.code", at: 45 * minuteMs };
+      const approval: Turn = {
+        ...verified,
+        state: { ...verified.state, pending: { kind: "approval", stepId: "lock.code" } },
+        event:
+          kind === "action_decision"
+            ? { ...approvalEvent, kind, decision: "approve" }
+            : { ...approvalEvent, kind },
+      };
+      expect(evaluate(approval).effects).toMatchObject([
+        { kind: "action", tool: "release_door_code" },
+      ]);
+      expect(
+        evaluate({ ...approval, state: { ...approval.state, verifiedIdentity: false } }),
+      ).toMatchObject({ allowedStepIds: [], effects: [noStep] });
+    },
+  );
 
   test.each(["fallback", "empty"])(
     "declines action approval with a %s failure branch",

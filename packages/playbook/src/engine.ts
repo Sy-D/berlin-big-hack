@@ -151,7 +151,8 @@ function decideKnown(turn: KnownTurn): Decision {
       if (step?.kind !== "action" || step.autonomy !== "approve") return { steps: [], effects: [] };
       if (event.kind === "action_decision" && event.decision === "decline")
         return continueWith(turn, step.next.fail);
-      if (allowed(turn, [step.id]).length === 0) return { steps: [], effects: [] };
+      const eligibility = continueWith(turn, [step.id]);
+      if (eligibility.steps.length === 0) return eligibility;
       return {
         steps: [],
         effects: [
