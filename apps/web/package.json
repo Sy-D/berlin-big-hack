@@ -10,7 +10,7 @@
     "budget": "bun scripts/budget.ts",
     "test:env": "bun scripts/check-env.ts",
     "test": "playwright test --grep-invert @measure",
-    "measure": "playwright test --grep @measure",
+    "measure": "playwright test --config playwright.measure.config.ts",
     "react-doctor": "react-doctor --no-analytics"
   },
   "dependencies": {

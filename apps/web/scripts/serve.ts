@@ -1,5 +1,5 @@
 import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 export const csp = [
   "default-src 'self'",
@@ -15,18 +15,19 @@ export const csp = [
 ].join("; ");
 
 if (import.meta.main) {
+  const output = Bun.argv[2] ?? "dist";
+  process.env.PORT ??= "4173";
   const files = new Map<string, ReturnType<typeof Bun.file>>(
-    readdirSync("dist", { recursive: true, withFileTypes: true })
+    readdirSync(output, { recursive: true, withFileTypes: true })
       .filter((file) => file.isFile())
       .map((file) => {
         const path = join(file.parentPath, file.name);
-        return [`/${path.slice("dist/".length)}`, Bun.file(path)] as const;
+        return [`/${relative(output, path)}`, Bun.file(path)] as const;
       }),
   );
 
   Bun.serve({
     hostname: "127.0.0.1",
-    port: 4173,
     fetch(request) {
       const { pathname } = new URL(request.url);
       const headers = { "Content-Security-Policy": csp };
