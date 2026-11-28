@@ -181,14 +181,21 @@ test("Verify binds the booking session and releases the key box once", async () 
 test("third wrong code and expiry both close verification", async () => {
   const id = await challengeId(await start());
   for (let i = 0; i < 3; i++) expect((await check(id, "000000")).status).toBe(401);
-  expect((await check(id)).status).toBe(401);
+  const closed = await check(id);
+  expect(closed.status).toBe(401);
+  expect(await closed.json()).toEqual({ error: "invalid_factor" });
   expect(checks).toBe(3);
   const next = await challengeId(await start());
   await db
     .update(schema.challenge)
     .set({ expiresAt: new Date(0) })
     .where(eq(schema.challenge.id, next));
-  expect((await check(next)).status).toBe(401);
+  const foreign = await check(next, "123456", "b");
+  expect(foreign.status).toBe(401);
+  expect(await foreign.json()).toEqual({ error: "invalid_factor" });
+  const expired = await check(next);
+  expect(expired.status).toBe(401);
+  expect(await expired.json()).toEqual({ error: "expired" });
   expect(checks).toBe(3);
 });
 test("one active destination and minimum cancel age", async () => {
@@ -305,6 +312,36 @@ test("replacing a TOTP or password requires the old factor and invalidates prior
   expect((await protectedRoute(sessionCookie(confirmed))).status).toBe(200);
   for (const cookie of [full, other, pending])
     expect((await protectedRoute(cookie)).status).toBe(401);
+});
+test("an expired phone enrollment tells its own session to request a new code", async () => {
+  const userEmail = randomUUID() + "@example.test";
+  const kit = await staffAuth(db, origin, secret, async () => false).seed(userEmail, password);
+  const pending = sessionCookie(await post("/auth/login", { email: userEmail, password }));
+  const full = sessionCookie(
+    await post("/auth/verify/backup", { code: z.string().parse(kit.backupCodes[0]) }, pending),
+  );
+  const data = { phone, channel: "sms" };
+  const id = await challengeId(await post("/auth/enroll/phone", data, full));
+  await db
+    .update(schema.challenge)
+    .set({ expiresAt: new Date(0) })
+    .where(eq(schema.challenge.id, id));
+  const oldCode = await serverCode(kit.totpURI);
+  const confirm = await post(
+    "/auth/enroll/phone/confirm",
+    { ...data, id, code: "123456", oldCode },
+    full,
+  );
+  expect(confirm.status).toBe(401);
+  expect(await confirm.json()).toEqual({ error: "expired" });
+  expect(checks).toBe(0);
+  const user = await db.query.user.findFirst({ where: eq(schema.user.email, userEmail) });
+  if (!user) throw new Error("Missing staff user");
+  const factors = await db
+    .select()
+    .from(schema.phoneFactor)
+    .where(eq(schema.phoneFactor.userId, user.id));
+  expect(factors).toEqual([]);
 });
 test("changing a password requires the current password", async () => {
   const full = sessionCookie(await post("/auth/verify/backup", { code: backup }, await login()));
