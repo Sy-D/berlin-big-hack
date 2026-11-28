@@ -1,0 +1,44 @@
+:root {
+  font:
+    100% / 1.5 system-ui,
+    sans-serif;
+  color: #172a24;
+  background: #f8faf8;
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: #164e3b;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button,
+input,
+nav a {
+  min-height: 2.75rem;
+}
+
+nav a {
+  display: inline-flex;
+  align-items: center;
+}
+
+:focus-visible {
+  outline: 2px solid #164e3b;
+  outline-offset: 3px;
+}
+
+dialog {
+  max-width: min(28rem, calc(100% - 4rem));
+}
+
+dialog::backdrop {
+  background: #172a2480;
+}
