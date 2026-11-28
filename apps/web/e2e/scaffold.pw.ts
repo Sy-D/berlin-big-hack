@@ -112,7 +112,10 @@ test("a direct link loads the secondary panel, portal form and chart", async ({ 
   await noteButton.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  await expect(page.locator("body > dialog form")).toHaveAttribute("method", "post");
+  await expect(page.locator("body > [data-slot=dialog-overlay] form")).toHaveAttribute(
+    "method",
+    "post",
+  );
   const note = dialog.getByRole("textbox", { name: "Note" });
   await note.fill("   ");
   await dialog.getByRole("button", { name: "Preview note" }).click();

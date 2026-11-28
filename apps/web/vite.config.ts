@@ -1,5 +1,5 @@
 import babel from "@rolldown/plugin-babel";
-import stylex from "@stylexjs/unplugin/vite";
+import tailwindcss from "@tailwindcss/vite";
 import { redact } from "@tanstack/redact/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
@@ -11,6 +11,7 @@ const renderer = z.enum(["redact", "react-dom"]).default("redact").parse(process
 export default defineConfig({
   envPrefix: "VITE_PUBLIC_",
   define: { webRenderer: JSON.stringify(renderer) },
+  resolve: { tsconfigPaths: true },
   plugins: [
     tanstackRouter({
       target: "react",
@@ -18,7 +19,7 @@ export default defineConfig({
       quoteStyle: "double",
       semicolons: true,
     }),
-    stylex({ runtimeInjection: false, devMode: "css-only" }),
+    tailwindcss(),
     react(),
     babel({ presets: [reactCompilerPreset()] }),
     renderer === "redact" && redact(),
