@@ -1,0 +1,337 @@
+import { describe, expect, test } from "bun:test";
+import {
+  evaluate,
+  executeStep,
+  playbookSchema,
+  predicateSchema,
+  publish,
+  replay,
+} from "./index.js";
+import { heatingExample, hotWaterExample } from "./examples.js";
+import type { CaseState, Playbook, Turn } from "./index.js";
+import { minuteMs } from "./predicates.js";
+
+function twoUnits() {
+  const example = hotWaterExample.tests.find(({ id }) => id === "two-units-40-minutes");
+  const firstReport = example?.state.relatedReports[0];
+  if (example === undefined || firstReport === undefined)
+    throw new Error("Missing two-unit fixture");
+  return {
+    turn: { playbook: hotWaterExample, state: example.state, event: example.event },
+    firstReport,
+  };
+}
+
+describe("publication and replay", () => {
+  test("publishes both passing draft versions", () => {
+    for (const playbook of [hotWaterExample, heatingExample]) {
+      expect(publish(playbook)).toMatchObject({
+        kind: "published",
+        playbook: { status: "live", version: 1 },
+      });
+      expect(playbook.status).toBe("draft");
+    }
+  });
+
+  test("reports the changed outcome for a 60 to 90 minute window and refuses to publish", () => {
+    const candidate: Playbook = {
+      ...hotWaterExample,
+      version: 2,
+      scopeWidening: { windowMinutes: 90 },
+    };
+    expect(replay({ baseline: hotWaterExample, candidate })).toMatchObject({
+      total: hotWaterExample.tests.length,
+      changed: [
+        {
+          id: "two-units-75-minutes",
+          before: { allowedStepIds: ["hw.ask"] },
+          after: { allowedStepIds: [], effects: [{ kind: "scope_approval" }] },
+        },
+      ],
+    });
+    expect(publish(candidate)).toMatchObject({
+      kind: "failed",
+      failures: [{ id: "two-units-75-minutes" }],
+    });
+  });
+
+  test("rejects invalid targets, predicates, placeholders and tools", () => {
+    expect(playbookSchema.safeParse({ ...hotWaterExample, start: ["unknown"] }).success).toBe(
+      false,
+    );
+    expect(predicateSchema.safeParse({ name: "eval", expression: "true" }).success).toBe(false);
+    expect(
+      playbookSchema.safeParse({
+        ...hotWaterExample,
+        guest: { ...hotWaterExample.guest, ack: "The code is {{doorCode}}." },
+      }).success,
+    ).toBe(false);
+    const door = {
+      id: "lock.code",
+      kind: "action",
+      tool: "release_door_code",
+      autonomy: "auto",
+      next: { ok: [], fail: [] },
+    };
+    expect(
+      playbookSchema.safeParse({ ...hotWaterExample, start: ["lock.code"], steps: [door] }).success,
+    ).toBe(false);
+  });
+});
+
+describe("guest intake", () => {
+  const { turn } = twoUnits();
+  const reported: Turn = { ...turn, state: { ...turn.state, relatedReports: [] } };
+
+  test("runs the ask, self-help, and maintenance ticket flow", () => {
+    expect(evaluate(reported).allowedStepIds).toEqual(["hw.ask"]);
+    const ask = executeStep(reported, { stepId: "hw.ask" });
+    expect(ask).toMatchObject({
+      kind: "applied",
+      effects: [{ kind: "guest_message" }, { kind: "ask", slot: "fixtures" }],
+    });
+    const answered: Turn = {
+      ...reported,
+      state: { ...reported.state, pending: { kind: "result", stepId: "hw.ask" } },
+      event: {
+        kind: "step_result",
+        stepId: "hw.ask",
+        outcome: "ok",
+        id: "answer",
+        at: 41 * minuteMs,
+      },
+    };
+    expect(executeStep(answered, { stepId: "hw.check_heater" })).toMatchObject({
+      kind: "applied",
+      effects: [{ kind: "self_help", confirm: "Does hot water come through?" }],
+    });
+    const tried: Turn = {
+      ...reported,
+      state: {
+        ...reported.state,
+        pending: { kind: "result", stepId: "hw.check_heater" },
+        nextCheckInAt: 110 * minuteMs,
+      },
+      event: {
+        kind: "step_result",
+        stepId: "hw.check_heater",
+        outcome: "fail",
+        id: "tried",
+        at: 42 * minuteMs,
+      },
+    };
+    expect(executeStep(tried, { stepId: "hw.ticket" })).toMatchObject({
+      kind: "applied",
+      effects: [
+        {
+          kind: "ticket_patch",
+          caseId: reported.state.id,
+          causedByEventId: "tried",
+          patch: {
+            kind: "create",
+            team: "maintenance",
+            scope: "unit",
+            ackDueAt: 72 * minuteMs,
+            resolveDueAt: 282 * minuteMs,
+            dueAt: 110 * minuteMs,
+          },
+        },
+      ],
+    });
+    expect(
+      evaluate({
+        ...tried,
+        event: { ...tried.event, kind: "step_result", stepId: "hw.check_heater", outcome: "ok" },
+      }).effects,
+    ).toMatchObject([
+      { kind: "case_status", status: "confirmed" },
+      { kind: "guest_message", text: "Thanks for confirming it is working again." },
+    ]);
+  });
+
+  test("rejects a valid step at the wrong turn and choices that carry invented guest text", () => {
+    expect(executeStep(reported, { stepId: "hw.ticket" })).toEqual({ kind: "rejected" });
+    const invented = { stepId: "hw.ask", say: "The visit will be free." };
+    expect(executeStep(reported, invented)).toEqual({ kind: "rejected" });
+  });
+
+  test("pages on an in-progress safety report even without a playbook", () => {
+    const result = evaluate({
+      state: reported.state,
+      event: {
+        id: "alarm",
+        at: 60 * minuteMs,
+        kind: "guest_message",
+        message: "There is smoke in the hallway.",
+      },
+    });
+    expect(result.allowedStepIds).toEqual([]);
+    expect(result.effects).toMatchObject([
+      { kind: "guest_message", caseId: reported.state.id, causedByEventId: "alarm" },
+      { kind: "page", team: "ops_lead", causedByEventId: "alarm" },
+    ]);
+  });
+
+  test("requires verified identity again when approving a code release", () => {
+    const playbook = playbookSchema.parse({
+      ...hotWaterExample,
+      start: ["lock.code"],
+      steps: [
+        {
+          id: "lock.code",
+          kind: "action",
+          tool: "release_door_code",
+          autonomy: "approve",
+          requires: ["verified_identity"],
+          next: { ok: [], fail: [] },
+        },
+      ],
+    });
+    const unverified = { ...reported, playbook };
+    expect(executeStep(unverified, { stepId: "lock.code" })).toEqual({ kind: "rejected" });
+
+    const verified = { ...unverified, state: { ...unverified.state, verifiedIdentity: true } };
+    expect(executeStep(verified, { stepId: "lock.code" })).toMatchObject({
+      kind: "applied",
+      effects: [{ kind: "guest_message" }, { kind: "action_approval", tool: "release_door_code" }],
+    });
+    const approval: Turn = {
+      ...verified,
+      state: { ...verified.state, pending: { kind: "approval", stepId: "lock.code" } },
+      event: { id: "approval", kind: "action_approved", stepId: "lock.code", at: 45 * minuteMs },
+    };
+    expect(evaluate(approval).effects).toMatchObject([
+      { kind: "action", tool: "release_door_code" },
+    ]);
+    expect(
+      evaluate({ ...approval, state: { ...approval.state, verifiedIdentity: false } }).effects,
+    ).toEqual([]);
+  });
+});
+
+describe("ticket reconciliation", () => {
+  const { turn, firstReport } = twoUnits();
+
+  test("links an active ticket for the same unit and delivers a case-specific update", () => {
+    const sameUnit = { ...turn, state: { ...turn.state, unitId: firstReport.unitId } };
+    expect(evaluate(sameUnit)).toMatchObject({
+      allowedStepIds: [],
+      effects: [
+        {
+          kind: "ticket_patch",
+          patch: { kind: "link", ticketId: firstReport.ticket.id },
+          causedByEventId: turn.event.id,
+        },
+        { kind: "guest_message", caseId: turn.state.id, text: "We will update you at 14:00." },
+      ],
+    });
+    expect(
+      evaluate({ ...sameUnit, state: { ...sameUnit.state, guestFacts: {} } }).effects,
+    ).toHaveLength(1);
+  });
+
+  test("widens the existing ticket only after approval for the pending target", () => {
+    const proposal = evaluate(turn);
+    expect(proposal.allowedStepIds).toEqual([]);
+    expect(proposal.effects).toMatchObject([
+      { kind: "scope_approval", ticketId: firstReport.ticket.id },
+    ]);
+    const approval: Turn = {
+      ...turn,
+      event: {
+        kind: "scope_decision",
+        decision: "approve",
+        ticketId: firstReport.ticket.id,
+        id: "approved",
+        at: 90 * minuteMs,
+      },
+    };
+    expect(evaluate(approval).effects).toEqual([]);
+    const recorded = {
+      ...approval,
+      state: { ...approval.state, pendingScopeTicketId: firstReport.ticket.id },
+    };
+    expect(evaluate(recorded).effects).toMatchObject([
+      {
+        kind: "ticket_patch",
+        causedByEventId: "approved",
+        patch: {
+          kind: "widen",
+          ticketId: firstReport.ticket.id,
+          scope: "multi_unit",
+          unitIds: ["unit-4", "unit-7"],
+        },
+      },
+      { kind: "guest_message", caseId: turn.state.id, text: "We will update you at 14:00." },
+    ]);
+    expect(
+      evaluate({ ...recorded, state: { ...recorded.state, relatedReports: [] } }).effects,
+    ).toEqual([]);
+  });
+
+  test("keeps reports of another category and buildings separate", () => {
+    const unrelated: CaseState["relatedReports"] = [
+      { ...firstReport, caseType: "plumbing.leak" },
+      { ...firstReport, buildingId: "building-b" },
+    ];
+    expect(
+      evaluate({ ...turn, state: { ...turn.state, relatedReports: unrelated } }).allowedStepIds,
+    ).toEqual(["hw.ask"]);
+  });
+
+  test("escalates at the timer boundary and skips rules that already fired or were acknowledged", () => {
+    const state: CaseState = {
+      ...turn.state,
+      ticket: { ...firstReport.ticket, openedAt: 40 * minuteMs },
+    };
+    const timer: Turn = {
+      ...turn,
+      state,
+      event: { kind: "timer", id: "timer", at: 70 * minuteMs },
+    };
+    expect(
+      evaluate({ ...timer, event: { ...timer.event, at: 70 * minuteMs - 1 } }).effects,
+    ).toEqual([]);
+    expect(evaluate(timer).effects).toMatchObject([
+      { kind: "escalation", ruleId: "hw.no_ack", team: "ops_lead", causedByEventId: "timer" },
+    ]);
+    expect(
+      evaluate({ ...timer, state: { ...state, escalatedRuleIds: ["hw.no_ack"] } }).effects,
+    ).toEqual([]);
+    const acknowledged = {
+      ...firstReport.ticket,
+      openedAt: 40 * minuteMs,
+      acknowledgedAt: 69 * minuteMs,
+    };
+    expect(evaluate({ ...timer, state: { ...state, ticket: acknowledged } }).effects).toEqual([]);
+    expect(
+      evaluate({
+        ...timer,
+        state: { ...state, ticket: acknowledged },
+        event: { ...timer.event, at: 280 * minuteMs },
+      }).effects,
+    ).toMatchObject([{ kind: "escalation", ruleId: "hw.unresolved" }]);
+  });
+
+  test("requests confirmation when a technician finishes work and ignores repeat completion for that case", () => {
+    const done: Turn = {
+      ...turn,
+      state: { ...turn.state, ticket: firstReport.ticket },
+      event: { kind: "technician_done", id: "tech-done", at: 120 * minuteMs },
+    };
+    expect(evaluate(done).effects).toMatchObject([
+      {
+        kind: "ticket_patch",
+        patch: { kind: "status", ticketId: firstReport.ticket.id, status: "done" },
+      },
+      { kind: "case_status", status: "awaiting_confirmation" },
+      {
+        kind: "guest_message",
+        text: "The technician marked the work complete. Is it working now?",
+      },
+    ]);
+    expect(
+      evaluate({ ...done, state: { ...done.state, status: "awaiting_confirmation" } }).effects,
+    ).toEqual([]);
+  });
+});
