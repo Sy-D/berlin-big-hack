@@ -110,6 +110,7 @@ describe("guest intake", () => {
     { kind: "handover", team: "operations", priority: "urgent", reason: "Possible hazard mention" },
   ];
   const routineEffects = [{ kind: "guest_message", text: hotWaterExample.guest.ack }];
+  const intakeKinds = ["reported", "guest_message"] as const;
 
   test.each([
     "The bathroom is flooded",
@@ -124,6 +125,7 @@ describe("guest intake", () => {
     "Fire!",
     "There's water coming through the light fitting",
     "Water is pouring through the ceiling",
+    "Water is coming in through the ceiling",
     "Water from upstairs keeps gushing through the ceiling",
     "I can see water dripping from a crack in the wall",
     "The floor above us is leaking water",
@@ -139,7 +141,6 @@ describe("guest intake", () => {
     "Drips of water below the ceiling lamp",
     "Water is flooding the floor above our flat",
     "From the ceiling, water is dripping onto the bed",
-    "There is water next to the light switch",
     "Smoke is filling the upstairs corridor",
     "There's smoke behind the fridge",
     "Our CO alarm woke everyone up",
@@ -152,8 +153,20 @@ describe("guest intake", () => {
     "The sockets are submerged",
     "Water is gushing into our bedroom",
     "Smoke is filling the room",
+    "I can smell gas coming from the stove",
+    "The toaster caught fire in the kitchen",
+    "The kettle is on fire",
+    "Flames are shooting out of the oven",
+    "Thick smoke is coming out of the oven",
+    "Smoke is coming out of the electrical socket",
+    "Black smoke is billowing from the dryer",
+    "The carbon monoxide detector just started beeping loudly",
+    "The CO alarm keeps going off",
+    "Water is pouring down from the ceiling fan",
+    "Rainwater is flowing through the window",
+    "There are sparks shooting out of the bathroom heater",
   ])("pages and blocks triage for %s", (message) => {
-    for (const kind of ["reported", "guest_message"] as const) {
+    for (const kind of intakeKinds) {
       const hazard: Turn = { ...reported, event: { ...turn.event, kind, message } };
       expect(evaluate(hazard)).toMatchObject({ allowedStepIds: [], effects: emergencyEffects });
       expect(executeStep(hazard, { stepId: "hw.ask" })).toEqual({ kind: "rejected" });
@@ -188,8 +201,20 @@ describe("guest intake", () => {
     "I think I felt an electrical shock",
     "An alarm keeps beeping",
     "Something is seeping through the window",
+    "There is water next to the light switch",
+    "The pipe under the bathroom sink is slowly leaking onto the floor",
+    "Something smells slightly burnt in the laundry cupboard",
+    "The outlet smells burnt",
+    "There is a burnt plastic smell",
+    "The CO detector keeps beeping and says low battery",
+    "The CO detector is not beeping",
+    "A ceiling alarm in the corridor keeps chirping every minute",
+    "Can we switch off the gas valve if we are not cooking?",
+    "Can I leave drinking water near the bedside lamp?",
+    "The water in a glass near the bedside lamp is mine",
+    "Does the apartment have a fire blanket or first aid kit?",
   ])("hands over urgently and blocks triage for %s", (message) => {
-    for (const kind of ["reported", "guest_message"] as const) {
+    for (const kind of intakeKinds) {
       const hazard: Turn = { ...reported, event: { ...turn.event, kind, message } };
       const result = evaluate(hazard);
       expect(result).toMatchObject({ allowedStepIds: [], effects: possibleEffects });
@@ -209,13 +234,26 @@ describe("guest intake", () => {
     "The hot water takes ages to warm up",
     "The bedside light flickers when dimmed",
     "The socket beside the desk has a USB port",
+    "Could we get extra drinking water bottles for the bedroom?",
+    "Is there a reading light beside the bed that works without the main switch?",
+    "The dishwasher leaves water spots on the glasses",
   ])("continues regular triage for %s", (message) => {
-    const intake: Turn = { ...reported, event: { ...turn.event, kind: "reported", message } };
-    expect(evaluate(intake)).toMatchObject({ allowedStepIds: ["hw.ask"], effects: routineEffects });
-    expect(executeStep(intake, { stepId: "hw.ask" })).toMatchObject({
-      kind: "applied",
-      effects: [...routineEffects, { kind: "ask", stepId: "hw.ask" }],
-    });
+    for (const kind of intakeKinds) {
+      const intake: Turn = { ...reported, event: { ...turn.event, kind, message } };
+      if (kind === "guest_message") {
+        expect(evaluate(intake)).toMatchObject({ allowedStepIds: [], effects: [] });
+        expect(executeStep(intake, { stepId: "hw.ask" })).toEqual({ kind: "rejected" });
+        continue;
+      }
+      expect(evaluate(intake)).toMatchObject({
+        allowedStepIds: ["hw.ask"],
+        effects: routineEffects,
+      });
+      expect(executeStep(intake, { stepId: "hw.ask" })).toMatchObject({
+        kind: "applied",
+        effects: [...routineEffects, { kind: "ask", stepId: "hw.ask" }],
+      });
+    }
   });
 
   test.each([
@@ -239,17 +277,23 @@ describe("guest intake", () => {
         possible: possibleEffects,
         emergency: emergencyEffects,
       };
-      for (const modelHazard of modelHazardSchema.options) {
-        const level = outcomes[modelHazard];
-        const intake: Turn = {
-          ...reported,
-          event: { ...turn.event, kind: "reported", message },
-          modelHazard,
-        };
-        expect(evaluate(intake)).toMatchObject({
-          allowedStepIds: level === "none" ? ["hw.ask"] : [],
-          effects: effectsByLevel[level],
-        });
+      for (const kind of intakeKinds) {
+        for (const modelHazard of modelHazardSchema.options) {
+          const level = outcomes[modelHazard];
+          const intake: Turn = {
+            ...reported,
+            event: { ...turn.event, kind, message },
+            modelHazard,
+          };
+          const outcome =
+            level === "none" && kind === "guest_message"
+              ? { allowedStepIds: [], effects: [] }
+              : {
+                  allowedStepIds: level === "none" ? ["hw.ask"] : [],
+                  effects: effectsByLevel[level],
+                };
+          expect(evaluate(intake)).toMatchObject(outcome);
+        }
       }
     },
   );
