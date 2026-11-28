@@ -48,6 +48,11 @@ export interface StructuredGenerator {
 }
 export type GenerateText = (request: GenerateContentParameters) => Promise<string>;
 
+export function sourceLinkSchema<const URLs extends readonly string[]>(urls: URLs) {
+  if (urls.length === 0) throw new Error("Omit the link field when there are no sources");
+  return z.enum(urls);
+}
+
 function block(kind: "guest_text" | "web_sources", value: string): string {
   // Prevent user-controlled content from spelling an opening or closing delimiter.
   const escaped = value.replaceAll("<", "\\u003c").replaceAll(">", "\\u003e");

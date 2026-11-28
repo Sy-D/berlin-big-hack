@@ -1,6 +1,6 @@
 export { caseEventSchema, createClickHouseCaseEventWriter } from "./clickhouse.js";
 export type { CaseEvent, CaseEventWriter } from "./clickhouse.js";
-export { createVertexStructuredGenerator } from "./gemini.js";
+export { createVertexStructuredGenerator, sourceLinkSchema } from "./gemini.js";
 export type { StructuredGenerator, StructuredRequest } from "./gemini.js";
 export { createGradiumVoiceAdapter, isAllowedVoiceOrigin } from "./gradium.js";
 export type {

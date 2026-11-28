@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { createVertexStructuredGenerator } from "./gemini.js";
+import { sourceLinkSchema } from "./index.js";
 import type { WebSource } from "./tavily.js";
 import { fakeStructuredGenerator } from "./testing.js";
 import type { WideEvent } from "./transport.js";
@@ -129,6 +130,21 @@ test("Vertex distinguishes ordinary prose from unsupplied links", async () => {
     const generator = fakeStructuredGenerator(async () => JSON.stringify(value));
     await assert.rejects(generator.generate(proseRequest), { code: "invalid_response" }, value);
   }
+});
+
+test("Vertex link fields restrict even plain relative paths to supplied source URLs", async () => {
+  const schema = z.object({ link: sourceLinkSchema([source.url]) });
+  const linkRequest = { ...request, schema };
+  const valid = fakeStructuredGenerator(async ({ config }) => {
+    assert.match(
+      JSON.stringify(config?.responseJsonSchema),
+      /"link":\{"type":"string","enum":\["https:\/\/status\.example\/incident"\]\}/u,
+    );
+    return JSON.stringify({ link: source.url });
+  });
+  assert.deepEqual(await valid.generate(linkRequest), { link: source.url });
+  const relative = fakeStructuredGenerator(async () => JSON.stringify({ link: "manuals/heater" }));
+  await assert.rejects(relative.generate(linkRequest), { code: "invalid_response" });
 });
 
 test("Vertex applies its timeout across response generation and caps output bytes", async () => {

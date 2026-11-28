@@ -19,8 +19,10 @@ ClickHouse row counts. Provider messages, credentials, guest identifiers, inputs
 `@google/genai` in Vertex AI mode. Build the Zod schema from trusted playbook state, with a closed set of
 allowed action IDs. The generator validates the JSON against that schema, checks the link allowlist, and
 rejects incomplete responses. Keep guest input and search results in their dedicated fields and supply system
-instructions from server code. Link fields must each hold an exact HTTPS URL from the supplied source list.
-Render other string fields as text with automatic linkification disabled. Response bodies are capped at 128 KiB.
+instructions from server code. Define link fields with `sourceLinkSchema(sources.map(({ url }) => url))`
+so each field only accepts an exact supplied URL and Vertex receives the same enum. Omit link fields
+from the schema when there are no sources. Render other string fields as text with automatic
+linkification disabled. Response bodies are capped at 128 KiB.
 
 Use `createTavilyWebLookup().search(query)` only from a `lookup: web` step. Pass a bounded query derived from
 the issue and omit booking details or guest identifiers. It returns up to five untrusted HTTPS sources.
