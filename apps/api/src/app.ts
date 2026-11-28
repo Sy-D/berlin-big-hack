@@ -1,0 +1,281 @@
+import { Hono, type Context } from "hono";
+import { getCookie, setCookie, deleteCookie } from "hono/cookie";
+import { bodyLimit } from "hono/body-limit";
+import { routePath } from "hono/route";
+import { HTTPException } from "hono/http-exception";
+import { z } from "zod";
+import { and, eq, ne, schema, type Database, type Transaction } from "@spare-key/db";
+import {
+  credentials,
+  loginPassword,
+  digest,
+  issue,
+  passwordRule,
+  staffAuth,
+  staffTransaction,
+  type StaffSession,
+} from "./staff";
+import { challenges, ipBucket, type Binding, type Limits, type Provider } from "./verify";
+const cookie = "__Host-sparekey";
+const options = { secure: true, httpOnly: true, sameSite: "Strict" as const, path: "/" };
+const pin = z.string().regex(/^\d{6}$/);
+const verifyInput = z.strictObject({ id: z.uuid(), code: pin });
+const idInput = z.strictObject({ id: z.uuid() });
+const enrollment = z.strictObject({ phone: z.e164(), channel: z.enum(["sms", "whatsapp"]) });
+const reservation = z.strictObject({
+  reservationId: z.string().min(1),
+  phone: z.e164(),
+  channel: z.enum(["sms", "whatsapp"]),
+});
+export interface GuestAccess {
+  resolve(token: string): Promise<z.infer<typeof reservation> | null>;
+  keyBox(reservationId: string, tx: Transaction): Promise<string>;
+}
+interface Config {
+  db: Database;
+  origin: string;
+  secret: string;
+  edgeHeader: string;
+  provider: Provider;
+  guest: GuestAccess;
+  limits: Limits;
+  countries: readonly string[];
+  screen?: (password: string) => Promise<boolean>;
+}
+async function input<T extends z.ZodType>(c: Context, validator: T) {
+  const value = await c.req.json().catch(() => null);
+  return validator.parse(value);
+}
+const rotate = (c: Context, token: string | null) => {
+  if (!token) return c.json({ error: "invalid_factor" }, 401);
+  setCookie(c, cookie, token, options);
+  return c.json({ state: "full" });
+};
+async function staffBinding(tx: Transaction, s: StaffSession): Promise<Binding> {
+  if (s.state !== "mfa_pending") throw new HTTPException(403);
+  const f = await tx.query.twoFactor.findFirst({ where: eq(schema.twoFactor.userId, s.userId) });
+  if (!f || (f.lockedUntil && f.lockedUntil.getTime() > Date.now())) throw new HTTPException(403);
+  const phone = await tx.query.phoneFactor.findFirst({
+    where: eq(schema.phoneFactor.userId, s.userId),
+  });
+  if (!phone) throw new HTTPException(403);
+  return {
+    subject: s.userId,
+    sessionId: s.id,
+    purpose: "staff_mfa",
+    phone: phone.phone,
+    channel: phone.channel,
+  };
+}
+function enrollBinding(s: StaffSession, data: z.infer<typeof enrollment>): Binding {
+  if (s.state !== "full") throw new HTTPException(403);
+  return {
+    subject: s.userId,
+    sessionId: s.id + "." + data.channel,
+    purpose: "phone_enrollment",
+    ...data,
+  };
+}
+export function createApp(config: Config) {
+  const { db, origin } = config,
+    staff = staffAuth(db, origin, config.secret, config.screen);
+  const verify = challenges(db, config.provider, config.secret, config.countries, config.limits);
+  const app = new Hono<{ Variables: { userId: string; errorName: string } }>();
+  app.use("*", async (c, next) => {
+    const start = performance.now();
+    c.header("Cache-Control", "no-store");
+    if (c.req.method !== "GET" && c.req.header("Origin") !== origin)
+      c.res = c.json({ error: "origin" }, 403);
+    else await next();
+    const route = routePath(c, -1),
+      status = c.res.status;
+    const event =
+      status === 429
+        ? route === "/auth/login"
+          ? "auth.login_rate_limited"
+          : "auth.sms_cap_reached"
+        : route === "/auth/login" && status === 401
+          ? "auth.login_failed"
+          : status === 401 &&
+              (route.includes("/verify") ||
+                route.includes("/change/") ||
+                route.endsWith("/confirm"))
+            ? "auth.mfa_failed"
+            : "auth.request";
+    console.info(
+      JSON.stringify({
+        userId: c.get("userId"),
+        error_name: status === 500 ? c.get("errorName") : undefined,
+        event,
+        route,
+        status,
+        duration_ms: Math.round(performance.now() - start),
+      }),
+    );
+  });
+  app.use("*", bodyLimit({ maxSize: 4096 }));
+  app.onError((e, c) => {
+    c.set("errorName", e.name);
+    return c.json(
+      { error: "request_failed" },
+      e instanceof HTTPException ? e.status : e instanceof z.ZodError ? 422 : 500,
+    );
+  });
+  const withStaff = <T>(c: Context, work: (tx: Transaction, s: StaffSession) => Promise<T>) =>
+    staffTransaction(db, getCookie(c, cookie) ?? "", (tx, s) => {
+      c.set("userId", s.userId);
+      return work(tx, s);
+    });
+  const ip = (c: Context) => ipBucket(c.req.header(config.edgeHeader) ?? null);
+  app.post("/auth/login", async (c) => {
+    const result = await staff.login(await input(c, credentials), ip(c));
+    c.set("userId", result.userId);
+    setCookie(c, cookie, result.token, options);
+    return c.json({ state: result.state, methods: result.methods });
+  });
+  app.get("/auth/session", async (c) =>
+    c.json(await withStaff(c, async (_tx, s) => ({ state: s.state }))),
+  );
+  app.get("/auth/protected", async (c) =>
+    c.json(
+      await withStaff(c, async (_tx, s) => {
+        if (s.state !== "full") throw new HTTPException(403);
+        return { userId: s.userId };
+      }),
+    ),
+  );
+  app.post("/auth/logout", async (c) => {
+    await withStaff(c, (tx, s) =>
+      tx.delete(schema.staffSession).where(eq(schema.staffSession.id, s.id)),
+    );
+    deleteCookie(c, cookie, options);
+    return c.body(null, 204);
+  });
+  for (const method of ["totp", "backup"] as const) {
+    app.post("/auth/verify/" + method, async (c) => {
+      const body = await input(
+        c,
+        z.strictObject({ code: method === "totp" ? pin : z.string().min(1).max(64) }),
+      );
+      return rotate(c, await withStaff(c, (tx, s) => staff.verify(tx, s, method, body.code)));
+    });
+  }
+  app.post("/auth/change/password", async (c) => {
+    const body = await input(
+      c,
+      z.strictObject({
+        oldCode: pin,
+        currentPassword: loginPassword,
+        password: passwordRule,
+      }),
+    );
+    const ok = await withStaff(c, (tx, s) =>
+      staff.changePassword(tx, s, body.oldCode, body.currentPassword, body.password),
+    );
+    return ok ? c.json({ updated: true }) : c.json({ error: "invalid_factor" }, 401);
+  });
+  app.post("/auth/change/totp", async (c) => {
+    const { oldCode } = await input(c, z.strictObject({ oldCode: pin }));
+    const result = await withStaff(c, (tx, s) => staff.stageTotp(tx, s, oldCode));
+    return result ? c.json(result) : c.json({ error: "invalid_factor" }, 401);
+  });
+  app.post("/auth/change/totp/confirm", async (c) => {
+    const { code } = await input(c, z.strictObject({ code: pin }));
+    const result = await withStaff(c, (tx, s) => staff.confirmTotp(tx, s, code));
+    if (!result) return c.json({ error: "invalid_factor" }, 401);
+    setCookie(c, cookie, result.token, options);
+    return c.json({ state: "full", backupCodes: result.backupCodes });
+  });
+  app.post("/auth/phone/start", async (c) => {
+    await input(c, z.strictObject({}));
+    const b = await withStaff(c, staffBinding);
+    return c.json({ id: await verify.start(b, ip(c)) });
+  });
+  app.post("/auth/phone/cancel", async (c) => {
+    const { id } = await input(c, idInput);
+    const b = await withStaff(c, staffBinding);
+    return c.body(null, (await verify.cancel(id, b)) ? 204 : 409);
+  });
+  app.post("/auth/verify/phone", async (c) => {
+    const { id, code } = await input(c, verifyInput);
+    const finish = await verify.check(id, await withStaff(c, staffBinding), code);
+    return rotate(
+      c,
+      await withStaff(c, async (tx, s) => {
+        const b = await staffBinding(tx, s);
+        if (!finish) return null;
+        if (!(await finish(tx, b))) {
+          await staff.recordFailure(tx, s.userId);
+          return null;
+        }
+        await tx
+          .update(schema.twoFactor)
+          .set({ lockedUntil: null, failedVerificationCount: 0 })
+          .where(eq(schema.twoFactor.userId, s.userId));
+        await tx.delete(schema.staffSession).where(eq(schema.staffSession.id, s.id));
+        return issue(tx, s.userId, "full");
+      }),
+    );
+  });
+  app.post("/auth/enroll/phone", async (c) => {
+    const data = await input(c, enrollment);
+    const b = await withStaff(c, async (_tx, s) => enrollBinding(s, data));
+    return c.json({ id: await verify.start(b, ip(c)) });
+  });
+  app.post("/auth/enroll/phone/confirm", async (c) => {
+    const { id, code, oldCode, ...data } = await input(
+      c,
+      enrollment.extend({ id: z.uuid(), code: pin, oldCode: pin }),
+    );
+    const binding = await withStaff(c, async (tx, s) =>
+      (await staff.oldFactor(tx, s, oldCode)) ? enrollBinding(s, data) : null,
+    );
+    if (!binding) return c.body(null, 401);
+    const finish = await verify.check(id, binding, code);
+    if (!finish) return c.body(null, 401);
+    const ok = await withStaff(c, async (tx, s) => {
+      if (!(await finish(tx, enrollBinding(s, data)))) return false;
+      await tx
+        .insert(schema.phoneFactor)
+        .values({ userId: s.userId, ...data })
+        .onConflictDoUpdate({ target: schema.phoneFactor.userId, set: data });
+      await tx
+        .delete(schema.staffSession)
+        .where(and(eq(schema.staffSession.userId, s.userId), ne(schema.staffSession.id, s.id)));
+      return true;
+    });
+    return c.body(null, ok ? 204 : 401);
+  });
+  async function guest(c: Context): Promise<Binding> {
+    const token = c.req.header("Authorization")?.match(/^Bearer ([^\s]+)$/)?.[1];
+    if (!token) throw new HTTPException(401);
+    const data = reservation.safeParse(await config.guest.resolve(token));
+    if (!data.success) throw new HTTPException(401);
+    return {
+      subject: data.data.reservationId,
+      sessionId: digest(token),
+      purpose: "guest_step_up",
+      phone: data.data.phone,
+      channel: data.data.channel,
+    };
+  }
+  app.post("/guest/step-up/start", async (c) => {
+    await input(c, z.strictObject({}));
+    return c.json({ id: await verify.start(await guest(c), ip(c)) });
+  });
+  app.post("/guest/step-up/cancel", async (c) => {
+    const { id } = await input(c, idInput);
+    return c.body(null, (await verify.cancel(id, await guest(c))) ? 204 : 409);
+  });
+  app.post("/guest/verify/key-box", async (c) => {
+    const { id, code } = await input(c, verifyInput),
+      b = await guest(c);
+    const finish = await verify.check(id, b, code);
+    if (!finish) return c.json({ error: "invalid_factor" }, 401);
+    const key = await db.transaction(async (tx) =>
+      (await finish(tx, b)) ? config.guest.keyBox(b.subject, tx) : null,
+    );
+    return key === null ? c.json({ error: "invalid_factor" }, 401) : c.json({ keyBoxCode: key });
+  });
+  return app;
+}

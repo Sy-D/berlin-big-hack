@@ -44,6 +44,8 @@ in `docs/SECURITY.md`, delete the violation). Never commit a real-looking secret
 - Tests check behaviour and outcomes (a row exists, a redirect landed), not implementation details.
 - Every user-facing flow ships an end-to-end test that performs the user's job against the built app.
 
+Drizzle ORM 0.45.4 ships conflicting declarations and references optional dialects this workspace does not install. TypeScript checks all workspace source and its use of dependency types. Remove `skipLibCheck` when the dependency declarations compile under the workspace options.
+
 ## Security
 
 - Secrets only in Secret Manager or local `.env` (never committed). Only `VITE_PUBLIC_*` reaches the browser.

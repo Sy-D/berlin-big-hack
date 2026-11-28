@@ -53,3 +53,5 @@ The [web gate evidence](../apps/web/docs/gates.md) records the negative controls
 
 | Finding | Severity | Affected component | Status | Evidence |
 | ------- | -------- | ------------------ | ------ | -------- |
+
+On 2026-11-28, a temporary local Hono middleware returned HTTP 503 before the authentication routes. All 10 PostgreSQL HTTP integration tests failed. Removing the middleware restored all 10 tests, including session rotation, single-use recovery, concurrent verification, factor replacement, quotas, cancellation and Origin enforcement. The middleware was removed before commit.
