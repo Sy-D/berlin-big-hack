@@ -1,6 +1,6 @@
 # Web scaffold gate evidence
 
-The original negative controls ran locally with Bun 1.4.5. The inline CSP probes ran with Bun 1.4.4. Temporary changes were removed after each run.
+The original negative controls ran locally with Bun 1.4.5. The follow-up verification ran with Bun 1.4.4. Temporary changes were removed after each run.
 
 | Gate                  | Temporary change                                                                                    | Result                                                                                                                                               |
 | --------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -10,6 +10,8 @@ The original negative controls ran locally with Bun 1.4.5. The inline CSP probes
 | Accessibility         | Removed the decorative overview image's empty alt attribute and rebuilt.                            | The WCAG-tagged axe check found `image-alt`. The Playwright test exited 1 and wrote a trace.                                                         |
 
 With `'unsafe-inline'` temporarily added to both `script-src` and `style-src`, `bun run test -g 'CSP blocks'` exited 1. Both probes failed because the inline tag was accepted instead of rejected. Both passed with the strict policy restored. After switching to the production Caddyfile as the policy source, the same temporary directives in the Caddyfile made both probes fail again.
+
+The follow-up run also confirmed that the environment check rejected the private canary, the inline stylesheet tripped the CSP fixture, and removing the overview image alt attribute triggered axe's `image-alt` rule. Each control exited 1. Temporary single-quoted `rel='preload'` links to oversized assets caused `bun run budget` to exit 1 for both types. The script preload raised the overview cold JavaScript to 232,377 Brotli bytes, and the style preload raised its first-view CSS to 170,834 Brotli bytes.
 
 Set `RENDERER` to `redact` or `react-dom` before running the checks from `apps/web`.
 

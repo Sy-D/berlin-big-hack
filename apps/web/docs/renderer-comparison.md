@@ -5,27 +5,32 @@ the same React imports, React Compiler configuration, routes, assets, and determ
 
 ## Chromium replay
 
-Playwright 1.65.1 Chromium ran on an Apple M3 Max with Bun 1.4.5 and 4× Chrome CPU throttling.
-Each variant ran 12 samples on localhost with a fresh browser context for each sample.
-The overview starts with an empty HTTP cache. The direct units load disables Chrome's network
-cache after the warm navigation. Time to usable content is measured from navigation start to
-the first frame after the route heading is committed. The warm sample starts at the click on
-the intent-preloaded overview link. Input latency is measured from each input event to the
-next animation frame while typing “Apartment 1999” and verifying the filtered result.
-All 2,000 fixture units are searched on each applied filter.
+Measured commit `76a0a133677606a580c788b868f482b139b2eb7d` on an Apple M3 Max with
+Bun 1.4.4 and Playwright 1.65.1 Chromium at 4× CPU throttling. Each renderer ran two
+discarded warm-ups and 12 measured samples. Both builds ran in the same replay,
+with the renderer order reversed every round.
+
+Cold overview and direct units loads each start in a separate browser context with an
+empty HTTP cache. Time to usable content runs from navigation start to the first
+animation frame after the route heading commits. The overview LCP entry is the
+overview image. Warm navigation runs from the click to the first frame with the list
+status after hovering and waiting for both the route and fixtures to load.
+
+Each run applies four filter edits and waits for the expected result count before the
+next edit. Counts change from 2,000 to 1,271, 128, 11, then 1. The input metric times
+the first frame after each input event. The result metric times the first frame after
+the new status commits, from the same event. In both compiled renderers, the filter
+calculation and row creation are keyed to the deferred search, page, and units data.
 
 | Metric                                  | React DOM 19.3.1 | Redact 0.3.1 |
 | --------------------------------------- | ---------------: | -----------: |
-| Cold overview to usable content, median |           130 ms |        88 ms |
-| Cold units to usable content, median    |            72 ms |        59 ms |
-| Warm overview → units, p75              |            45 ms |        51 ms |
-| Filter input to next frame, p75         |            11 ms |        12 ms |
-| Browser flow checks                     |         5 passed |     5 passed |
-
-Cold entry improved on both routes. Warm navigation and filter input stayed within one
-60 Hz frame of the React DOM baseline. The browser checks exercised direct links, cold
-touch navigation, secondary Suspense content, a POST form in a portal, and chart loading
-by intent and touch. They passed the strict CSP and WCAG-tagged axe checks with both builds.
+| Cold overview to usable content, median |           107 ms |        73 ms |
+| Cold overview image LCP, median         |           160 ms |        96 ms |
+| Cold units to usable content, median    |           140 ms |        74 ms |
+| Hover-preloaded overview → units, p75   |            49 ms |        54 ms |
+| Filter input to next frame, p75         |            10 ms |        11 ms |
+| Filter input to committed result, p75   |            12 ms |        11 ms |
+| Browser flow checks                     |         7 passed |     7 passed |
 
 ## Bundle sizes
 
@@ -35,9 +40,9 @@ startup JavaScript beyond the shared assets. The chart loads after intent or act
 
 | Route            | React DOM cold JS | Redact cold JS | React DOM route JS | Redact route JS | CSS, each renderer |
 | ---------------- | ----------------: | -------------: | -----------------: | --------------: | -----------------: |
-| `/`              |            99,581 |         61,863 |                327 |             306 |                366 |
-| `/units`         |           103,371 |         65,595 |              4,117 |           4,038 |                366 |
-| `/units/$unitId` |           103,841 |         66,161 |              4,587 |           4,604 |                366 |
+| `/`              |            99,573 |         61,909 |                326 |             306 |                366 |
+| `/units`         |           103,461 |         65,739 |              4,214 |           4,136 |                366 |
+| `/units/$unitId` |           103,835 |         66,195 |              4,588 |           4,592 |                366 |
 | Limit            |           150,000 |        150,000 |             50,000 |          50,000 |             20,000 |
 
 Run the comparison from `apps/web`.
@@ -46,8 +51,9 @@ Run the comparison from `apps/web`.
 bun x --no-install playwright install chromium
 for renderer in react-dom redact; do
   export RENDERER="$renderer"
-  bun run build && bun run budget && bun run test && bun run measure || exit
+  bun run build && bun run budget && bun run test || exit
 done
+bun run measure
 ```
 
 The requested stack versions installed as pinned, including stable Bun 1.4.5.
