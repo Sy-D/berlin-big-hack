@@ -1,0 +1,11 @@
+Read-only code review of PR Sy-D/berlin-big-hack#19 (branch `feat/web-scaffold`): the web scaffold in `apps/web/` — Vite 8 + Rolldown, React 19.3.1 + React Compiler, TanStack Router (file routes, autoCodeSplitting, intent preload) + TanStack Query (loaders, useSuspenseQuery), StyleX (extracted CSS), TanStack Redact 0.3.1 as default renderer with a React DOM build switch, Brotli bundle budgets (150/50/20 kB) from the Vite manifest, Playwright (cold entry, warm navigation, filtering 2,000 rows, strict CSP, axe), web-vitals beacon, renderer comparison doc. Repo rules: `AGENTS.md` (all gates must be zero, anti-slop rules, security, logging).
+
+Get the code: `git -C /Users/simondoba/.t3/projects/berlin-big-hack fetch origin && git -C /Users/simondoba/.t3/projects/berlin-big-hack diff origin/main...origin/feat/web-scaffold` and `gh pr view 19 -R Sy-D/berlin-big-hack`. Read every changed file outside generated ones. Do NOT edit, commit, push or comment on GitHub. You may use a temp worktree (`git worktree add /tmp/<you>-r19 origin/feat/web-scaffold`, remove afterwards) and run `bun install`, `bun run lint`, `bun run check`, `bun test`, the build for both renderers, the budget script and Playwright (stop any server you start).
+
+Review for:
+1. Correctness: does it do what the brief in the PR says (plugin order, loader/query pattern, preload settings, lazy feature warmed on intent, Suspense boundaries, renderer switch)? Bugs, race conditions, broken direct links / cold taps.
+2. Gate honesty: does the budget script really count each asset once across shell + route chunks + preloads + CSS, and fail when over? Do the CSP, axe and secret-in-bundle tests really fail when they should (or can they pass vacuously)? Are the renderer measurements methodologically sound (same commit, warm-up, medians/p75, realistic data)?
+3. Security: CSP compatibility, env exposure, XSS, the vitals beacon (what it sends, no PII).
+4. Code quality per AGENTS.md (no `any`, anti-slop, smallest solution, no unrelated changes) and over-engineering for a hackathon.
+
+Output: table-first report, max ~1200 words, to REPORT_PATH. Each finding: severity (blocker / should / nit), file:line, problem, failure scenario, smallest fix. End with a score out of 10.

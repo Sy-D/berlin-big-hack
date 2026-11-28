@@ -1,0 +1,10 @@
+Read-only code review of PR Sy-D/berlin-big-hack#7 (branch `infra/gce`, dir `infra/gcp-vm/`): OpenTofu for a hardened Google Cloud deployment of a hackathon web app (global HTTPS LB + Cloud Armor → private Ubuntu Shielded VM with Caddy + non-root app container → private Cloud SQL Postgres; IAP-only SSH with OS Login 2FA, hardened sshd, auditd, Wazuh manager VM as host SIEM, Cloud Logging alerts, GitHub Actions Workload Identity Federation, encrypted OpenTofu state). It is meant to score in an Aikido "Most Secure Build" challenge and must also actually work when applied. Nothing has been applied yet.
+
+Get the code with: `git -C /Users/simondoba/.t3/projects/berlin-big-hack fetch origin && git -C /Users/simondoba/.t3/projects/berlin-big-hack diff main...origin/infra/gce` and `gh pr view 7 -R Sy-D/berlin-big-hack`. Read every file in the diff. Do NOT edit, commit, push, comment on GitHub, run `tofu apply` or call GCP. You may run `tofu fmt -check`, `tofu init -backend=false`, `tofu validate`, `trivy config`, `bash -n`, `shellcheck` in a temporary copy (e.g. `git worktree add /tmp/<you>-review7 origin/infra/gce`, remove it afterwards).
+
+Review for:
+1. Will it apply and boot? Wrong resource arguments, ordering/dependency gaps, startup scripts that fail on Ubuntu 24.04, Caddy/sshd/auditd config errors, health checks that never pass, IAP/OS Login wiring, Cloud SQL private connectivity, WIF attribute conditions.
+2. Security: least privilege (IAM roles per SA), exposure (firewall rules, public IPs, Wazuh dashboard), secrets handling, state encryption, sshd crypto, auditd rules, Cloud Armor rules, logging privacy (IPs, phone numbers, command arguments), supply chain (installer hashes, image digests).
+3. Over-engineering or missing pieces for a hackathon (days). Note the public entry point must be a reserved static external IP on the load balancer, served under a DNS name with a Google-managed certificate.
+
+Output: a table-first report, max ~1200 words, to REPORT_PATH. Each finding: severity (blocker / should / nit), file:line, problem, failure scenario, smallest fix. End with a score out of 10.

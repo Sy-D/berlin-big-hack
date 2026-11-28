@@ -1,0 +1,7 @@
+Read-only code review of a pull request in Sy-D/berlin-big-hack (hackathon project, Arbio track "From Guest Problem to Fixed": furnished-apartment guest problems → playbook-driven cases and tickets; side challenges Aikido security, Vonage 2FA, Gemini, Gradium, ClickHouse). Repo rules: `AGENTS.md` (all gates must be zero, anti-slop, security, wide-event logging without PII). Product context: issues #1 (concept), #6 (demo), and the issue the PR closes.
+
+PR number and branch are given in your task. Get the code: `git -C /Users/simondoba/.t3/projects/berlin-big-hack fetch origin && git -C /Users/simondoba/.t3/projects/berlin-big-hack diff origin/main...origin/<branch>` and `gh pr view <n> -R Sy-D/berlin-big-hack`. Read every changed file. Do NOT edit, commit, push or comment on GitHub. Use a temp worktree (`git worktree add /tmp/<you>-r<n> origin/<branch>`, remove afterwards) to run `bun install`, the gates from AGENTS.md and the tests; try to break the code with small local experiments.
+
+Review for: (1) correctness against the issue and the product concept, edge cases, races; (2) whether tests check outcomes and would fail on real bugs (could any pass vacuously?); (3) security per AGENTS.md (untrusted input, model output constrained, PII in logs, secrets); (4) code quality, smallest solution, over-engineering for a hackathon, API naming.
+
+Output: table-first report, max ~1000 words, to the report path in your task. Each finding: severity (blocker / should / nit), file:line, problem, failure scenario, smallest fix. End with a score out of 10.
