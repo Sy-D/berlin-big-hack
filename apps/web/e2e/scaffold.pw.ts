@@ -126,6 +126,7 @@ test("a direct link loads the secondary panel, portal form and chart", async ({ 
   await expect(page.getByRole("meter")).toHaveCount(0);
   await chart.click();
   await expect(page.getByRole("meter")).toBeVisible();
+  await checkAccessibility(page);
 });
 
 test.describe("touch", () => {
@@ -145,6 +146,7 @@ test.describe("touch", () => {
 test("unknown unit IDs show a not-found page", async ({ page }) => {
   await page.goto("/units/unit-9999");
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await checkAccessibility(page);
 });
 
 test("sampled vitals use route templates and tolerate the missing endpoint", async ({ page }) => {
@@ -161,14 +163,15 @@ test("sampled vitals use route templates and tolerate the missing endpoint", asy
   const beacon = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === "/api/vitals" &&
-      response.request().postData()?.includes('"cached-navigation"') === true,
+      response.request().postData()?.includes('"revisit-navigation"') === true,
   );
   await page.getByRole("searchbox").fill("Apartment 1999");
   await page.getByRole("link", { name: "Apartment 1999" }).click();
   const response = await beacon;
   expect(response.status()).toBe(404);
+  expect(await response.request().headerValue("referer")).toBeNull();
   expect(response.request().postDataJSON()).toEqual({
-    name: "cached-navigation",
+    name: "revisit-navigation",
     value: expect.any(Number),
     route: "/units/$unitId",
     release: process.env.VITE_PUBLIC_RELEASE ?? "local",

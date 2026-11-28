@@ -59,13 +59,13 @@ three-day package age window at installation.
 
 Ten percent of production page loads register the attribution observers after first render.
 LCP uses the entry route template. INP and CLS use the route template at the attributed
-interaction and largest shift. Same-document revisits report cached navigation time from
+interaction and largest shift. Same-document revisits report revisit navigation time from
 the router's navigation event to the first frame after render. Beacons include a release
 from `VITE_PUBLIC_RELEASE` and go to `/api/vitals`, which is pending.
 
-| Field metric      | p75 target |
-| ----------------- | ---------: |
-| LCP               |    ≤ 2.5 s |
-| INP               |   ≤ 200 ms |
-| CLS               |      ≤ 0.1 |
-| Cached navigation |   ≤ 200 ms |
+| Field metric       | p75 target |
+| ------------------ | ---------: |
+| LCP                |    ≤ 2.5 s |
+| INP                |   ≤ 200 ms |
+| CLS                |      ≤ 0.1 |
+| Revisit navigation |   ≤ 200 ms |

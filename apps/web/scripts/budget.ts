@@ -15,9 +15,25 @@ const manifest = manifestSchema.parse(
   JSON.parse(readFileSync(join(output, ".vite/manifest.json"), "utf8")),
 );
 const html = readFileSync(join(output, "index.html"), "utf8");
-const preloads = Array.from(html.matchAll(/<link\b[^>]*>/g), ([tag]) => tag)
-  .filter((tag) => /\brel="(?:modulepreload|stylesheet)"/.test(tag))
-  .flatMap((tag) => tag.match(/\bhref="\/([^"]+)"/)?.[1] ?? []);
+const preloads = Array.from(
+  html.matchAll(/<link\b(?:[^"'<>]|"[^"]*"|'[^']*')*>/gi),
+  ([tag]) => tag,
+).flatMap((tag) => {
+  const attributes = new Map<string, string>();
+  for (const [, name, doubleQuoted, singleQuoted, unquoted] of tag.matchAll(
+    /\s+([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g,
+  )) {
+    if (name) attributes.set(name.toLowerCase(), doubleQuoted ?? singleQuoted ?? unquoted ?? "");
+  }
+  const rel = attributes.get("rel")?.toLowerCase().split(/\s+/) ?? [];
+  const as = attributes.get("as")?.toLowerCase();
+  const href = attributes.get("href");
+  const affectsBudget =
+    rel.includes("modulepreload") ||
+    rel.includes("stylesheet") ||
+    (rel.includes("preload") && (as === "script" || as === "style"));
+  return affectsBudget && href?.startsWith("/") && !href.startsWith("//") ? [href.slice(1)] : [];
+});
 
 const entry = "index.html";
 const routes = [

@@ -1,7 +1,7 @@
 import { onCLS, onINP, onLCP } from "web-vitals/attribution";
 import { router } from "./router";
 
-type Vital = "CLS" | "INP" | "LCP" | "cached-navigation";
+type Vital = "CLS" | "INP" | "LCP" | "revisit-navigation";
 
 function currentTemplate() {
   return router.state.matches.at(-1)?.routeId ?? "__root__";
@@ -31,7 +31,7 @@ export function observeVitals(entryRoute: string, entryPath: string) {
     history.push({ start: performance.now(), route });
     if (navigationStart && visited.has(toLocation.pathname)) {
       const start = navigationStart;
-      requestAnimationFrame(() => report("cached-navigation", performance.now() - start, route));
+      requestAnimationFrame(() => report("revisit-navigation", performance.now() - start, route));
     }
     visited.add(toLocation.pathname);
     navigationStart = 0;

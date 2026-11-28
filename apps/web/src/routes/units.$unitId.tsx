@@ -19,6 +19,7 @@ export const Route = createFileRoute("/units/$unitId")({
     if (!(await context.queryClient.query(options))) throw notFound();
     void context.queryClient.prefetchQuery(reservationQuery(params.unitId));
   },
+  remountDeps: ({ params }) => params,
   component: UnitDetail,
 });
 
