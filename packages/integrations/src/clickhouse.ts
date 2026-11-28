@@ -31,7 +31,10 @@ export const caseEventSchema = z.strictObject({
   case_id: z.uuid(),
   ticket_id: z.uuid().nullable(),
   building_id: z.uuid().nullable(),
-  city: z.string().regex(/^[\p{L} .'-]{1,64}$/u).nullable(),
+  city: z
+    .string()
+    .regex(/^[\p{L} .'-]{1,64}$/u)
+    .nullable(),
   event_type: z.enum([
     "case_opened",
     "case_resolved",
@@ -63,13 +66,15 @@ export function queuedCaseEventWriter(options: {
 }): CaseEventWriter {
   const { sink, logger, capacity, timeoutMs } = options;
   const queue: CaseEvent[] = [];
+  const shutdownAbort = new AbortController();
+  const stopDraining = () => shutdownAbort.abort();
   let accepting = true;
   let inFlight = 0;
   let worker: Promise<void> | undefined;
   let shutdown: Promise<void> | undefined;
 
   async function drain(): Promise<void> {
-    while (queue.length > 0) {
+    while (queue.length > 0 && !shutdownAbort.signal.aborted) {
       const rows = queue.splice(0, 32);
       inFlight = rows.length;
       try {
@@ -77,6 +82,7 @@ export function queuedCaseEventWriter(options: {
           event: "clickhouse.insert",
           logger,
           timeoutMs,
+          signal: shutdownAbort.signal,
           rows: rows.length,
           run: (signal) => sink.insert(rows, signal),
         });
@@ -104,7 +110,23 @@ export function queuedCaseEventWriter(options: {
     close() {
       accepting = false;
       shutdown ??= (async () => {
-        await worker;
+        const deadline = AbortSignal.timeout(timeoutMs);
+        deadline.addEventListener("abort", stopDraining, { once: true });
+        try {
+          await worker;
+        } finally {
+          deadline.removeEventListener("abort", stopDraining);
+        }
+        if (queue.length > 0) {
+          const rows = queue.length;
+          queue.length = 0;
+          emit(logger, {
+            event: "clickhouse.drop",
+            status: "timeout",
+            duration_ms: timeoutMs,
+            rows,
+          });
+        }
         await sink.close();
       })();
       return shutdown;

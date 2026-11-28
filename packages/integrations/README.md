@@ -68,8 +68,9 @@ Rows expire after 90 days.
 
 `enqueue` returns immediately. A true result means the row entered the in-memory queue. Overflow drops the
 incoming row, and a failed or timed-out insert drops its batch. This is best-effort analytics. Keep case state in
-Postgres. Call `close()` on shutdown to stop admission, drain accepted rows within the per-batch timeout, and
-close the SDK. The writer caps insert responses at 16 KiB.
+Postgres. Call `close()` on shutdown to stop admission and drain accepted rows. All remaining batches share
+one `CLICKHOUSE_TIMEOUT_MS` deadline. The writer drops rows still in the queue at the deadline and closes
+the SDK. The writer caps insert responses at 16 KiB.
 
 - [ClickHouse JavaScript client](https://clickhouse.com/docs/integrations/language-clients/js/index)
 

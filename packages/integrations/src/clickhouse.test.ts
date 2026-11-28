@@ -88,6 +88,36 @@ test("ClickHouse counts in-flight rows against capacity, aborts slow inserts and
   );
 });
 
+test("ClickHouse drops remaining batches after one shutdown deadline", async () => {
+  const attempted: number[] = [];
+  const events: WideEvent[] = [];
+  const writer = queuedCaseEventWriter({
+    capacity: 96,
+    timeoutMs: 20,
+    logger: (entry) => events.push(entry),
+    sink: {
+      async insert(rows, signal) {
+        attempted.push(rows.length);
+        await delay(1000, undefined, { signal });
+      },
+      async close() {},
+    },
+  });
+  for (let index = 0; index < 96; index++) {
+    assert.equal(writer.enqueue(event()), true);
+  }
+  const closed = writer.close();
+  assert.equal(writer.close(), closed);
+  await closed;
+  assert.deepEqual(attempted, [32]);
+  assert.ok(
+    events.some(
+      (entry) =>
+        entry.event === "clickhouse.drop" && entry.status === "timeout" && entry.rows === 64,
+    ),
+  );
+});
+
 test("ClickHouse HTTP agent cuts off oversized success and error responses", async () => {
   const server = createServer((request, response) => {
     if (request.url === "/declared") {

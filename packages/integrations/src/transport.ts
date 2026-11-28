@@ -103,12 +103,14 @@ export async function observe<T>(options: {
   event: Operation;
   logger: IntegrationLogger;
   timeoutMs: number;
+  signal?: AbortSignal;
   rows?: number;
   run: (signal: AbortSignal) => Promise<T>;
 }): Promise<T> {
   const { event, logger, timeoutMs, rows, run } = options;
   const start = performance.now();
-  const signal = AbortSignal.timeout(timeoutMs);
+  const deadline = AbortSignal.timeout(timeoutMs);
+  const signal = options.signal ? AbortSignal.any([deadline, options.signal]) : deadline;
   let status: WideEvent["status"] = "ok";
   try {
     return await beforeAbort(signal, () => run(signal));
