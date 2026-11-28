@@ -1,0 +1,3 @@
+project_id = "YOUR_PROJECT_ID"
+repository_id = "YOUR_NUMERIC_REPOSITORY_ID"
+repository_owner_id = "YOUR_NUMERIC_OWNER_ID"
