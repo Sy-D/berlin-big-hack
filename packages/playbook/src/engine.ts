@@ -67,6 +67,21 @@ function canRunAction(turn: KnownTurn, step: Extract<Step, { kind: "action" }>):
   return !needsIdentity || turn.state.verifiedIdentity;
 }
 
+function continueWith(turn: KnownTurn, ids: string[], effects: Effect[] = []): Decision {
+  const steps = allowed(turn, ids);
+  if (steps.length === 0) {
+    const reason = "No eligible playbook step";
+    return {
+      steps,
+      effects: [
+        ...effects,
+        { ...cause(turn, reason), kind: "handover", team: "operations", reason },
+      ],
+    };
+  }
+  return { steps, effects };
+}
+
 function decideKnown(turn: KnownTurn): Decision {
   const { event, playbook, state } = turn;
   switch (event.kind) {
@@ -82,10 +97,11 @@ function decideKnown(turn: KnownTurn): Decision {
       const scope = playbook.defaultScope === "reservation" ? [] : initialScopeEffects(turn);
       return scope.length > 0
         ? { steps: [], effects: scope }
-        : {
-            steps: allowed(turn, playbook.start),
-            effects: guestMessage(turn, playbook.guest.ack, "A new case was reported."),
-          };
+        : continueWith(
+            turn,
+            playbook.start,
+            guestMessage(turn, playbook.guest.ack, "A new case was reported."),
+          );
     }
     case "scope_decision": {
       if (
@@ -97,10 +113,11 @@ function decideKnown(turn: KnownTurn): Decision {
       }
       const scope = scopeDecisionEffects(turn);
       if (scope.length > 0) return { steps: [], effects: scope };
-      return {
-        steps: allowed(turn, playbook.start),
-        effects: guestMessage(turn, playbook.guest.ack, "This case will be handled separately."),
-      };
+      return continueWith(
+        turn,
+        playbook.start,
+        guestMessage(turn, playbook.guest.ack, "This case will be handled separately."),
+      );
     }
     case "step_result": {
       if (
@@ -123,7 +140,7 @@ function decideKnown(turn: KnownTurn): Decision {
           ],
         };
       }
-      return { steps: allowed(turn, next), effects: [] };
+      return continueWith(turn, next);
     }
     case "action_approved": {
       if (

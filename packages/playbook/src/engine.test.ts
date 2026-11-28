@@ -217,22 +217,66 @@ describe("guest intake", () => {
     ]);
   });
 
-  test("requires verified identity again when approving a code release", () => {
+  const lockout = playbookSchema.parse({
+    ...hotWaterExample,
+    caseType: "access.lockout",
+    start: ["lock.code"],
+    steps: [
+      {
+        id: "lock.code",
+        kind: "action",
+        tool: "release_door_code",
+        autonomy: "approve",
+        requires: ["verified_identity"],
+        next: { ok: [], fail: [] },
+      },
+    ],
+  });
+  const unverified: Turn = {
+    ...reported,
+    playbook: lockout,
+    state: { ...reported.state, caseType: lockout.caseType },
+  };
+  const noStep = { kind: "handover", team: "operations", reason: "No eligible playbook step" };
+
+  test("hands over an unverified lockout with no eligible start", () => {
+    expect(evaluate(unverified)).toMatchObject({
+      allowedStepIds: [],
+      effects: [{ kind: "guest_message" }, noStep],
+    });
+  });
+
+  test.each(["empty", "filtered"])("hands over when the failure branch is %s", (branch) => {
     const playbook = playbookSchema.parse({
-      ...hotWaterExample,
-      start: ["lock.code"],
+      ...lockout,
+      start: ["lock.ask"],
       steps: [
+        ...lockout.steps,
         {
-          id: "lock.code",
-          kind: "action",
-          tool: "release_door_code",
-          autonomy: "approve",
-          requires: ["verified_identity"],
-          next: { ok: [], fail: [] },
+          id: "lock.ask",
+          kind: "ask",
+          slot: "key",
+          text: "Do you have the key?",
+          next: { ok: [], fail: branch === "empty" ? [] : ["lock.code"] },
         },
       ],
     });
-    const unverified = { ...reported, playbook };
+    const result = evaluate({
+      ...unverified,
+      playbook,
+      state: { ...unverified.state, pending: { kind: "result", stepId: "lock.ask" } },
+      event: {
+        id: "answer",
+        at: 45 * minuteMs,
+        kind: "step_result",
+        stepId: "lock.ask",
+        outcome: "fail",
+      },
+    });
+    expect(result).toMatchObject({ allowedStepIds: [], effects: [noStep] });
+  });
+
+  test("requires verified identity again when approving a code release", () => {
     expect(executeStep(unverified, { stepId: "lock.code" })).toEqual({ kind: "rejected" });
 
     const verified = { ...unverified, state: { ...unverified.state, verifiedIdentity: true } };
