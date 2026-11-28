@@ -1,3 +1,11 @@
+variable "iam_mode" {
+  type    = string
+  default = "full"
+  validation {
+    condition     = contains(["full", "lab"], var.iam_mode)
+    error_message = "Choose full or lab."
+  }
+}
 variable "region" { default = "europe-west3" }
 variable "zone" { default = "europe-west3-a" }
 variable "domain" { type = string }
@@ -8,8 +16,22 @@ variable "image" {
     error_message = "Supply a digest-qualified Artifact Registry image."
   }
 }
-variable "release_email" { type = string }
-variable "billing_account" { type = string }
+variable "release_email" {
+  type    = string
+  default = null
+  validation {
+    condition     = var.iam_mode == "lab" || try(length(trimspace(var.release_email)) > 0, false)
+    error_message = "Supply release_email in full mode."
+  }
+}
+variable "billing_account" {
+  type    = string
+  default = null
+  validation {
+    condition     = var.iam_mode == "lab" || try(length(trimspace(var.billing_account)) > 0, false)
+    error_message = "Supply billing_account in full mode."
+  }
+}
 variable "monthly_budget" { default = 250 }
 variable "notification_channels" {
   type = list(string)

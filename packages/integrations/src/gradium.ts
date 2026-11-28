@@ -39,7 +39,7 @@ const openInput = z.object({
   mode: z.enum(["stt", "tts"]),
 });
 
-const maxFrameBytes = 16 * 1024;
+export const voiceMaxFrameBytes = 16 * 1024;
 const base64 = z.base64().min(1);
 const eos = z.strictObject({ type: z.literal("end_of_stream") });
 const clientFrame = z.discriminatedUnion("type", [
@@ -105,6 +105,7 @@ export type VoiceOpenResult =
   | { kind: "session"; session: VoiceSession }
   | { kind: "rejected"; reason: "origin" | "rate_limit" | "invalid_request" | "upstream_failure" };
 export interface VoiceAdapter {
+  allowsOrigin(origin: string | null): boolean;
   open(request: VoiceOpenRequest): VoiceOpenResult;
 }
 
@@ -144,13 +145,16 @@ export function voiceAdapter(options: {
   dial: DialVoice;
 }): VoiceAdapter {
   const active = new Map<string, number>();
+  const allowsOrigin = (origin: string | null) =>
+    isAllowedVoiceOrigin(origin, options.origins, options.allowLocalHttp);
   let total = 0;
   return {
+    allowsOrigin,
     open(request) {
       const input = openInput.safeParse(request);
       if (!input.success) return { kind: "rejected", reason: "invalid_request" };
       const { origin, userId, mode } = input.data;
-      if (!isAllowedVoiceOrigin(origin, options.origins, options.allowLocalHttp)) {
+      if (!allowsOrigin(origin)) {
         emit(options.logger, { event: "gradium.rejected", status: "origin", duration_ms: 0 });
         return { kind: "rejected", reason: "origin" };
       }
@@ -213,7 +217,7 @@ export function voiceAdapter(options: {
           },
           message(frame) {
             if (state === "closed") return;
-            if (Buffer.byteLength(frame) > maxFrameBytes) {
+            if (Buffer.byteLength(frame) > voiceMaxFrameBytes) {
               finish("frame_too_large");
               return;
             }
@@ -246,7 +250,7 @@ export function voiceAdapter(options: {
         session: {
           send(frame) {
             if (state === "closed") return false;
-            if (Buffer.byteLength(frame) > maxFrameBytes) {
+            if (Buffer.byteLength(frame) > voiceMaxFrameBytes) {
               finish("frame_too_large");
               return false;
             }
@@ -296,7 +300,7 @@ export function createGradiumVoiceAdapter(
       const socket = new WebSocket(`wss://api.gradium.ai/api/speech/${path}`, {
         headers: { "x-api-key": config.GRADIUM_API_KEY },
         followRedirects: false,
-        maxPayload: maxFrameBytes,
+        maxPayload: voiceMaxFrameBytes,
         perMessageDeflate: false,
       });
       socket.on("open", hooks.opened);
@@ -313,7 +317,7 @@ export function createGradiumVoiceAdapter(
         send(frame) {
           if (
             socket.readyState !== WebSocket.OPEN ||
-            socket.bufferedAmount + Buffer.byteLength(frame) > maxFrameBytes * 4
+            socket.bufferedAmount + Buffer.byteLength(frame) > voiceMaxFrameBytes * 4
           )
             return false;
           socket.send(frame, (error) => {
