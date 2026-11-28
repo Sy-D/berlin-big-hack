@@ -4,6 +4,9 @@ zone = "europe-west3-a"
 project_id = "berlinhack26ber-4351"
 # Use <edge-ip-with-dashes>.sslip.io until a permanent domain is available.
 domain = "guest.example.com"
-image = "us-docker.pkg.dev/cloudrun/container/hello@sha256:9654ebfdd31387ad4c1b79ca025ce55ed157d55abb29bdd6ec2231f754d8da0e"
+# Paste the tuple that `cloudbuild/submit.sh release <sha>` prints (README "Lab releases").
+release = { object = "releases/COMMIT_SHA/BUILD_ID/image.tar", generation = "GENERATION", sha256 = "IMAGE_TAR_SHA256", image = "sha256:IMAGE_ID" }
+# The release before it, kept loaded on the VM for rollback.
+# previous_release = { object = "...", generation = "...", sha256 = "...", image = "sha256:..." }
 # Use a verified Monitoring email channel. Example recipient: oncall@sparekey.example
 notification_channels = ["projects/berlinhack26ber-4351/notificationChannels/YOUR_EMAIL_CHANNEL_ID"]

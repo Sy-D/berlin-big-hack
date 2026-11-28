@@ -34,12 +34,15 @@ locals {
   app_ip     = cidrhost(google_compute_subnetwork.hosts.ip_cidr_range, 10)
   manager_ip = cidrhost(google_compute_subnetwork.hosts.ip_cidr_range, 11)
   proxies    = ["130.211.0.0/22", "35.191.0.0/16"]
-  ingress = {
+  ingress = merge({
     proxy     = { sources = local.proxies, ports = ["8080"], targets = ["app"] }
     ssh       = { sources = ["35.235.240.0/20"], ports = ["22"], targets = ["app", "manager"] }
     dashboard = { sources = ["35.235.240.0/20"], ports = ["443"], targets = ["manager"] }
     wazuh     = { sources = ["${local.app_ip}/32"], ports = ["1514", "1515"], targets = ["manager"] }
-  }
+    }, local.lab ? {
+    # Lab log forwarding from the zero-role app VM to the manager (host/lab-app.sh.tftpl).
+    syslog = { sources = ["${local.app_ip}/32"], ports = ["6514-6516"], targets = ["manager"] }
+  } : {})
 }
 resource "google_compute_firewall" "ingress" {
   for_each                = local.ingress

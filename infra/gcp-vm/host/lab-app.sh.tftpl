@@ -1,49 +1,39 @@
-download https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/v2.21.1/cloud-sql-proxy.linux.amd64 /usr/local/bin/.cloud-sql-proxy.new 7efb25ab2f3ef77a2111ba548c8aa7ec53a2dacbc55158c362caefabb0e4ea4b
-chmod 0755 /usr/local/bin/.cloud-sql-proxy.new
-mv -f /usr/local/bin/.cloud-sql-proxy.new /usr/local/bin/cloud-sql-proxy
-cat >/etc/systemd/system/gce-sql-proxy.service <<'UNIT'
-[Unit]
-Description=Private PostgreSQL proxy
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-DynamicUser=true
-RuntimeDirectory=gce-sql
-RuntimeDirectoryPreserve=restart
-ExecStartPre=-/bin/rm -f /run/gce-sql/${connection}/.s.PGSQL.5432
-ExecStart=/usr/local/bin/cloud-sql-proxy --private-ip --unix-socket=/run/gce-sql ${connection}
-Restart=always
-RestartSec=5
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-
-[Install]
-WantedBy=multi-user.target
-UNIT
-
-# ExecStartPre runs on each app start, including after a reboot or rotation.
-cat >/usr/local/bin/gce-app-db-env <<'PYTHON'
-#!/usr/bin/python3
-import base64
-import json
-import os
-from urllib.parse import quote
-from urllib.request import Request, urlopen
-
-def fetch(url, headers):
-    with urlopen(Request(url, headers=headers), timeout=15) as response:
-        return json.load(response)
-
-metadata = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
-token = fetch(metadata, {"Metadata-Flavor": "Google"})["access_token"]
-version = "https://secretmanager.googleapis.com/v1/projects/${project}/secrets/gce-sql-app/versions/latest:access"
-payload = fetch(version, {"Authorization": "Bearer " + token})
-password = quote(base64.b64decode(payload["payload"]["data"]).decode(), safe="")
-socket = quote("/run/gce-sql/${connection}", safe="")
-os.umask(0o077)
-with open("/run/gce-app-db.env", "w") as env:
-    env.write(f"DATABASE_URL=postgresql://lab_app:{password}@localhost/app?host={socket}\n")
+# Lab runtime. The VM identity has no project roles: it reads the release bucket and its named
+# secrets, nothing else. No registry login and no Auth Proxy; see gce_app.py.
+apt-get -o DPkg::Lock::Timeout=600 install -y postgresql-client-16 audispd-plugins
+install -d -m 0755 /etc/gce-app /var/lib/gce-app
+cat >/etc/gce-app/config.json <<'JSON'
+${config}
+JSON
+cat >/usr/local/bin/.gce-app.new <<'PYTHON'
+${tool}
 PYTHON
-chmod 0755 /usr/local/bin/gce-app-db-env
+chmod 0755 /usr/local/bin/.gce-app.new
+mv -f /usr/local/bin/.gce-app.new /usr/local/bin/gce-app
+
+# Without a Logging role the Ops Agent cannot ship from here. rsyslog forwards the app events,
+# auth and audit records to the manager over the private network; its agent ships them.
+sed -i 's/^active = no/active = yes/' /etc/audit/plugins.d/syslog.conf
+systemctl restart auditd
+cat >/etc/rsyslog.d/60-gce-forward.conf <<'RSYSLOG'
+module(load="imfile")
+template(name="GceRaw" type="string" string="%msg%")
+input(type="imfile" File="/var/log/gce-app/events.log" Tag="gce-app-events" ruleset="gce-app-events")
+ruleset(name="gce-app-events") {
+  action(type="omfwd" target="${manager_ip}" port="6514" protocol="tcp" template="GceRaw"
+    queue.type="LinkedList" queue.filename="gce-forward-events" queue.maxDiskSpace="256m"
+    queue.saveOnShutdown="on" action.resumeRetryCount="-1")
+}
+if $syslogfacility-text == "auth" or $syslogfacility-text == "authpriv" then {
+  action(type="omfwd" target="${manager_ip}" port="6515" protocol="tcp" template="RSYSLOG_TraditionalFileFormat"
+    queue.type="LinkedList" queue.filename="gce-forward-auth" queue.maxDiskSpace="256m"
+    queue.saveOnShutdown="on" action.resumeRetryCount="-1")
+}
+if $programname == "audisp-syslog" then {
+  action(type="omfwd" target="${manager_ip}" port="6516" protocol="tcp" template="GceRaw"
+    queue.type="LinkedList" queue.filename="gce-forward-audit" queue.maxDiskSpace="512m"
+    queue.saveOnShutdown="on" action.resumeRetryCount="-1")
+}
+RSYSLOG
+rsyslogd -N1
+systemctl restart rsyslog

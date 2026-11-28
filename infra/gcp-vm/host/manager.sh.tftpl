@@ -1,3 +1,28 @@
+%{ if lab ~}
+# The lab app VM has no Logging role; it forwards events, auth and audit lines here (see
+# lab-app.sh.tftpl) and this host's Ops Agent ships them from /var/log/gce-remote.
+ufw allow from ${app_ip} to any port 6514:6516 proto tcp
+install -d -o syslog -g adm -m 0750 /var/log/gce-remote
+cat >/etc/rsyslog.d/10-gce-remote.conf <<'RSYSLOG'
+module(load="imtcp")
+template(name="GceRawLine" type="string" string="%rawmsg%\n")
+ruleset(name="gce-remote-events") {
+  if $fromhost-ip == "${app_ip}" then action(type="omfile" file="/var/log/gce-remote/app-events.log" template="GceRawLine")
+}
+ruleset(name="gce-remote-auth") {
+  if $fromhost-ip == "${app_ip}" then action(type="omfile" file="/var/log/gce-remote/auth.log" template="GceRawLine")
+}
+ruleset(name="gce-remote-audit") {
+  if $fromhost-ip == "${app_ip}" then action(type="omfile" file="/var/log/gce-remote/audit.log" template="GceRawLine")
+}
+input(type="imtcp" address="${manager_ip}" port="6514" ruleset="gce-remote-events")
+input(type="imtcp" address="${manager_ip}" port="6515" ruleset="gce-remote-auth")
+input(type="imtcp" address="${manager_ip}" port="6516" ruleset="gce-remote-audit")
+RSYSLOG
+printf '/var/log/gce-remote/*.log {\n daily\n rotate 7\n compress\n missingok\n postrotate\n  /usr/lib/rsyslog/rsyslog-rotate\n endscript\n}\n' >/etc/logrotate.d/gce-remote
+rsyslogd -N1
+systemctl restart rsyslog
+%{ endif ~}
 run_telemetry install_ops_agent
 ufw allow from 35.235.240.0/20 to any port 443 proto tcp
 ufw allow from ${app_ip} to any port 1514:1515 proto tcp
