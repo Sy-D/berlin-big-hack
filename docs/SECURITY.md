@@ -47,6 +47,11 @@ Local negative checks run on 2026-11-28 using temporary directories. The directo
 | Bun test                  | `bun test` with a temporary failing `packages/shared/src/fail-fixture.test.ts`                                                                         | 1         | One failing test; fixture deleted.                                               |
 | Lint under Bun            | `bun run lint` with a non-Node `PATH` and the anti-slop fixture (after `[run] bun = true`)                                                             | 1         | The TypeScript plugin loaded under Bun and reported the violations.              |
 
+The Compose Trivy check scans `compose.yaml` as YAML with
+`tools/compose/local-services.rego`. On 2026-11-28, a temporary copy with PostgreSQL
+published on `0.0.0.0` and Mailpit using `:latest` exited 1 and reported two high-severity
+`SPAREKEY-COMPOSE-001` findings. The fixture was deleted and the actual file passed.
+
 The [web gate evidence](../apps/web/docs/gates.md) records the negative controls for bundle budgets (JavaScript and CSS), environment variable exposure, CSP enforcement and axe checks. It also records how React Aria's injected styles meet the CSP.
 
 The CSP allows one inline stylesheet by hash: React Aria's iOS scroll lock, `* { overscroll-behavior: contain }` inside `@layer`. `style-src-elem 'self' 'sha256-gYiS/BvZvRcK27JIXTuwhZ3hs2+VJ1X+2gUlE+farlg='` permits only that exact text, and `style-src-attr 'none'` keeps `style` attributes blocked. `'unsafe-inline'` stays absent. Two Playwright tests guard it, and both were seen to fail on 2026-11-28 (Chromium, Playwright 1.65.1, Caddyfile restored after each run):

@@ -9,7 +9,7 @@ const voice =
   process.env.GRADIUM_API_KEY === undefined
     ? undefined
     : createGradiumVoiceAdapter(process.env, () => {});
-export default voiceServer(
+const server = voiceServer(
   createApp({
     ...(voice && { voice }),
     db: connect(config.DATABASE_URL),
@@ -32,3 +32,4 @@ export default voiceServer(
     },
   }),
 );
+export default { ...server, hostname: config.API_HOST };
