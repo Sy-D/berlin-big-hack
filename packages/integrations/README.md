@@ -61,8 +61,8 @@ reason that the proxy can map to a browser close code. Upstream messages and pro
 
 ## ClickHouse case events
 
-Apply `case_events.sql` with the migration account. Provision an application account with only `INSERT`
-on that table. The schema accepts UUID identifiers, a nullable city name, fixed event and scope values,
+Apply `case_events.sql` with the migration account for a new install. Run `case_events_v2.sql` to upgrade an existing table before deploying the case API. Provision an application account with only `INSERT`
+on that table. The writer validates UUID identifiers, a nullable city name, fixed event and scope values,
 and a UTC timestamp.
 Rows expire after 90 days.
 

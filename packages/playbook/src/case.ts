@@ -43,7 +43,9 @@ const ticketSchema = z
       "cancelled",
     ]),
     openedAt: instantSchema,
+    ackStartedAt: instantSchema.optional(),
     acknowledgedAt: instantSchema.optional(),
+    ackDueAt: instantSchema.optional(),
     resolveDueAt: instantSchema,
     dueAt: instantSchema.optional(),
   })

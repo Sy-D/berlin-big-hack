@@ -1,11 +1,12 @@
-import * as stylex from "@stylexjs/stylex";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { lazy, Suspense, useState } from "react";
 import { z } from "zod/mini";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { reservationQuery, unitQuery } from "../queries";
-import { styles } from "../styles";
 
 const unitIdSchema = z.string().check(z.regex(/^unit-[1-9]\d{0,3}$/));
 const noteSchema = z.string().check(z.trim(), z.minLength(1), z.maxLength(200));
@@ -34,38 +35,28 @@ function Reservation({ unitId }: { unitId: string }) {
   );
 }
 
-function NotesDialog({ onClose }: { onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+function NoteForm() {
   const [savedNote, setSavedNote] = useState("");
 
-  useLayoutEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-
-  return createPortal(
-    <dialog aria-labelledby="note-title" ref={dialog} onClose={onClose}>
-      <h2 id="note-title">Preview a unit note</h2>
-      <form
-        method="post"
-        {...stylex.props(styles.form)}
-        onSubmit={(event) => {
-          event.preventDefault();
-          const note = noteSchema.safeParse(new FormData(event.currentTarget).get("note"));
-          setSavedNote(
-            note.success ? `Preview: ${note.data}` : "Enter a note of 1–200 characters.",
-          );
-        }}
-      >
-        <label htmlFor="unit-note">Note</label>
-        <input id="unit-note" name="note" required maxLength={200} />
-        <button type="submit">Preview note</button>
-        <p role="status">{savedNote}</p>
-      </form>
-      <button type="button" onClick={() => dialog.current?.close()}>
-        Close
-      </button>
-    </dialog>,
-    document.body,
+  return (
+    <form
+      method="post"
+      className="grid gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const note = noteSchema.safeParse(new FormData(event.currentTarget).get("note"));
+        setSavedNote(note.success ? `Preview: ${note.data}` : "Enter a note of 1–200 characters.");
+      }}
+    >
+      <Label htmlFor="unit-note">Note</Label>
+      <Input id="unit-note" name="note" required maxLength={200} />
+      <Button type="submit" className="mt-2 justify-self-start">
+        Preview note
+      </Button>
+      <p role="status" className="min-h-5 text-muted-foreground">
+        {savedNote}
+      </p>
+    </form>
   );
 }
 
@@ -78,35 +69,41 @@ function warmChart() {
 function UnitDetail() {
   const { unitId } = Route.useParams();
   const { data: unit } = useSuspenseQuery(unitQuery(unitId));
-  const [showNote, setShowNote] = useState(false);
   const [showChart, setShowChart] = useState(false);
 
   if (!unit) throw notFound();
 
   return (
     <>
-      <h1>{unit.name}</h1>
-      <p>{unit.district}</p>
-      <h2>Reservation</h2>
-      <Suspense fallback={<p role="status">Loading reservation…</p>}>
-        <Reservation unitId={unit.id} />
-      </Suspense>
-      <div {...stylex.props(styles.controls)}>
-        <button type="button" onClick={() => setShowNote(true)}>
-          Preview a note
-        </button>
-        <button
-          type="button"
-          onPointerEnter={warmChart}
+      <h1 className="font-heading text-2xl font-semibold">{unit.name}</h1>
+      <p className="mt-1 text-muted-foreground">{unit.district}</p>
+      <h2 className="mt-8 font-heading text-lg font-medium">Reservation</h2>
+      <div className="mt-2">
+        <Suspense fallback={<p role="status">Loading reservation…</p>}>
+          <Reservation unitId={unit.id} />
+        </Suspense>
+      </div>
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <DialogTrigger>
+          <Button>Preview a note</Button>
+          <Dialog>
+            <DialogHeader>
+              <DialogTitle>Preview a unit note</DialogTitle>
+            </DialogHeader>
+            <NoteForm />
+          </Dialog>
+        </DialogTrigger>
+        <Button
+          variant="outline"
+          onHoverStart={warmChart}
           onFocus={warmChart}
-          onPointerDown={warmChart}
-          onClick={() => setShowChart(true)}
-          disabled={showChart}
+          onPressStart={warmChart}
+          onPress={() => setShowChart(true)}
+          isDisabled={showChart}
         >
           Show chart
-        </button>
+        </Button>
       </div>
-      {showNote && <NotesDialog onClose={() => setShowNote(false)} />}
       {showChart && (
         <Suspense fallback={<p role="status">Loading chart…</p>}>
           <Chart unitId={unit.id} />

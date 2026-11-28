@@ -11,7 +11,18 @@ CREATE TABLE IF NOT EXISTS case_events
         'case_reopened' = 3,
         'ticket_linked' = 4,
         'scope_widened' = 5,
-        'playbook_step_completed' = 6
+        'playbook_step_completed' = 6,
+        'guest_updated' = 7,
+        'approval_requested' = 8,
+        'approval_decided' = 9,
+        'ticket_updated' = 10,
+        'confirmation_requested' = 11,
+        'confirmation_received' = 12,
+        'staff_handover' = 13,
+        'safety_paged' = 14,
+        'action_queued' = 15,
+        'ticket_escalated' = 16,
+        'timer_elapsed' = 17
     ),
     scope Nullable(Enum8('reservation' = 1, 'unit' = 2, 'multi_unit' = 3)),
     occurred_at DateTime64(3, 'UTC')

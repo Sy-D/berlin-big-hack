@@ -66,6 +66,11 @@ jobs:
           echo "bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf  $archive" | sha256sum --check
           tar -xzf "$archive" -C "$RUNNER_TEMP" trivy
       - run: '"$RUNNER_TEMP/trivy" fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 .'
+      - name: Scan local Compose policy
+        run: >-
+          "$RUNNER_TEMP/trivy" config --misconfig-scanners yaml
+          --config-check tools/compose/local-services.rego --check-namespaces user
+          --severity HIGH,CRITICAL --exit-code 1 --include-non-failures compose.yaml
 
   bun-audit:
     name: Bun audit

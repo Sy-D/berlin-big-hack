@@ -1,4 +1,4 @@
-# Authentication API
+# Spare Key API
 
 Run `bun run --filter @spare-key/db migrate` with `DATABASE_URL` before starting a new installation. Run `bun run --filter @spare-key/api seed` with `DATABASE_URL`, `AUTH_ORIGIN`, `AUTH_SECRET`, `STAFF_EMAIL`, `STAFF_PASSWORD` and `ENROLLMENT_FILE`. The seed script provisions one account and creates a new owner-readable file containing the authenticator URI and recovery codes. Deliver that file to the staff member through the enrollment channel.
 
@@ -22,7 +22,7 @@ Send JSON and the configured Origin on every POST. Preserve the session cookie f
 | /guest/step-up/start or /guest/step-up/cancel | empty object to start, id to cancel | Start or cancel a reservation phone check                                          |
 | /guest/verify/key-box                         | id, code                            | Release the key-box code once for the verified reservation                         |
 
-GET /auth/session returns the session state. GET /auth/protected requires a full staff session. Guest routes require a signed reservation bearer token. The domain workstream supplies the reservation verifier and key-box reader through `GuestAccess`. The standalone server currently denies guest requests.
+GET /auth/session returns the session state. GET /auth/protected requires a full staff session. Guest routes require a reservation bearer token. The server looks up its SHA-256 hash and checks expiry on every request. For the seeded demo, set `DEMO_KEY_BOX_CODE` in the server environment to enable key-box release after a successful Vonage step-up.
 
 For local integration tests, point `AUTH_TEST_DATABASE_URL` at a dedicated PostgreSQL database with a name ending in `_test`. Tests clear its challenge and quota tables. Run `bun test` and `bun run --filter @spare-key/api test:built`.
 
@@ -32,14 +32,41 @@ Phone replacement requires the current authenticator so staff can replace a lost
 
 A provider check error consumes one PIN attempt. A failed start counts against the daily send budget and releases the destination for retry.
 
+## Case API and demo data
+
+After running the migrations, set `DEMO_GUEST_A_PHONE` and `DEMO_GUEST_B_PHONE` to consented E.164 demo numbers if using Vonage. Run `bun run --filter @spare-key/api seed:demo` with `DATABASE_URL`. Each run creates a labelled demo building with three floors and three units per floor, numbered 1–9 floor by floor. Units 1, 4, and 7 share a hot-water riser. The two reservations are in units 4 and 7. The command returns two 24-hour bearer tokens. Share them privately with the demo participants.
+
+| Method and path                          | Input and result                                                                                                                                                       |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/guest/cases`                  | Send `{ message, requestId? }`. Reuse the UUID `requestId` to retry an intake.                                                                                         |
+| `GET /api/guest/cases/:id`               | Read the guest's own case status and private updates.                                                                                                                  |
+| `POST /api/guest/cases/:id/confirmation` | Send `{ fixed: true }` to confirm or `{ fixed: false }` to reopen after a technician reports completion.                                                               |
+| `GET /api/ops/board`                     | Read tickets grouped by who needs to act and see pending approvals.                                                                                                    |
+| `GET /api/ops/stream`                    | Receive a board snapshot, followed by named changes such as `scope_widened`. Use change events to refresh the board. The stream rechecks the staff session while open. |
+| `POST /api/ops/approvals/:id/decision`   | Send `{ decision: "approve" }` or `{ decision: "decline" }` for a scope or action proposal.                                                                            |
+| `POST /api/ops/tickets/:id/assignment`   | Send `{ assigneeId }` with the staff ID of the technician.                                                                                                             |
+| `POST /api/tech/tickets/:id/report`      | The assignee sends `{ status: "done" }` or `{ status: "blocked" }`.                                                                                                    |
+| `POST /api/vitals`                       | Accept a web-vitals beacon with `{ name, value, route, release }`.                                                                                                     |
+
+Guest and staff routes use a reservation token and a full 2FA session respectively. Report hot water in both reservations to exercise scope widening. Report a smell of gas to create an emergency ticket on the ops board and stream. The API sends no external notification. Report a request for a temporary heater to exercise action approval and queue a guest-support follow-up. The API evaluates overdue ticket rules every 30 seconds.
+
+Postgres stores case history. When configured, the ClickHouse writer receives committed event metadata without report text, guest updates, or phone numbers. Apply the [ClickHouse schema instructions](../../packages/integrations/README.md#clickhouse-case-events) before enabling the writer. The Arbio reservation importer is a follow-up once the mock data format is available.
+
+### Pending demo beats
+
+- 20–35 seconds: ask a follow-up question and offer the heater self-check. [#39](https://github.com/Sy-D/berlin-big-hack/issues/39)
+- 65–95 seconds: show the guest when to expect their next update. [#39](https://github.com/Sy-D/berlin-big-hack/issues/39)
+- 120–140 seconds: offer a credit with fresh TOTP approval. [#39](https://github.com/Sy-D/berlin-big-hack/issues/39)
+- 160–175 seconds: edit a stored playbook version and replay the case. [#37](https://github.com/Sy-D/berlin-big-hack/issues/37)
+
+The demo reset control and an external on-call notifier are tracked separately. [#38](https://github.com/Sy-D/berlin-big-hack/issues/38) [#36](https://github.com/Sy-D/berlin-big-hack/issues/36)
+
 ## Voice WebSocket
 
 Set `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID` and `GRADIUM_BROWSER_ORIGINS` on the API server to enable
 `GET /api/voice/stt` and `GET /api/voice/tts`. The origins are a comma-separated list of exact origins.
 A staff browser connects from `AUTH_ORIGIN` with its full-session cookie. Include `AUTH_ORIGIN` in
-`GRADIUM_BROWSER_ORIGINS` to enable staff voice. Guest voice returns 401 until the reservation resolver from
-[#29](https://github.com/Sy-D/berlin-big-hack/pull/29) is wired into the API entry point.
-With that resolver, a guest browser opens the WebSocket with protocols
+`GRADIUM_BROWSER_ORIGINS` to enable staff voice. A guest browser opens the WebSocket with protocols
 `["spare-key.voice.v1", "reservation." + token]`, using its reservation access token.
 The server selects only `spare-key.voice.v1`. Use a token that fits WebSocket subprotocol syntax, such as a
 base64url token or a compact signed JWT. Keep the `Sec-WebSocket-Protocol` request header out of proxy logs.
