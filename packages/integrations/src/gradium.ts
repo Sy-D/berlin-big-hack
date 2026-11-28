@@ -4,10 +4,13 @@ import { emit, httpsUrl, jsonLogger, milliseconds, readConfig } from "./transpor
 import type { Env, IntegrationLogger } from "./transport.js";
 
 const httpsOrigin = httpsUrl.refine((origin) => URL.parse(origin)?.origin === origin);
+// Browsers serialize the default port away ("http://localhost:80" → "http://localhost"),
+// so loopback origins are compared in their canonical URL.origin form.
 const localHttpOrigin = z
   .string()
-  .regex(/^http:\/\/(?:localhost|127\.0\.0\.1):[1-9][0-9]{0,4}$/u)
-  .refine((origin) => URL.parse(origin) !== null);
+  .regex(/^http:\/\/(?:localhost|127\.0\.0\.1)(?::[1-9][0-9]{0,4})?$/u)
+  .refine((origin) => URL.parse(origin) !== null)
+  .transform((origin) => URL.parse(origin)?.origin ?? origin);
 const devOrigin = z.union([httpsOrigin, localHttpOrigin]);
 const voiceId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/u);
 const configSchema = z
@@ -110,8 +113,13 @@ export function isAllowedVoiceOrigin(
   allowed: readonly string[],
   allowLocalHttp = false,
 ): boolean {
-  const parsed = (allowLocalHttp ? devOrigin : httpsOrigin).safeParse(origin);
-  return parsed.success && allowed.includes(parsed.data);
+  const schema = allowLocalHttp ? devOrigin : httpsOrigin;
+  const parsed = schema.safeParse(origin);
+  const allowedCanonical = allowed.flatMap((entry) => {
+    const result = schema.safeParse(entry);
+    return result.success ? [result.data] : [];
+  });
+  return parsed.success && allowedCanonical.includes(parsed.data);
 }
 
 type VoiceWire = { send(frame: string): boolean; terminate(): void };

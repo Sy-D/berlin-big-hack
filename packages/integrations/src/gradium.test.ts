@@ -117,8 +117,20 @@ test("Gradium allows only explicitly enabled and listed HTTP loopback origins wi
       reason: "origin",
     });
   }
+  for (const configured of ["http://localhost:80", "http://127.0.0.1:80"]) {
+    const browserOrigin = configured.replace(":80", "");
+    assert.doesNotThrow(() =>
+      createGradiumVoiceAdapter({
+        ...env,
+        GRADIUM_ALLOW_LOCAL_HTTP: "true",
+        GRADIUM_BROWSER_ORIGINS: configured,
+      }),
+    );
+    assert.equal(isAllowedVoiceOrigin(browserOrigin, [configured], true), true);
+    assert.equal(isAllowedVoiceOrigin(configured, [browserOrigin], true), true);
+    assert.equal(isAllowedVoiceOrigin(browserOrigin, [configured]), false);
+  }
   for (const origin of [
-    "http://localhost",
     "http://localhost:65536",
     "http://localhost:5173/",
     "http://localhost:5173?query",
