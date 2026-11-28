@@ -1,0 +1,5 @@
+project_id           = "replace-with-project-id"
+region               = "europe-west3"
+name                 = "berlin-demo"
+github_owner_id      = "111111"
+github_repository_id = "222222"
