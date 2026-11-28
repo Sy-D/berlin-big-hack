@@ -45,7 +45,7 @@ async function assertUnlocked(id: string) {
 }
 const codes = new Map<string, string>();
 const limits = { account: 100, destination: 100, ip: 100, global: 100 };
-const voice = fakeVoiceAdapter({ ttlMs: 1000 });
+const voice = fakeVoiceAdapter({ origins: [origin, "https://app.example"], ttlMs: 1000 });
 const app = createApp({
   voice: voice.adapter,
   origin,
@@ -421,14 +421,18 @@ const BunWebSocket = WebSocket as typeof WebSocket &
 const voiceProtocol = "spare-key.voice.v1";
 const guestProtocols = [voiceProtocol, "reservation.a"];
 
-function voiceUpgrade(mode: string, headers?: HeadersInit) {
+function voiceUpgrade(
+  mode: string,
+  headers?: HeadersInit,
+  requestOrigin: string | null = voice.origin,
+) {
   const requestHeaders = new Headers({
-    Origin: voice.origin,
     Connection: "Upgrade",
     Upgrade: "websocket",
     "Sec-WebSocket-Version": "13",
     "Sec-WebSocket-Key": randomBytes(16).toString("base64"),
   });
+  if (requestOrigin !== null) requestHeaders.set("Origin", requestOrigin);
   new Headers(headers).forEach((value, name) => requestHeaders.set(name, value));
   return fetch(new URL("/api/voice/" + mode, server.url), { headers: requestHeaders });
 }
@@ -436,7 +440,7 @@ function voiceUpgrade(mode: string, headers?: HeadersInit) {
 async function connectVoice(mode: "stt" | "tts", protocols: string[], cookie?: string) {
   const url = new URL("/api/voice/" + mode, server.url);
   url.protocol = "ws:";
-  const headers = new Headers({ Origin: voice.origin });
+  const headers = new Headers({ Origin: cookie ? origin : voice.origin });
   if (cookie) headers.set("Cookie", cookie);
   const socket = new BunWebSocket(url, { protocols, headers: Object.fromEntries(headers) });
   const opened = Promise.withResolvers<void>();
@@ -531,21 +535,44 @@ test("voice keeps a slow client connected while audio fits in the send buffer", 
   }
 });
 
-test("voice rejects foreign or missing Origin, unauthenticated guests and pending staff", async () => {
+test("voice rejects unauthenticated guests, pending staff and unsupported protocols", async () => {
   const pending = await login();
   const before = voice.wires.length;
   expect((await voiceUpgrade("stt")).status).toBe(401);
-  expect((await voiceUpgrade("tts", { Cookie: pending })).status).toBe(401);
+  expect((await voiceUpgrade("tts", { Cookie: pending }, origin)).status).toBe(401);
   expect(
     (
       await voiceUpgrade("stt", {
-        "Sec-WebSocket-Protocol": voiceProtocol + ", reservation.invalid",
+        "Sec-WebSocket-Protocol": "unsupported",
       })
     ).status,
-  ).toBe(401);
-  expect((await voiceUpgrade("stt", { Origin: voice.origin + ".invalid" })).status).toBe(403);
-  expect((await voiceUpgrade("stt", { Origin: "" })).status).toBe(403);
+  ).toBe(400);
   expect((await voiceUpgrade("invalid")).status).toBe(404);
+  expect(voice.wires.length).toBe(before);
+});
+
+test("staff voice rejects foreign and omitted origins even with a full session", async () => {
+  const verified = await post("/auth/verify/totp", { code: await otp.totp() }, await login());
+  const headers = { Cookie: sessionCookie(verified) };
+  const before = voice.wires.length;
+  expect((await voiceUpgrade("stt", headers, "https://foreign.example")).status).toBe(403);
+  expect((await voiceUpgrade("stt", headers, null)).status).toBe(403);
+  expect((await voiceUpgrade("stt", headers, voice.origin)).status).toBe(403);
+  expect(voice.wires.length).toBe(before);
+});
+
+test("voice rejects an invalid reservation token even with a full staff session", async () => {
+  const verified = await post("/auth/verify/totp", { code: await otp.totp() }, await login());
+  const before = voice.wires.length;
+  const response = await voiceUpgrade(
+    "stt",
+    {
+      Cookie: sessionCookie(verified),
+      "Sec-WebSocket-Protocol": voiceProtocol + ", reservation.invalid",
+    },
+    origin,
+  );
+  expect(response.status).toBe(401);
   expect(voice.wires.length).toBe(before);
 });
 

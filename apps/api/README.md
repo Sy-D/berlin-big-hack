@@ -36,8 +36,11 @@ A provider check error consumes one PIN attempt. A failed start counts against t
 
 Set `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID` and `GRADIUM_BROWSER_ORIGINS` on the API server to enable
 `GET /api/voice/stt` and `GET /api/voice/tts`. The origins are a comma-separated list of exact origins.
-A staff browser connects with its full-session cookie. A guest browser opens the WebSocket with protocols
-`["spare-key.voice.v1", "reservation." + token]`, using the signed booking token from `GuestAccess`.
+A staff browser connects from `AUTH_ORIGIN` with its full-session cookie. Include `AUTH_ORIGIN` in
+`GRADIUM_BROWSER_ORIGINS` to enable staff voice. Guest voice returns 401 until the reservation resolver from
+[#29](https://github.com/Sy-D/berlin-big-hack/pull/29) is wired into the API entry point.
+With that resolver, a guest browser opens the WebSocket with protocols
+`["spare-key.voice.v1", "reservation." + token]`, using its reservation access token.
 The server selects only `spare-key.voice.v1`. Use a token that fits WebSocket subprotocol syntax, such as a
 base64url token or a compact signed JWT. Keep the `Sec-WebSocket-Protocol` request header out of proxy logs.
 

@@ -277,6 +277,7 @@ export function createApp(config: Config) {
     upgradeVoice(c, config.voice, async (guestToken) => {
       const token = getCookie(c, cookie);
       if (!guestToken && !token) throw new HTTPException(401);
+      if (!guestToken && c.req.header("Origin") !== origin) throw new HTTPException(403);
       const subject = guestToken
         ? "guest:" + (await resolveGuest(guestToken)).reservationId
         : await staffTransaction(db, token ?? "", async (_tx, s) => {
