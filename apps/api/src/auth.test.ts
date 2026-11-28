@@ -8,7 +8,12 @@ import { z } from "zod";
 import { createApp } from "./app";
 import { staffAuth } from "./staff";
 import { ipBucket, type Channel } from "./verify";
-const database = z.url().parse(process.env.AUTH_TEST_DATABASE_URL);
+const testDatabaseUrl = process.env.AUTH_TEST_DATABASE_URL;
+if (!testDatabaseUrl)
+  throw new Error(
+    "Set AUTH_TEST_DATABASE_URL for auth tests (locally: cp .env.example .env && bun run dev:services).",
+  );
+const database = z.url().parse(testDatabaseUrl);
 if (!new URL(database).pathname.endsWith("_test"))
   throw new Error("Auth tests require a dedicated database ending in _test");
 const db = connect(database);

@@ -47,6 +47,11 @@ Local negative checks run on 2026-11-28 using temporary directories. The directo
 | Bun test                  | `bun test` with a temporary failing `packages/shared/src/fail-fixture.test.ts`                                                                         | 1         | One failing test; fixture deleted.                                               |
 | Lint under Bun            | `bun run lint` with a non-Node `PATH` and the anti-slop fixture (after `[run] bun = true`)                                                             | 1         | The TypeScript plugin loaded under Bun and reported the violations.              |
 
+The Compose Trivy check scans `compose.yaml` as YAML with
+`tools/compose/local-services.rego`. On 2026-11-28, a temporary copy with PostgreSQL
+published on `0.0.0.0` and Mailpit using `:latest` exited 1 and reported two high-severity
+`SPAREKEY-COMPOSE-001` findings. The fixture was deleted and the actual file passed.
+
 The [web gate evidence](../apps/web/docs/gates.md) records the negative controls for bundle budgets, environment variable exposure, CSP enforcement and axe checks.
 
 ## Aikido findings
