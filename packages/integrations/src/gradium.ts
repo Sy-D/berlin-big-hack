@@ -3,21 +3,33 @@ import { z } from "zod";
 import { emit, httpsUrl, jsonLogger, milliseconds, readConfig } from "./transport.js";
 import type { Env, IntegrationLogger } from "./transport.js";
 
-const originSchema = httpsUrl.refine((origin) => URL.parse(origin)?.origin === origin);
+const httpsOrigin = httpsUrl.refine((origin) => URL.parse(origin)?.origin === origin);
+const localHttpOrigin = z
+  .string()
+  .regex(/^http:\/\/(?:localhost|127\.0\.0\.1):[1-9][0-9]{0,4}$/u)
+  .refine((origin) => URL.parse(origin) !== null);
+const devOrigin = z.union([httpsOrigin, localHttpOrigin]);
 const voiceId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/u);
-const configSchema = z.object({
-  GRADIUM_API_KEY: z.string().min(1).max(512).regex(/^\S+$/u),
-  GRADIUM_VOICE_ID: voiceId,
-  GRADIUM_BROWSER_ORIGINS: z
-    .string()
-    .max(4096)
-    .transform((value) => value.split(",").map((origin) => origin.trim()))
-    .pipe(z.array(originSchema).min(1).max(10)),
-  GRADIUM_CONNECT_TIMEOUT_MS: milliseconds(5000, 15000),
-  GRADIUM_SESSION_TTL_MS: milliseconds(120000, 300000),
-  GRADIUM_MAX_SOCKETS_PER_USER: z.coerce.number().int().min(1).max(4).default(2),
-  GRADIUM_MAX_SOCKETS: z.coerce.number().int().min(1).max(512).default(64),
-});
+const configSchema = z
+  .object({
+    GRADIUM_API_KEY: z.string().min(1).max(512).regex(/^\S+$/u),
+    GRADIUM_VOICE_ID: voiceId,
+    GRADIUM_BROWSER_ORIGINS: z
+      .string()
+      .max(4096)
+      .transform((value) => value.split(",").map((origin) => origin.trim()))
+      .pipe(z.array(devOrigin).min(1).max(10)),
+    GRADIUM_ALLOW_LOCAL_HTTP: z.enum(["true", "false"]).default("false"),
+    GRADIUM_CONNECT_TIMEOUT_MS: milliseconds(5000, 15000),
+    GRADIUM_SESSION_TTL_MS: milliseconds(120000, 300000),
+    GRADIUM_MAX_SOCKETS_PER_USER: z.coerce.number().int().min(1).max(4).default(2),
+    GRADIUM_MAX_SOCKETS: z.coerce.number().int().min(1).max(512).default(64),
+  })
+  .refine(
+    (config) =>
+      config.GRADIUM_ALLOW_LOCAL_HTTP === "true" ||
+      config.GRADIUM_BROWSER_ORIGINS.every((origin) => httpsOrigin.safeParse(origin).success),
+  );
 const openInput = z.object({
   userId: z.string().min(1).max(128),
   origin: z.string().nullable(),
@@ -93,8 +105,12 @@ export interface VoiceAdapter {
   open(request: VoiceOpenRequest): VoiceOpenResult;
 }
 
-export function isAllowedVoiceOrigin(origin: string | null, allowed: readonly string[]): boolean {
-  const parsed = originSchema.safeParse(origin);
+export function isAllowedVoiceOrigin(
+  origin: string | null,
+  allowed: readonly string[],
+  allowLocalHttp = false,
+): boolean {
+  const parsed = (allowLocalHttp ? devOrigin : httpsOrigin).safeParse(origin);
   return parsed.success && allowed.includes(parsed.data);
 }
 
@@ -110,6 +126,7 @@ export type DialVoice = (
 
 export function voiceAdapter(options: {
   origins: readonly string[];
+  allowLocalHttp?: boolean;
   voiceId: string;
   maxPerUser: number;
   maxTotal: number;
@@ -125,7 +142,7 @@ export function voiceAdapter(options: {
       const input = openInput.safeParse(request);
       if (!input.success) return { kind: "rejected", reason: "invalid_request" };
       const { origin, userId, mode } = input.data;
-      if (!isAllowedVoiceOrigin(origin, options.origins)) {
+      if (!isAllowedVoiceOrigin(origin, options.origins, options.allowLocalHttp)) {
         emit(options.logger, { event: "gradium.rejected", status: "origin", duration_ms: 0 });
         return { kind: "rejected", reason: "origin" };
       }
@@ -259,6 +276,7 @@ export function createGradiumVoiceAdapter(
   const config = readConfig("Gradium", configSchema, env);
   return voiceAdapter({
     origins: config.GRADIUM_BROWSER_ORIGINS,
+    allowLocalHttp: config.GRADIUM_ALLOW_LOCAL_HTTP === "true",
     voiceId: config.GRADIUM_VOICE_ID,
     maxPerUser: config.GRADIUM_MAX_SOCKETS_PER_USER,
     maxTotal: config.GRADIUM_MAX_SOCKETS,

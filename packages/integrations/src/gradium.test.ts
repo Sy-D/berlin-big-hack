@@ -103,6 +103,41 @@ test("Gradium refuses absent and unlisted browser origins before dialing", () =>
   assert.throws(() => createGradiumVoiceAdapter({}), /Invalid configuration/);
 });
 
+test("Gradium allows only explicitly enabled and listed HTTP loopback origins with ports", () => {
+  const env = { GRADIUM_API_KEY: "fixture", GRADIUM_VOICE_ID: "fixture-voice" };
+  const localOrigins = ["http://localhost:5173", "http://127.0.0.1:5173"];
+  for (const origin of localOrigins) {
+    const config = { ...env, GRADIUM_BROWSER_ORIGINS: origin };
+    assert.throws(() => createGradiumVoiceAdapter(config), /Invalid configuration/);
+    const adapter = createGradiumVoiceAdapter({ ...config, GRADIUM_ALLOW_LOCAL_HTTP: "true" });
+    assert.equal(isAllowedVoiceOrigin(origin, localOrigins), false);
+    assert.equal(isAllowedVoiceOrigin(origin, localOrigins, true), true);
+    assert.deepEqual(adapter.open(callbacks("http://localhost:5174").request), {
+      kind: "rejected",
+      reason: "origin",
+    });
+  }
+  for (const origin of [
+    "http://localhost",
+    "http://localhost:65536",
+    "http://localhost:5173/",
+    "http://localhost:5173?query",
+    "http://localhost.example:5173",
+    "http://127.0.0.2:5173",
+  ]) {
+    assert.equal(isAllowedVoiceOrigin(origin, [origin], true), false);
+    assert.throws(
+      () =>
+        createGradiumVoiceAdapter({
+          ...env,
+          GRADIUM_ALLOW_LOCAL_HTTP: "true",
+          GRADIUM_BROWSER_ORIGINS: origin,
+        }),
+      /Invalid configuration/,
+    );
+  }
+});
+
 test("Gradium caps both frame directions in bytes", () => {
   const { adapter, origin, wires } = fakeVoiceAdapter();
   const { request, reasons } = callbacks(origin);

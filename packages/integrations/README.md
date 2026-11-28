@@ -45,6 +45,10 @@ user ID, incoming Origin header and mode. Check `isAllowedVoiceOrigin` before up
 WebSocket messages at 16 KiB, and call `session.close()` on browser disconnect. Socket limits apply across
 both modes, including connecting sockets, within one adapter instance. Reuse one instance per process.
 
+For local development, set `GRADIUM_ALLOW_LOCAL_HTTP=true` and list the exact
+`http://localhost:<port>` or `http://127.0.0.1:<port>` origin in `GRADIUM_BROWSER_ORIGINS`.
+Pass the same opt-in as the third argument to `isAllowedVoiceOrigin` in the browser proxy.
+
 The adapter supplies its own setup and waits for `ready`. Send JSON text frames containing
 `audio` (base64 mono PCM16 at 16 kHz) or `flush` for STT, `text` for TTS, and `end_of_stream` for either.
 TTS returns base64 mono PCM16 at 24 kHz. `send` returns false for an unavailable session or rejected frame.
