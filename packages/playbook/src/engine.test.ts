@@ -586,6 +586,22 @@ describe("ticket reconciliation", () => {
     ).toEqual([]);
   });
 
+  test("tightens the ticket deadline when check-in moves ahead of the resolution SLA", () => {
+    const nextCheckInAt = 100 * minuteMs;
+    const change: Turn = {
+      ...turn,
+      state: { ...turn.state, ticket: firstReport.ticket, nextCheckInAt },
+      event: { kind: "reservation_changed", id: "check-in-changed", at: 90 * minuteMs },
+    };
+    expect(evaluate(change).effects).toMatchObject([
+      {
+        kind: "ticket_patch",
+        causedByEventId: "check-in-changed",
+        patch: { kind: "deadline", ticketId: firstReport.ticket.id, dueAt: nextCheckInAt },
+      },
+    ]);
+  });
+
   test("requests confirmation when a technician finishes work and ignores repeat completion for that case", () => {
     const guest = {
       ...turn.playbook.guest,
