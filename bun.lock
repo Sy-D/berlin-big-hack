@@ -18,6 +18,7 @@
         "@better-auth/drizzle-adapter": "1.7.28",
         "@better-auth/utils": "0.5.1",
         "@spare-key/db": "workspace:*",
+        "@spare-key/integrations": "workspace:*",
         "@vonage/verify2": "1.23.1",
         "better-auth": "1.7.28",
         "hono": "4.13.22",
@@ -59,6 +60,12 @@
         "shadcn": "4.23.0",
         "tailwindcss": "4.3.5",
         "vite": "8.3.8",
+      },
+    },
+    "packages/building": {
+      "name": "@spare-key/building",
+      "dependencies": {
+        "zod": "4.6.7",
       },
     },
     "packages/db": {
@@ -571,6 +578,8 @@
     "@sindresorhus/merge-streams": ["@sindresorhus/merge-streams@4.0.0", "", {}, "sha512-tlqY9xq5ukxTUZBmoOp+m61cqwQD5pHJtFY3Mn8CA8ps6yghLH/Hw8UPdqg4OLmFW3IFlcXnQNmo/dh8HzXYIQ=="],
 
     "@spare-key/api": ["@spare-key/api@workspace:apps/api"],
+
+    "@spare-key/building": ["@spare-key/building@workspace:packages/building"],
 
     "@spare-key/db": ["@spare-key/db@workspace:packages/db"],
 

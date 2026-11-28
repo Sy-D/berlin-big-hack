@@ -57,7 +57,12 @@ export function fakeCaseEventWriter({
 }
 
 export function fakeVoiceAdapter(
-  options: { readyTimeoutMs?: number; ttlMs?: number; logger?: IntegrationLogger } = {},
+  options: {
+    origins?: string[];
+    readyTimeoutMs?: number;
+    ttlMs?: number;
+    logger?: IntegrationLogger;
+  } = {},
 ) {
   const origin = "https://app.example";
   const wires: Array<{
@@ -67,7 +72,7 @@ export function fakeVoiceAdapter(
     terminated: boolean;
   }> = [];
   const adapter = voiceAdapter({
-    origins: [origin],
+    origins: options.origins ?? [origin],
     voiceId: "fake-voice",
     maxPerUser: 1,
     maxTotal: 2,
