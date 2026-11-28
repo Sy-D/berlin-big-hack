@@ -152,12 +152,4 @@
   [data-react-aria-pressable] {
     touch-action: pan-x pan-y pinch-zoom;
   }
-  /* Touch targets stay at least 44 px on coarse pointers, as in the original scaffold. */
-  @media (pointer: coarse) {
-    button,
-    input,
-    nav a {
-      min-height: 2.75rem;
-    }
-  }
 }

@@ -230,6 +230,35 @@ test.describe("touch", () => {
     await page.getByRole("button", { name: "Show chart" }).tap();
     await expect(page.getByRole("meter")).toBeVisible();
   });
+
+  test("touch targets are at least 44 px and the close button clears the title", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    // Without the entering zoom, the boxes have their final size when the dialog opens.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    const cta = await page.getByRole("link", { name: "Browse units" }).boundingBox();
+    expect(cta?.height).toBeGreaterThanOrEqual(44);
+
+    await page.goto("/units/unit-1999");
+    await page.getByRole("button", { name: "Preview a note" }).tap();
+    const close = await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Close" })
+      .boundingBox();
+    expect(close?.width).toBeGreaterThanOrEqual(44);
+    expect(close?.height).toBeGreaterThanOrEqual(44);
+    // A long title wraps at the header's content edge, so that edge must stay left of the button.
+    const titleEdge = await page
+      .locator("[data-slot=dialog-header]")
+      .evaluate(
+        (header) =>
+          header.getBoundingClientRect().right -
+          Number.parseFloat(getComputedStyle(header).paddingRight),
+      );
+    expect(titleEdge).toBeLessThanOrEqual(close?.x ?? 0);
+  });
 });
 
 test("unknown unit IDs show a not-found page", async ({ page }) => {
