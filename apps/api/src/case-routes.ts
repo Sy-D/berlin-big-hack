@@ -42,6 +42,8 @@ export type RouteEnv = {
     ticketId: string;
     playbookStep: string;
     vital: { metric: string; value: number; page: string; release: string };
+    // Replaces the default event name of the request's canonical log line.
+    securityEvent: "keybox.released" | "auth.mfa_failed";
   };
 };
 type Config = {
@@ -49,6 +51,8 @@ type Config = {
   guest: GuestAccess;
   writer: CaseEventWriter | undefined;
   cookie: string;
+  // Accepts a current TOTP code once per time step across all sessions and records misses.
+  freshTotp: (tx: Transaction, session: StaffSession, code: string) => Promise<boolean>;
 };
 
 const report = z.strictObject({
@@ -58,6 +62,8 @@ const report = z.strictObject({
 const confirmation = z.strictObject({ fixed: z.boolean() });
 const decision = z.strictObject({ decision: z.enum(["approve", "decline"]) });
 const reportWork = z.strictObject({ status: z.enum(["done", "blocked"]) });
+const keyBoxRelease = z.strictObject({ unitId: z.uuid(), code: z.string().regex(/^\d{6}$/) });
+const keyBoxSeconds = 60;
 
 async function read<T extends z.ZodType>(c: Context, validator: T) {
   return validator.parse(await c.req.json().catch(() => null));
@@ -134,7 +140,7 @@ async function finishIfConfirmed(tx: Transaction, id: string) {
   return closed;
 }
 
-export function caseRoutes({ db, guest, writer, cookie }: Config) {
+export function caseRoutes({ db, guest, writer, cookie, freshTotp }: Config) {
   const app = new Hono<RouteEnv>();
   const staff = <T>(
     c: Context<RouteEnv>,
@@ -398,6 +404,36 @@ export function caseRoutes({ db, guest, writer, cookie }: Config) {
     });
     committed(c, output);
     return c.json({ id, status });
+  });
+
+  app.post("/tech/tickets/:id/key-box", async (c) => {
+    const id = caseId.parse(c.req.param("id"));
+    const { unitId, code } = await read(c, keyBoxRelease);
+    c.set("ticketId", id);
+    const keyBoxCode = await staff(c, async (tx, session) => {
+      const ticket = await tx.query.tickets.findFirst({ where: eq(tickets.id, id) });
+      if (!ticket) throw new HTTPException(404);
+      if (ticket.assigneeId !== session.userId) throw new HTTPException(403);
+      if (ticket.status === "done") throw new HTTPException(409);
+      const [unit] = await tx
+        .select({ id: reservations.unitId })
+        .from(caseTickets)
+        .innerJoin(cases, eq(cases.id, caseTickets.caseId))
+        .innerJoin(reservations, eq(reservations.id, cases.reservationId))
+        .where(and(eq(caseTickets.ticketId, id), eq(reservations.unitId, unitId)))
+        .limit(1);
+      if (!unit) throw new HTTPException(404);
+      // A miss is committed so the lockout counts it; a spent step is refused like a wrong code.
+      if (!(await freshTotp(tx, session, code))) return undefined;
+      return guest.unitKeyBox(unit.id, tx);
+    });
+    if (keyBoxCode === undefined) {
+      c.set("securityEvent", "auth.mfa_failed");
+      return c.json({ error: "invalid_factor" }, 401);
+    }
+    if (keyBoxCode === null) throw new HTTPException(404);
+    c.set("securityEvent", "keybox.released");
+    return c.json({ keyBoxCode, expiresInSeconds: keyBoxSeconds });
   });
 
   app.get("/ops/stream", async (c) => {

@@ -42,6 +42,8 @@ export interface GuestAccess {
     binding: Pick<Binding, "subject" | "sessionId" | "phone" | "channel">,
     tx: Transaction,
   ): Promise<string | null | undefined>;
+  // The same key-box source for a staff release, looked up by unit. Null when none is on file.
+  unitKeyBox(unitId: string, tx: Transaction): Promise<string | null>;
 }
 export type ApiEnvironment = VoiceEnvironment & RouteEnv;
 interface Config {
@@ -122,20 +124,22 @@ export function createApp(config: Config) {
       }
       return;
     }
-    const event = route.startsWith("/api/")
-      ? "api.request"
-      : status === 429
-        ? route === "/auth/login"
-          ? "auth.login_rate_limited"
-          : "auth.sms_cap_reached"
-        : route === "/auth/login" && status === 401
-          ? "auth.login_failed"
-          : status === 401 &&
-              (route.includes("/verify") ||
-                route.includes("/change/") ||
-                route.endsWith("/confirm"))
-            ? "auth.mfa_failed"
-            : "auth.request";
+    const event =
+      c.get("securityEvent") ??
+      (route.startsWith("/api/")
+        ? "api.request"
+        : status === 429
+          ? route === "/auth/login"
+            ? "auth.login_rate_limited"
+            : "auth.sms_cap_reached"
+          : route === "/auth/login" && status === 401
+            ? "auth.login_failed"
+            : status === 401 &&
+                (route.includes("/verify") ||
+                  route.includes("/change/") ||
+                  route.endsWith("/confirm"))
+              ? "auth.mfa_failed"
+              : "auth.request");
     console.info(
       JSON.stringify({
         userId: c.get("userId"),
@@ -364,7 +368,13 @@ export function createApp(config: Config) {
   });
   app.route(
     "/api",
-    caseRoutes({ db, guest: config.guest, writer: config.caseEventWriter, cookie }),
+    caseRoutes({
+      db,
+      guest: config.guest,
+      writer: config.caseEventWriter,
+      cookie,
+      freshTotp: staff.oldFactor,
+    }),
   );
   return app;
 }

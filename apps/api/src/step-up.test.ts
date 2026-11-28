@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { randomBytes, randomUUID } from "node:crypto";
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
@@ -311,4 +311,112 @@ test("an expired guest token gets neither the phone hint nor a code", async () =
   expect((await request("/guest/step-up", { token: a.token })).status).toBe(401);
   expect((await request("/guest/step-up/start", { token: a.token, data: {} })).status).toBe(401);
   expect(sent.length).toBe(count);
+});
+
+async function assignedTicket(assignee: { userId: string; cookie: string }) {
+  const { a, b, buildingId } = await seedDemo(db, phonePair());
+  const report = await request("/api/guest/cases", {
+    token: a.token,
+    data: { message: "No hot water" },
+  });
+  expect(report.status).toBe(201);
+  const ticket = await db.query.tickets.findFirst({
+    where: eq(schema.tickets.buildingId, buildingId),
+  });
+  if (!ticket) throw new Error("Expected a ticket for the report");
+  const assignment = await request("/api/ops/tickets/" + ticket.id + "/assignment", {
+    cookie: assignee.cookie,
+    data: { assigneeId: assignee.userId },
+  });
+  expect(assignment.status).toBe(200);
+  const unitOf = async (id: string) =>
+    z
+      .uuid()
+      .parse(
+        (await db.query.reservations.findFirst({ where: eq(schema.reservations.id, id) }))?.unitId,
+      );
+  return {
+    path: "/api/tech/tickets/" + ticket.id + "/key-box",
+    ticketId: ticket.id,
+    unitId: await unitOf(a.id),
+    otherUnitId: await unitOf(b.id),
+  };
+}
+
+test("the assigned technician releases the key-box code with a fresh TOTP and the log omits it", async () => {
+  const tech = await enrolled();
+  const job = await assignedTicket(tech);
+  const log = spyOn(console, "info");
+  try {
+    const released = await request(job.path, {
+      cookie: tech.cookie,
+      data: { unitId: job.unitId, code: await tech.otp.totp() },
+    });
+    expect(released.status).toBe(200);
+    expect(await released.json()).toEqual({ keyBoxCode: demoBox, expiresInSeconds: 60 });
+    const lines = log.mock.calls.map(([line]) => z.string().parse(line));
+    for (const line of lines) expect(line).not.toContain(demoBox);
+    const events = lines.map((line) => z.record(z.string(), z.unknown()).parse(JSON.parse(line)));
+    const release = events.find(({ event }) => event === "keybox.released");
+    expect(release).toEqual({
+      event: "keybox.released",
+      userId: tech.userId,
+      ticket_id: job.ticketId,
+      route: "/api/tech/tickets/:id/key-box",
+      status: 200,
+      duration_ms: expect.any(Number),
+    });
+  } finally {
+    log.mockRestore();
+  }
+});
+
+test("a TOTP step spent on sign-in or a release cannot release the key box again", async () => {
+  const tech = await enrolled();
+  const job = await assignedTicket(tech);
+  const pending = (await login(tech.email)).cookie;
+  const spent = await tech.otp.totp();
+  expect(
+    (await request("/auth/verify/totp", { cookie: pending, data: { code: spent } })).status,
+  ).toBe(200);
+  const release = (code: string) =>
+    request(job.path, { cookie: tech.cookie, data: { unitId: job.unitId, code } });
+  const log = spyOn(console, "info");
+  try {
+    const replayed = await release(spent);
+    expect(replayed.status).toBe(401);
+    const events = log.mock.calls.map(([line]) => JSON.parse(z.string().parse(line)));
+    expect(events).toContainEqual(
+      expect.objectContaining({ event: "auth.mfa_failed", ticket_id: job.ticketId, status: 401 }),
+    );
+  } finally {
+    log.mockRestore();
+  }
+  const fresh = await tech.otp.hotp(step() + 1);
+  expect((await release(fresh)).status).toBe(200);
+  expect((await release(fresh)).status).toBe(401);
+});
+
+test("only the assignee with a full session can release, and only for a unit on the ticket", async () => {
+  const tech = await enrolled();
+  const job = await assignedTicket(tech);
+  const stranger = await enrolled();
+  const data = { unitId: job.unitId, code: await stranger.otp.totp() };
+  expect((await request(job.path, { cookie: stranger.cookie, data })).status).toBe(403);
+  // The refused request did not spend the stranger's TOTP step.
+  const strangerPending = (await login(stranger.email)).cookie;
+  expect(
+    (await request("/auth/verify/totp", { cookie: strangerPending, data: { code: data.code } }))
+      .status,
+  ).toBe(200);
+  const techPending = (await login(tech.email)).cookie;
+  const code = await tech.otp.totp();
+  expect(
+    (await request(job.path, { cookie: techPending, data: { unitId: job.unitId, code } })).status,
+  ).toBe(403);
+  expect(
+    (await request(job.path, { cookie: tech.cookie, data: { unitId: job.otherUnitId, code } }))
+      .status,
+  ).toBe(404);
+  expect((await request(job.path, { data: { unitId: job.unitId, code } })).status).toBe(401);
 });

@@ -91,6 +91,9 @@ const app = createApp({
     async keyBox() {
       return "mock-box";
     },
+    async unitKeyBox() {
+      return null;
+    },
   },
 });
 const server = Bun.serve({ hostname: "127.0.0.1", port: 0, ...voiceServer(app) });
