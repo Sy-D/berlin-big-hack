@@ -107,6 +107,10 @@ describe("guest intake", () => {
     { kind: "page", team: "ops_lead" },
   ];
   const possibleEffects = [
+    {
+      kind: "guest_message",
+      text: "We received your report and marked it as urgent for our team. If anyone is in danger, move to a safe place and call 112.",
+    },
     { kind: "handover", team: "operations", priority: "urgent", reason: "Possible hazard mention" },
   ];
   const routineEffects = [{ kind: "guest_message", text: hotWaterExample.guest.ack }];
@@ -734,6 +738,38 @@ describe("ticket reconciliation", () => {
         event: { ...timer.event, at: 280 * minuteMs },
       }).effects,
     ).toMatchObject([{ kind: "escalation", ruleId: "hw.unresolved" }]);
+  });
+
+  test.each([
+    { lifecycle: "opening", start: 0 },
+    { lifecycle: "reopening", start: 120 * minuteMs },
+  ])("keeps separate acknowledgment deadlines after $lifecycle", ({ start }) => {
+    const first = {
+      id: "hw.ack30",
+      when: { name: "no_ack", minutes: 30 },
+      team: "ops_lead",
+    } as const;
+    const second = { ...first, id: "hw.ack90", when: { ...first.when, minutes: 90 } };
+    const playbook = playbookSchema.parse({ ...hotWaterExample, escalate: [first, second] });
+    const ticket = {
+      ...firstReport.ticket,
+      openedAt: 0,
+      ackStartedAt: start,
+      ackDueAt: start + 30 * minuteMs,
+    };
+    const state = caseStateSchema.parse({ ...turn.state, reportedAt: 0, ticket });
+    const effectsAt = (minutes: number, escalatedRuleIds: string[] = []) =>
+      evaluate({
+        playbook,
+        state: { ...state, escalatedRuleIds },
+        event: { kind: "timer", id: "timer", at: start + minutes * minuteMs },
+      }).effects;
+
+    expect(effectsAt(29)).toEqual([]);
+    expect(effectsAt(31, [first.id])).toEqual([]);
+    expect(effectsAt(30)).toMatchObject([{ kind: "escalation", ruleId: first.id }]);
+    expect(effectsAt(89, [first.id])).toEqual([]);
+    expect(effectsAt(90, [first.id])).toMatchObject([{ kind: "escalation", ruleId: second.id }]);
   });
 
   test("rejects acknowledged tickets with no acknowledgment time", () => {

@@ -78,7 +78,6 @@ jobs:
           no-cache: true
       - run: bun install --frozen-lockfile
       - run: bun test
-      - run: bun run --filter @spare-key/api build
       - run: bun run --filter @spare-key/api test:built
 
   web:
