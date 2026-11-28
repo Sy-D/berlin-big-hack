@@ -6,7 +6,20 @@ resource "google_storage_bucket" "state" {
   uniform_bucket_level_access = true
   public_access_prevention    = "enforced"
   versioning { enabled = true }
+  logging { log_bucket = google_storage_bucket.state_access_logs.name }
   lifecycle { prevent_destroy = true }
+}
+resource "google_storage_bucket" "state_access_logs" {
+  name                        = "${var.bucket}-access-logs"
+  location                    = var.region
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+  versioning { enabled = true }
+  lifecycle_rule {
+    condition { age = 90 }
+    action { type = "Delete" }
+  }
+  logging { log_bucket = "${var.bucket}-access-logs" }
 }
 resource "google_project_service" "api" {
   for_each           = toset(["cloudresourcemanager", "compute", "servicenetworking", "sqladmin", "artifactregistry", "containerscanning", "containeranalysis", "secretmanager", "logging", "monitoring", "iam", "iamcredentials", "sts", "iap", "aiplatform", "billingbudgets", "oslogin", "securitycenter"])

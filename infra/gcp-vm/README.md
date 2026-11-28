@@ -92,20 +92,20 @@ Confirm HTTP redirects, the HTTPS certificate, response headers, the method limi
 
 ## Controls and evidence
 
-| Control | Implementation | Standard or guidance |
-| --- | --- | --- |
-| Default-deny private ingress, IAP-only administration, NAT, flow logs | network.tf, hosts.tf | CIS Google Cloud Foundations Benchmark, Networking and VMs |
-| TLS 1.2+, managed cert, WAF SQLi/XSS/LFI/RCE rules, throttle 1000 requests per IP per minute | edge.tf | OWASP ASVS communications and validation |
-| Shielded Boot, OS Login 2FA, sshd allowlist, audit rules, automatic security updates | hosts.tf, host/common.sh | NIST SP 800-53 IA-2, AU-2, SI-2 |
-| Wazuh enrollment limited to the app IP, host monitoring, IAP-only dashboard | host/manager.sh.tftpl, host/app.sh.tftpl | BSI IT-Grundschutz DER.1 |
-| Loopback publication, remapped namespaces, read-only root, restricted methods and headers | host/app.sh.tftpl, host/Caddyfile | OWASP ASVS configuration |
-| Encrypted state and saved plans, private versioned bucket, short-lived CI federation | versions.tf, bootstrap/, federation/ | NIST SP 800-53 SC-28, AC-6 |
-| Per-secret IAM, repository-scoped image pull/publish, managed vulnerability scanning | data.tf, bootstrap/main.tf | NIST SP 800-53 AC-6, RA-5 |
-| Private PostgreSQL, encrypted connections, IAM login, backups, PITR, deletion guards | data.tf | CIS Google Cloud Foundations Benchmark, Cloud SQL |
-| Auth/audit/journal collection, 90-day security log copy, six counters and alerts, budget | observability.tf, host/common.sh | NIST SP 800-53 AU-6, AU-11 |
-| Optional project policies for OS Login, Shielded VMs, external IPs, SA keys and public SQL | org-policy/ | CIS Google Cloud Foundations Benchmark, IAM and Networking |
+| Control                                                                                      | Implementation                           | Standard or guidance                                       |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------- | ---------------------------------------------------------- |
+| Default-deny private ingress, IAP-only administration, NAT, flow logs                        | network.tf, hosts.tf                     | CIS Google Cloud Foundations Benchmark, Networking and VMs |
+| TLS 1.2+, managed cert, WAF SQLi/XSS/LFI/RCE rules, throttle 1000 requests per IP per minute | edge.tf                                  | OWASP ASVS communications and validation                   |
+| Shielded Boot, OS Login 2FA, sshd allowlist, audit rules, automatic security updates         | hosts.tf, host/common.sh                 | NIST SP 800-53 IA-2, AU-2, SI-2                            |
+| Wazuh enrollment limited to the app IP, host monitoring, IAP-only dashboard                  | host/manager.sh.tftpl, host/app.sh.tftpl | BSI IT-Grundschutz DER.1                                   |
+| Loopback publication, remapped namespaces, read-only root, restricted methods and headers    | host/app.sh.tftpl, host/Caddyfile        | OWASP ASVS configuration                                   |
+| Encrypted state and saved plans, private versioned bucket, short-lived CI federation         | versions.tf, bootstrap/, federation/     | NIST SP 800-53 SC-28, AC-6                                 |
+| Per-secret IAM, repository-scoped image pull/publish, managed vulnerability scanning         | data.tf, bootstrap/main.tf               | NIST SP 800-53 AC-6, RA-5                                  |
+| Private PostgreSQL, encrypted connections, IAM login, backups, PITR, deletion guards         | data.tf                                  | CIS Google Cloud Foundations Benchmark, Cloud SQL          |
+| Auth/audit/journal collection, 90-day security log copy, six counters and alerts, budget     | observability.tf, host/common.sh         | NIST SP 800-53 AU-6, AU-11                                 |
+| Optional project policies for OS Login, Shielded VMs, external IPs, SA keys and public SQL   | org-policy/                              | CIS Google Cloud Foundations Benchmark, IAM and Networking |
 
-Cloud SQL manages PostgreSQL's `pg_hba.conf`. The equivalent controls here are a private address with no authorized networks, ENCRYPTED_ONLY transport, named IAM users and database grants. Require server verification or use a connector for authenticated TLS. There is no per-role client CIDR rule. The app and migrator use separate service accounts. The optional project policies require org-policy permissions and a compatible organization hierarchy. Review their effect on existing resources before enabling them.
+Cloud SQL manages PostgreSQL's `pg_hba.conf`. The equivalent controls here are a private address with no authorized networks, `TRUSTED_CLIENT_CERTIFICATE_REQUIRED` transport (only the Cloud SQL connector or Auth Proxy, which present client certificates, can connect, so administrative sessions also go through the Auth Proxy), named IAM users and database grants. There is no per-role client CIDR rule. The app and migrator use separate service accounts. The optional project policies require org-policy permissions and a compatible organization hierarchy. Review their effect on existing resources before enabling them.
 
 References include the [CIS Google Cloud benchmarks](https://www.cisecurity.org/benchmark/google_cloud_computing_platform), [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/), [NIST SP 800-53](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final), and [BSI IT-Grundschutz](https://www.bsi.bund.de/EN/Topics/ITGrundschutz/itgrundschutz_node.html).
 
