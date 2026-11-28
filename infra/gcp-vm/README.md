@@ -138,7 +138,30 @@ Use the lab example for the stack and set `iam_mode = "lab"` in **both** stack a
 
 **Switch to full mode.** Obtain project IAM and WIF administration, billing-account budget access and the verified channel. Organization policy management additionally needs the appropriate hierarchy and roles. Apply bootstrap with `iam_mode = "full"`, then provision the federation root as in step 3. Set the stack to `iam_mode = "full"` with the federation release email and billing account. For an empty database follow step 7 after applying the reviewed plan.
 
-For an existing lab database, schedule a maintenance window and verify a backup. Stop app and migration traffic and disable login for both lab roles as postgres before cutover. Apply the full stack, grant database access to the IAM users, transfer ownership of the existing app schema and objects from `lab_migrator` to the IAM migrator, and set its default privileges using step 7 (omit CREATE SCHEMA for an existing schema). For existing objects, run `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"runtime"` and `GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO :"runtime"` with the IAM runtime role as the psql variable. Revoke the old users' grants/default privileges and remove the abandoned password users after checking their dependencies. Switch the application to private IAM database authentication, restart the hosts to consume updated metadata, and verify SQL, private image pulls, IAP, Wazuh and alert delivery before resuming traffic. The mode switch changes infrastructure grants and identities; PostgreSQL object ownership requires a database administrator.
+For an existing lab database, schedule a maintenance window and verify a backup. Stop app and migration traffic and disable login for both lab roles as postgres before cutover. Apply the full stack to provision the IAM users. Connect to database `app` as `postgres` with psql variables `runtime=gce-app@$PROJECT.iam` and `migrator=gce-migrator@$PROJECT.iam`, substituting the project ID. The following transaction assumes the dedicated `lab_migrator` owns only this application's objects and neither role membership below was previously granted to `postgres`. Check ownership of shared objects (databases and tablespaces) first because `REASSIGN OWNED` also transfers those.
+
+```sql
+BEGIN;
+GRANT lab_migrator, :"migrator" TO postgres;
+REVOKE ALL ON DATABASE app FROM PUBLIC;
+GRANT CONNECT ON DATABASE app TO :"runtime", :"migrator";
+GRANT CREATE ON DATABASE app TO :"migrator";
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE, CREATE ON SCHEMA public TO :"migrator";
+GRANT USAGE ON SCHEMA public TO :"runtime";
+-- Transfer the public application objects, drizzle schema, ledger and ledger sequence.
+REASSIGN OWNED BY lab_migrator TO :"migrator";
+SET LOCAL ROLE :"migrator";
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"runtime";
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO :"runtime";
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"runtime";
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE ON SEQUENCES TO :"runtime";
+RESET ROLE;
+REVOKE lab_migrator, :"migrator" FROM postgres;
+COMMIT;
+```
+
+Run the repository migrations as the IAM migrator and verify the IAM runtime can read and write application rows and cannot create tables in `public`. Revoke the old users' grants/default privileges and remove the abandoned password users after checking their dependencies. Switch the application to private IAM database authentication, restart the hosts to consume updated metadata, and verify SQL, private image pulls, IAP, Wazuh and alert delivery before resuming traffic. The mode switch changes infrastructure grants and identities; PostgreSQL object ownership requires a database administrator.
 
 ## Controls and evidence
 
