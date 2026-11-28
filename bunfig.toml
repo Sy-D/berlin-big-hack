@@ -1,0 +1,10 @@
+[install]
+exact = true
+# The project baseline sets a three-day delay for new resolutions.
+# nosemgrep: package_managers.bun.bun-missing-minimum-release-age.bun-missing-minimum-release-age
+minimumReleaseAge = 259200
+
+[run]
+# Run package scripts and their bin shebangs under Bun, so the TypeScript Oxlint plugin
+# never depends on the runner's Node version.
+bun = true
