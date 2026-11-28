@@ -155,6 +155,7 @@ describe("guest intake", () => {
     "Smoke is filling the room",
     "I can smell gas coming from the stove",
     "The toaster caught fire in the kitchen",
+    "The fire alarm keeps going off and the hallway is smoky",
     "The kettle is on fire",
     "Flames are shooting out of the oven",
     "Thick smoke is coming out of the oven",
@@ -211,6 +212,7 @@ describe("guest intake", () => {
     "A ceiling alarm in the corridor keeps chirping every minute",
     "Can we switch off the gas valve if we are not cooking?",
     "Can I leave drinking water near the bedside lamp?",
+    "There's a puddle spreading under the fridge and it's near the plug",
     "The water in a glass near the bedside lamp is mine",
     "Does the apartment have a fire blanket or first aid kit?",
   ])("hands over urgently and blocks triage for %s", (message) => {

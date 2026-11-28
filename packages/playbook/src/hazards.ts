@@ -14,8 +14,14 @@ const strongHazards = [
 ];
 const activeCoAlarm =
   /\b(?:co|carbon\s+monoxide)\s+(?:alarms?|detectors?)\s+(?:(?:is|are|has|have|been|was|were|just|still|suddenly|started|keeps?|won['’]t\s+stop)\s+)*(?:go(?:es|ing)\s+off|went\s+off|sound(?:s|ed|ing)?|ring(?:s|ing)?|rang|beep(?:s|ed|ing)?|blar(?:es|ed|ing)|woke)\b/iu;
+const smokeOrFireAlarmWithSmoke =
+  /\b(?:smoke|fire)\s+alarms?\b[^.!?;]*\b(?:going\s+off|goes\s+off|went\s+off|sound(?:s|ing)?|ring(?:s|ing)?|beep(?:s|ing)?)\b[^.!?;]*\b(?:smok(?:e|y)|fire|flames?|burning)\b(?<!\bno\s+(?:smoke|fire))/iu;
 const alarmMaintenance = /\b(?:batter(?:y|ies)|maintenance|test(?:s|ed|ing)?)\b/iu;
 const liquid = /\b(?:water|rain(?:water)?|liquid)\b/iu;
+const standingWater =
+  /\b(?:puddles?|pools?\s+of\s+water|standing\s+water|soaked\s+(?:carpet|floor))\b/iu;
+const electricalNear =
+  /\b(?:plugs?|sockets?|outlets?|cables?|extension(?:\s+leads?|\s+cords?)?|power\s+strips?|fuse\s*box)\b/iu;
 const intrusion =
   /\b(?:com(?:es?|ing)\s+(?:in(?:\s+through)?|through|out(?:\s+of)?|from)|drip(?:s|ping)?|leak(?:s|ing)?|pour(?:s|ing)?|gush(?:es|ing)?|(?:run(?:s|ning)?|flow(?:s|ing)?)\s+(?:down|from|through|out(?:\s+of)?)|seep(?:s|ing)?|flood(?:s|ing)?)\b/giu;
 const buildingElement =
@@ -69,6 +75,7 @@ export function hazardLevel(message: string, modelHazard: HazardLevel | undefine
       .some(
         (clause) =>
           (activeCoAlarm.test(clause) && !alarmMaintenance.test(clause)) ||
+          (smokeOrFireAlarmWithSmoke.test(clause) && !alarmMaintenance.test(clause)) ||
           hasStrongWaterHazard(clause),
       )
   ) {
@@ -87,7 +94,8 @@ export function hazardLevel(message: string, modelHazard: HazardLevel | undefine
   const hasWaterIssue = waterIssue.test(normalized);
   if (
     (hasLiquid && (hasBuildingElement || normalized.search(intrusion) !== -1 || hasWaterIssue)) ||
-    (hasWaterIssue && (hasBuildingElement || intrusionLocation.test(normalized)))
+    (hasWaterIssue && (hasBuildingElement || intrusionLocation.test(normalized))) ||
+    (standingWater.test(normalized) && (electricalNear.test(normalized) || hasBuildingElement))
   ) {
     return "possible";
   }
