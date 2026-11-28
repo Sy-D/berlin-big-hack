@@ -324,6 +324,38 @@ test("changing a password requires the current password", async () => {
   expect((await protectedRoute(full)).status).toBe(401);
   expect((await post("/auth/login", { email, password: body.password })).status).toBe(200);
 });
+test("a locked account cannot change its password even with valid factors", async () => {
+  const full = sessionCookie(await post("/auth/verify/backup", { code: backup }, await login()));
+  const user = await db.query.user.findFirst({ where: eq(schema.user.email, email) });
+  if (!user) throw new Error("Missing staff user");
+  await db
+    .update(schema.twoFactor)
+    .set({ lockedUntil: new Date(Date.now() + 60000) })
+    .where(eq(schema.twoFactor.userId, user.id));
+  const body = {
+    oldCode: await otp.totp(),
+    currentPassword: password,
+    password: randomBytes(24).toString("hex"),
+  };
+  const res = await post("/auth/change/password", body, full);
+  expect(res.status).toBe(401);
+  expect(await res.json()).toEqual({ error: "invalid_factor" });
+  expect((await protectedRoute(full)).status).toBe(200);
+  expect((await post("/auth/login", { email, password: body.password })).status).toBe(401);
+  expect((await post("/auth/login", { email, password })).status).toBe(200);
+});
+test("logout revokes only the current session and clears its cookie", async () => {
+  const signIn = async () =>
+    sessionCookie(await post("/auth/verify/totp", { code: await otp.totp() }, await login()));
+  const current = sessionCookie(await post("/auth/verify/backup", { code: backup }, await login()));
+  const other = await signIn();
+  const res = await post("/auth/logout", {}, current);
+  expect(res.status).toBe(204);
+  expect(res.headers.get("set-cookie")).toMatch(/^__Host-sparekey=;.*Max-Age=0/);
+  expect((await protectedRoute(current)).status).toBe(401);
+  expect((await post("/auth/logout", {}, current)).status).toBe(401);
+  expect((await protectedRoute(other)).status).toBe(200);
+});
 test("a TOTP step authorizes one operation across sessions", async () => {
   const sessions = await Promise.all([login(), login()]);
   const code = await otp.totp();
