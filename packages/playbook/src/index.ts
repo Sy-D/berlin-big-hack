@@ -10,3 +10,5 @@ export { predicateSchema } from "./predicates.js";
 export type { Predicate } from "./predicates.js";
 export { publish, replay } from "./publish.js";
 export type { Turn } from "./reconcile.js";
+
+export { hotWaterExample } from "./examples.js";

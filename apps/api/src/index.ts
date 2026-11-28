@@ -1,18 +1,49 @@
-import { createGradiumVoiceAdapter } from "@spare-key/integrations";
+import {
+  createClickHouseCaseEventWriter,
+  createGradiumVoiceAdapter,
+} from "@spare-key/integrations";
+import { reservationAccess } from "./reservations";
+import { startCaseTimers } from "./case-timer";
 import { connect } from "@spare-key/db";
 import { configSchema } from "./config";
 import { createApp } from "./app";
 import { vonage } from "./verify";
 import { voiceServer } from "./voice";
 const config = configSchema.parse(process.env);
+const db = connect(config.DATABASE_URL);
+
+function analytics() {
+  if (!process.env.CLICKHOUSE_URL) return undefined;
+  try {
+    return createClickHouseCaseEventWriter();
+  } catch {
+    console.info(JSON.stringify({ event: "clickhouse.configuration", status: "error" }));
+  }
+}
+const caseEventWriter = analytics();
+if (import.meta.main) {
+  startCaseTimers(db, caseEventWriter);
+  process.once("SIGTERM", async () => {
+    try {
+      await caseEventWriter?.close();
+    } catch {
+      console.info(JSON.stringify({ event: "clickhouse.close", status: "error" }));
+      process.exitCode = 1;
+    }
+    process.exit();
+  });
+}
+
 const voice =
   process.env.GRADIUM_API_KEY === undefined
     ? undefined
     : createGradiumVoiceAdapter(process.env, () => {});
+
 const server = voiceServer(
   createApp({
     ...(voice && { voice }),
-    db: connect(config.DATABASE_URL),
+    db,
+    caseEventWriter,
     origin: config.AUTH_ORIGIN,
     secret: config.AUTH_SECRET,
     edgeHeader: config.EDGE_IP_HEADER,
@@ -24,12 +55,7 @@ const server = voiceServer(
       global: config.SMS_GLOBAL_CAP,
     },
     provider: vonage(config.VONAGE_APPLICATION_ID, config.VONAGE_PRIVATE_KEY),
-    guest: {
-      resolve: async () => null,
-      keyBox: async () => {
-        throw new Error("Reservation store unavailable");
-      },
-    },
+    guest: reservationAccess(db, config.DEMO_KEY_BOX_CODE),
   }),
 );
 export default { ...server, hostname: config.API_HOST };

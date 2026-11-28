@@ -1,4 +1,8 @@
-export { caseEventSchema, createClickHouseCaseEventWriter } from "./clickhouse.js";
+export {
+  caseEventCitySchema,
+  caseEventSchema,
+  createClickHouseCaseEventWriter,
+} from "./clickhouse.js";
 export type { CaseEvent, CaseEventWriter } from "./clickhouse.js";
 export { createVertexStructuredGenerator, sourceLinkSchema } from "./gemini.js";
 export type { StructuredGenerator, StructuredRequest } from "./gemini.js";

@@ -238,7 +238,7 @@ const hotWater: Playbook = {
             kind: "guest_message",
             ...reportCause,
             because: "Guest reported a possible immediate safety hazard.",
-            text: "Move to a safe place if you can. If anyone is in immediate danger, call local emergency services. We are alerting our on-call team.",
+            text: "Move to a safe place if you can. If anyone is in danger, call 112 now and do not wait for our reply. Your report is marked as an emergency for our team.",
           },
           {
             kind: "page",

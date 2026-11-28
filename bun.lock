@@ -19,6 +19,7 @@
         "@better-auth/utils": "0.5.1",
         "@spare-key/db": "workspace:*",
         "@spare-key/integrations": "workspace:*",
+        "@spare-key/playbook": "workspace:*",
         "@vonage/verify2": "1.23.1",
         "better-auth": "1.7.28",
         "hono": "4.13.22",

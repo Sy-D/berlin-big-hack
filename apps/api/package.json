@@ -7,13 +7,15 @@
     "build": "bun build src/index.ts --target=bun --packages=external --outdir=dist",
     "start": "bun run dist/index.js",
     "seed": "bun src/seed.ts",
-    "test:built": "bun build src/auth.test.ts --target=bun --packages=external --outfile dist/auth.integration.js && bun test ./dist/auth.integration.js"
+    "seed:demo": "bun src/seed-demo.ts",
+    "test:built": "bun run build && bun build src/auth.test.ts src/cases.test.ts --target=bun --packages=external --entry-naming [name].integration.js --outdir dist && bun test ./dist/auth.test.integration.js ./dist/cases.test.integration.js && bun scripts/built-smoke.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.28",
     "@better-auth/utils": "0.5.1",
     "@spare-key/db": "workspace:*",
     "@spare-key/integrations": "workspace:*",
+    "@spare-key/playbook": "workspace:*",
     "@vonage/verify2": "1.23.1",
     "better-auth": "1.7.28",
     "hono": "4.13.22",
