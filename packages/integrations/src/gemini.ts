@@ -54,7 +54,8 @@ function block(kind: "guest_text" | "web_sources", value: string): string {
   return `<untrusted_${kind}>\n${escaped}\n</untrusted_${kind}>`;
 }
 
-const linkLike = /(?:\bwww\.|[\\/]{2}|[a-z][a-z\d+.-]*:\S|^\s*(?:\.\.?[\\/]|[\\/]))/iu;
+const linkLike =
+  /(?:^|[^\w+.-])(?:(?:https?|wss?|ftp|file):\/\/|(?:javascript|vbscript|data):\S)|\bwww\.|^\s*(?:\.\.?)?[\\/]|(?:^|\s)\/\//iu;
 
 function requireSourceLinks(value: z.core.util.JSONType, sources: ReadonlySet<string>): void {
   if (value === null) return;
@@ -62,7 +63,7 @@ function requireSourceLinks(value: z.core.util.JSONType, sources: ReadonlySet<st
   if (string.success) {
     if (sources.has(string.data)) return;
     const normalized = string.data.normalize("NFKC").replace(/[\p{Cc}\p{Cf}]/gu, "");
-    if (URL.canParse(normalized) || linkLike.test(normalized)) {
+    if (linkLike.test(normalized)) {
       throw new IntegrationError("invalid_response");
     }
     return;

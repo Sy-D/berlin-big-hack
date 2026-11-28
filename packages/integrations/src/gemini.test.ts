@@ -88,6 +88,49 @@ test("Vertex rejects URLs absent from the HTTPS allowlist", async () => {
   await assert.rejects(fake.generate({ ...request, sources: [] }), { code: "invalid_response" });
 });
 
+const prose = [
+  "2026-11-28T12:30:00Z",
+  "2026-11-28T14:00:00Z",
+  "The boiler stopped at 12:30.",
+  "Error:F28",
+  "Fehlercode:E4",
+  "lookup:web",
+  "Note: call us",
+  "Hinweis: Bitte melden Sie sich.",
+  "Data: 3 cases",
+  "File: heater manual",
+  "Tel: call reception",
+  "update_data:x",
+  "Reset the boiler.",
+  "The pressure is 1.5 bar.",
+  "Check the heater (step 2).",
+];
+
+const links = [
+  "https://elsewhere.example/",
+  "See http://elsewhere.example/.",
+  "wss://elsewhere.example/",
+  "ftp://elsewhere.example/",
+  "JavaScript:alert(1)",
+  "data:text/plain,hello",
+  "www.elsewhere.example",
+  "//elsewhere.example/",
+  "/admin",
+  "../admin",
+];
+
+test("Vertex distinguishes ordinary prose from unsupplied links", async () => {
+  const proseRequest = { ...request, schema: z.string() };
+  for (const value of prose) {
+    const generator = fakeStructuredGenerator(async () => JSON.stringify(value));
+    assert.equal(await generator.generate(proseRequest), value, value);
+  }
+  for (const value of links) {
+    const generator = fakeStructuredGenerator(async () => JSON.stringify(value));
+    await assert.rejects(generator.generate(proseRequest), { code: "invalid_response" }, value);
+  }
+});
+
 test("Vertex applies its timeout across response generation and caps output bytes", async () => {
   const events: WideEvent[] = [];
   const slow = fakeStructuredGenerator(
