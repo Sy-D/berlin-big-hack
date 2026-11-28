@@ -5,8 +5,8 @@ download() {
   curl --fail --silent --show-error --location --retry 5 "$1" -o "$2"
   echo "$3  $2" | sha256sum -c -
 }
-apt-get -o Acquire::Retries=4 update
-apt-get -o Acquire::Retries=4 install -y auditd rsyslog ufw unattended-upgrades curl gnupg jq
+apt-get -o DPkg::Lock::Timeout=600 -o Acquire::Retries=4 update
+apt-get -o DPkg::Lock::Timeout=600 -o Acquire::Retries=4 install -y auditd rsyslog ufw unattended-upgrades curl gnupg jq
 systemctl enable --now rsyslog auditd
 touch /var/log/auth.log
 kex=curve25519-sha256

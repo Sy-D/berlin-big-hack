@@ -1,4 +1,4 @@
-apt-get install -y docker.io caddy
+apt-get -o DPkg::Lock::Timeout=600 install -y docker.io caddy
 for range in 35.191.0.0/16 130.211.0.0/22; do
   ufw allow from "$range" to any port 8080 proto tcp
 done
@@ -52,8 +52,8 @@ if ! dpkg-query -W wazuh-agent >/dev/null 2>&1; then
   download https://packages.wazuh.com/key/GPG-KEY-WAZUH /run/wazuh.asc a378ca8dfa6b72122df288f64a0cde54f1cbfa3db9b43e6865cb73def35b5b17
   gpg --batch --yes --dearmor -o /usr/share/keyrings/wazuh.gpg /run/wazuh.asc
   echo 'deb [signed-by=/usr/share/keyrings/wazuh.gpg] https://packages.wazuh.com/4.x/apt/ stable main' >/etc/apt/sources.list.d/wazuh.list
-  apt-get update
-  WAZUH_MANAGER='${manager_ip}' apt-get install -y 'wazuh-agent=4.14.11-1'
+  apt-get -o DPkg::Lock::Timeout=600 update
+  WAZUH_MANAGER='${manager_ip}' apt-get -o DPkg::Lock::Timeout=600 install -y 'wazuh-agent=4.14.11-1'
   apt-mark hold wazuh-agent
 fi
 python3 - <<'PYTHON'
