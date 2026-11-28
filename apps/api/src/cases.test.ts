@@ -169,20 +169,37 @@ async function tracker(token: string, id: string) {
   return projection.parse(await response.json());
 }
 
-async function waitForWidening(reader: ReadableStreamDefaultReader<Uint8Array>, id: string) {
+async function* streamFrames(reader: ReadableStreamDefaultReader<Uint8Array>) {
   const decoder = new TextDecoder();
-  const frames: string[] = [];
   let data = "";
   while (true) {
     const chunk = await reader.read();
-    if (chunk.done) throw new Error("Stream ended before scope widening");
+    if (chunk.done) return;
     data += decoder.decode(chunk.value, { stream: true });
     const complete = data.split("\n\n");
     data = complete.pop() ?? "";
-    frames.push(...complete);
-    if (complete.some((frame) => frame.includes("event: scope_widened") && frame.includes(id)))
-      return frames;
+    yield* complete;
   }
+}
+
+async function waitForWidening(reader: ReadableStreamDefaultReader<Uint8Array>, id: string) {
+  const frames: string[] = [];
+  for await (const frame of streamFrames(reader)) {
+    frames.push(frame);
+    if (frame.includes("event: scope_widened") && frame.includes(id)) return frames;
+  }
+  throw new Error("Stream ended before scope widening");
+}
+
+async function readBoardFrame(frames: AsyncGenerator<string>) {
+  for (let result = await frames.next(); !result.done; result = await frames.next()) {
+    const { value: frame } = result;
+    if (/^event: board$/m.test(frame)) {
+      const json = z.string().parse(frame.match(/^data: (.+)$/m)?.[1]);
+      return board.parse(JSON.parse(json));
+    }
+  }
+  throw new Error("Stream ended before the board frame");
 }
 
 test("two reservations share one widened ticket and confirm independently", async () => {
@@ -569,6 +586,44 @@ test("the seeded reservation binds Vonage step-up to its booked phone and accept
   expect((await request(verify, { token: a.token, data })).status).toBe(401);
 });
 
+test("key-box release requires a reservation link still valid after provider verification", async () => {
+  const { a } = await seedDemo(db, { ...phones, a: "+4915123456792" });
+  const app = createApp({
+    ...config,
+    provider: {
+      ...config.provider,
+      async check(id, code) {
+        const verified = await config.provider.check(id, code);
+        await db
+          .update(schema.reservations)
+          .set({ guestTokenExpiresAt: new Date(0) })
+          .where(eq(schema.reservations.id, a.id));
+        return verified;
+      },
+    },
+  });
+  const post = (path: string, data: z.core.util.JSONType) =>
+    app.request(origin + path, {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        Authorization: "Bearer " + a.token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+    });
+  const start = await post("/guest/step-up/start", {});
+  expect(start.status).toBe(200);
+  const { id } = z.object({ id: z.uuid() }).parse(await start.json());
+  const response = await post("/guest/verify/key-box", { id, code: verifyCode });
+  expect(response.status).toBe(401);
+  expect(await response.json()).toEqual({ error: "invalid_factor" });
+  expect(await db.query.challenge.findFirst({ where: eq(schema.challenge.id, id) })).toMatchObject({
+    active: false,
+    busy: false,
+  });
+});
+
 function upgradeGuestVoice(token: string) {
   const result = Promise.withResolvers<number | undefined>();
   const handshake = get(new URL("/api/voice/stt", server.url), {
@@ -736,15 +791,9 @@ test.each(["board", "stream"] as const)(
     const reader = route === "stream" ? reply.body?.getReader() : undefined;
     try {
       const payload = reader
-        ? JSON.parse(
-            z
-              .string()
-              .parse(
-                new TextDecoder().decode((await reader.read()).value).match(/^data: (.+)$/m)?.[1],
-              ),
-          )
-        : await reply.json();
-      expect(board.parse(payload).groups.operations.find(({ id }) => id === job.id)).toEqual(job);
+        ? await readBoardFrame(streamFrames(reader))
+        : board.parse(await reply.json());
+      expect(payload.groups.operations.find(({ id }) => id === job.id)).toEqual(job);
     } finally {
       await reader?.cancel();
     }
@@ -753,18 +802,20 @@ test.each(["board", "stream"] as const)(
 
 test("an open board stream ends when its staff session is revoked", async () => {
   const token = await db.transaction((tx) => issue(tx, userId, "full"));
+  const signal = AbortSignal.timeout(4000);
   const stream = await request("/api/ops/stream", {
     cookie: "__Host-sparekey=" + token,
-    signal: AbortSignal.timeout(4000),
+    signal,
   });
   expect(stream.status).toBe(200);
   const reader = stream.body?.getReader();
   if (!reader) throw new Error("Missing board stream");
   try {
-    const first = await reader.read();
-    expect(new TextDecoder().decode(first.value)).toContain("event: board");
+    const frames = streamFrames(reader);
+    await readBoardFrame(frames);
     await db.delete(schema.staffSession).where(eq(schema.staffSession.id, digest(token)));
-    expect((await reader.read()).done).toBe(true);
+    await Array.fromAsync(frames);
+    expect(signal.aborted).toBe(false);
   } finally {
     await reader.cancel();
   }

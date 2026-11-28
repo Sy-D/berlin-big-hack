@@ -30,7 +30,10 @@ const idInput = z.strictObject({ id: z.uuid() });
 const enrollment = z.strictObject({ phone: z.e164(), channel: z.enum(["sms", "whatsapp"]) });
 export interface GuestAccess {
   resolve(token: string): Promise<z.infer<typeof guestReservation> | null>;
-  keyBox(reservationId: string, tx: Transaction): Promise<string | null>;
+  keyBox(
+    binding: Pick<Binding, "subject" | "sessionId" | "phone" | "channel">,
+    tx: Transaction,
+  ): Promise<string | null | undefined>;
 }
 export type ApiEnvironment = VoiceEnvironment & RouteEnv;
 interface Config {
@@ -309,7 +312,7 @@ export function createApp(config: Config) {
     const finish = await verify.check(id, b, code);
     if (!finish) return c.json({ error: "invalid_factor" }, 401);
     const key = await db.transaction(async (tx) =>
-      (await finish(tx, b)) ? config.guest.keyBox(b.subject, tx) : undefined,
+      (await finish(tx, b)) ? config.guest.keyBox(b, tx) : undefined,
     );
     if (key === undefined) return c.json({ error: "invalid_factor" }, 401);
     if (key === null) throw new HTTPException(404);

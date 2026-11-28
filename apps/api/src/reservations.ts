@@ -44,12 +44,28 @@ export function reservationAccess(db: Database, demoKeyBoxCode?: string): GuestA
       });
       return row ? { reservationId: row.id, phone: row.phone, channel: row.channel } : null;
     },
-    async keyBox(reservationId, tx) {
+    async keyBox(binding, tx) {
+      const { reservations } = schema;
+      const booking = eq(reservations.id, z.uuid().parse(binding.subject));
+      // Lock first so the expiry is checked after any concurrent reservation edit completes.
+      const [locked] = await tx
+        .select({ id: reservations.id })
+        .from(reservations)
+        .where(booking)
+        .for("share");
+      if (!locked) return undefined;
       const row = await tx.query.reservations.findFirst({
         columns: { seed: true },
-        where: eq(schema.reservations.id, z.uuid().parse(reservationId)),
+        where: and(
+          booking,
+          eq(reservations.guestTokenHash, binding.sessionId),
+          eq(reservations.phone, binding.phone),
+          eq(reservations.channel, binding.channel),
+          gt(reservations.guestTokenExpiresAt, sql`clock_timestamp()`),
+        ),
       });
-      return row?.seed === "demo" ? (demoKeyBoxCode ?? null) : null;
+      if (!row) return undefined;
+      return row.seed === "demo" ? (demoKeyBoxCode ?? null) : null;
     },
   };
 }
