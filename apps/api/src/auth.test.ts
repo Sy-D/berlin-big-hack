@@ -27,6 +27,7 @@ let phone = "+4915123456789",
   cancels = 0,
   channel: Channel = "sms";
 let failStart = false;
+let failGuestResolve = false;
 let inspectLocks = false;
 async function assertUnlocked(id: string) {
   if (!inspectLocks) return;
@@ -77,6 +78,7 @@ const app = createApp({
   },
   guest: {
     async resolve(token) {
+      if (failGuestResolve) throw new Error("Reservation lookup failed");
       return ["a", "b"].includes(token)
         ? { reservationId: "reservation", phone, channel: "sms" }
         : null;
@@ -576,6 +578,29 @@ test("voice rejects an invalid reservation token even with a full staff session"
   expect(voice.wires.length).toBe(before);
 });
 
+test("voice logs the mode and error name for a failed upgrade", async () => {
+  const log = spyOn(console, "info");
+  failGuestResolve = true;
+  try {
+    const response = await voiceUpgrade("tts", {
+      "Sec-WebSocket-Protocol": guestProtocols.join(", "),
+    });
+    expect(response.status).toBe(500);
+    expect(log.mock.calls).toHaveLength(1);
+    expect(JSON.parse(z.string().parse(log.mock.calls[0]?.[0]))).toEqual({
+      event: "voice.upgrade_rejected",
+      route: "/api/voice/:mode",
+      mode: "tts",
+      status: 500,
+      error_name: "Error",
+      duration_ms: expect.any(Number),
+    });
+  } finally {
+    failGuestResolve = false;
+    log.mockRestore();
+  }
+});
+
 test("guest voice streams audio and transcript and reserves one slot across modes and tokens", async () => {
   const { socket, wire, closed } = await connectVoice("stt", guestProtocols);
   expect(socket.protocol).toBe(voiceProtocol);
@@ -665,6 +690,7 @@ test("voice closes expired sessions and sanitizes upstream failures", async () =
     expect(JSON.parse(z.string().parse(log.mock.calls[0]?.[0]))).toEqual({
       event: "voice.session",
       route: "/api/voice/:mode",
+      mode: "stt",
       user_id_hash: expect.stringMatching(/^[a-f0-9]{64}$/u),
       duration_ms: expect.any(Number),
       close_reason: "upstream_failure",

@@ -47,7 +47,7 @@ interface VoiceSocket {
 
 export type VoiceEnvironment = {
   Bindings: { upgradeVoice?: (data: VoiceSocket, headers: Headers) => boolean };
-  Variables: { voiceSubject: string; voiceUpgraded: boolean };
+  Variables: { voiceMode: z.infer<typeof voiceMode>; voiceSubject: string; voiceUpgraded: boolean };
 };
 
 export function voiceServer<E extends VoiceEnvironment>(app: Hono<E>) {
@@ -85,8 +85,10 @@ export async function upgradeVoice(
   adapter: VoiceAdapter | undefined,
   authenticate: (token: string | undefined) => Promise<string>,
 ): Promise<Response> {
-  const mode = voiceMode.safeParse(c.req.param("mode"));
-  if (!mode.success) return c.body(null, 404);
+  const parsedMode = voiceMode.safeParse(c.req.param("mode"));
+  if (!parsedMode.success) return c.body(null, 404);
+  const mode = parsedMode.data;
+  c.set("voiceMode", mode);
   if (c.req.method !== "GET" || !upgradeHeaders.safeParse(c.req.header()).success) {
     return c.body(null, 426, { Upgrade: "websocket" });
   }
@@ -114,6 +116,7 @@ export async function upgradeVoice(
       JSON.stringify({
         event: "voice.session",
         route: voiceRoute,
+        mode,
         user_id_hash: userId,
         duration_ms: Math.round(performance.now() - started),
         close_reason: reason,
@@ -126,7 +129,7 @@ export async function upgradeVoice(
   const result = adapter.open({
     userId,
     origin,
-    mode: mode.data,
+    mode,
     onEvent(event) {
       if (socket && socket.sendText(JSON.stringify(event)) !== 0) return true;
       browserReason = "backpressure";

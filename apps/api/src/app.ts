@@ -102,7 +102,9 @@ export function createApp(config: Config) {
           JSON.stringify({
             event: "voice.upgrade_rejected",
             route,
+            mode: c.get("voiceMode"),
             status,
+            error_name: status === 500 ? c.get("errorName") : undefined,
             user_id_hash: c.get("voiceSubject"),
             duration_ms: Math.round(performance.now() - start),
           }),
