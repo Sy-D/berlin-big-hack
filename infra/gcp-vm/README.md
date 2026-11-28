@@ -111,12 +111,34 @@ Use the lab example for the stack and set `iam_mode = "lab"` in **both** stack a
 
 1. Verify the default account exists and is enabled. Use IAM Policy Troubleshooter or ask an organizer to verify the operator can act as that account. Verify the account can write logs and metrics, connect to/get the SQL instance, pull the private repository and predict on Vertex AI. If any are absent, ask an organizer for the corresponding narrow grants before deploying. Secret-level IAM and the access-log bucket writer are managed by the stack. Keep state bucket access limited to platform operators.
 2. Have an organizer grant the operator `roles/iap.tunnelResourceAccessor` scoped to the target and destination port (22 on both hosts, 443 on the manager). Verify OS Login with 2FA through IAP; public SSH stays closed.
-3. Publish from the laptop using `gcloud auth configure-docker europe-west3-docker.pkg.dev`, push the release to the deployed repository, then set the digest-qualified image in the stack. The app host runs a pinned Auth Proxy using private IP and client certificates. The container receives its socket and a `DATABASE_URL` built from Secret Manager at each service start. Host root and Docker administrators can read these credentials.
-4. Bootstrap the database with the SQL grants in provisioning step 7, substituting `lab_app` and `lab_migrator` as the psql variables. Use the operator's vaulted postgres password. For migrations, connect over the private Auth Proxy as `lab_migrator` using a password prompt. Verify the runtime account can perform DML but cannot create tables or assume `cloudsqlsuperuser`. Rotate credentials with a reviewed plan replacing the corresponding `random_password.sql` resource, then restart the app service to load the latest version.
+3. Publish from the laptop using `gcloud auth configure-docker europe-west3-docker.pkg.dev`, push the release to the deployed repository, then set the digest-qualified image in the stack. The app host runs a pinned Auth Proxy using private IP and client certificates. The container receives its socket and a `DATABASE_URL` built from Secret Manager at each service start. Host root and Docker administrators can read these credentials. Docker persists the URL on the boot disk; rotate after snapshotting or decommissioning.
+4. Connect to database `app` through the private Auth Proxy as `postgres` using the operator's vaulted password. Run:
+
+   ```sql
+   BEGIN;
+   REVOKE ALL ON DATABASE app FROM PUBLIC;
+   GRANT CONNECT ON DATABASE app TO lab_app, lab_migrator;
+   GRANT CREATE ON DATABASE app TO lab_migrator;
+   REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+   GRANT USAGE, CREATE ON SCHEMA public TO lab_migrator;
+   GRANT USAGE ON SCHEMA public TO lab_app;
+   COMMIT;
+   ```
+
+   Reconnect to the same database as `lab_migrator` using its password prompt. Before running migrations, set the grants for objects this role creates:
+
+   ```sql
+   ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO lab_app;
+   ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE ON SEQUENCES TO lab_app;
+   ```
+
+   Run migrations as `lab_migrator` in schema `public`. Verify `lab_app` can read and write application rows but cannot create tables in `public`, create schemas or assume `cloudsqlsuperuser`. Rotate credentials with a reviewed plan replacing the corresponding `random_password.sql` resource, then restart the app service to load the latest version.
+
+5. After deploying the release, reboot the app host once. On the host, check the current boot with `journalctl -b -u google-startup-scripts.service` and confirm the startup script exited with status 0. Run `sudo docker inspect --format '{{.State.Running}} {{.Config.Image}}' gce-app` and confirm it reports `true` and the digest-qualified image from the release.
 
 **Switch to full mode.** Obtain project IAM and WIF administration, billing-account budget access and the verified channel. Organization policy management additionally needs the appropriate hierarchy and roles. Apply bootstrap with `iam_mode = "full"`, then provision the federation root as in step 3. Set the stack to `iam_mode = "full"` with the federation release email and billing account. For an empty database follow step 7 after applying the reviewed plan.
 
-For an existing lab database, schedule a maintenance window and verify a backup. Stop app and migration traffic and disable login for both lab roles as postgres before cutover. Apply the full stack, grant database access to the IAM users, transfer ownership of the existing app schema and objects from `lab_migrator` to the IAM migrator, and set its default privileges using step 7 (omit CREATE SCHEMA for an existing schema). Revoke the old users' grants/default privileges and remove the abandoned password users after checking their dependencies. Switch the application to private IAM database authentication, restart the hosts to consume updated metadata, and verify SQL, private image pulls, IAP, Wazuh and alert delivery before resuming traffic. The mode switch changes infrastructure grants and identities; PostgreSQL object ownership requires a database administrator.
+For an existing lab database, schedule a maintenance window and verify a backup. Stop app and migration traffic and disable login for both lab roles as postgres before cutover. Apply the full stack, grant database access to the IAM users, transfer ownership of the existing app schema and objects from `lab_migrator` to the IAM migrator, and set its default privileges using step 7 (omit CREATE SCHEMA for an existing schema). For existing objects, run `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"runtime"` and `GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO :"runtime"` with the IAM runtime role as the psql variable. Revoke the old users' grants/default privileges and remove the abandoned password users after checking their dependencies. Switch the application to private IAM database authentication, restart the hosts to consume updated metadata, and verify SQL, private image pulls, IAP, Wazuh and alert delivery before resuming traffic. The mode switch changes infrastructure grants and identities; PostgreSQL object ownership requires a database administrator.
 
 ## Controls and evidence
 

@@ -1,5 +1,6 @@
-download https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/v2.21.1/cloud-sql-proxy.linux.amd64 /usr/local/bin/cloud-sql-proxy 7efb25ab2f3ef77a2111ba548c8aa7ec53a2dacbc55158c362caefabb0e4ea4b
-chmod 0755 /usr/local/bin/cloud-sql-proxy
+download https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/v2.21.1/cloud-sql-proxy.linux.amd64 /usr/local/bin/.cloud-sql-proxy.new 7efb25ab2f3ef77a2111ba548c8aa7ec53a2dacbc55158c362caefabb0e4ea4b
+chmod 0755 /usr/local/bin/.cloud-sql-proxy.new
+mv -f /usr/local/bin/.cloud-sql-proxy.new /usr/local/bin/cloud-sql-proxy
 cat >/etc/systemd/system/gce-sql-proxy.service <<'UNIT'
 [Unit]
 Description=Private PostgreSQL proxy
@@ -10,6 +11,7 @@ Wants=network-online.target
 DynamicUser=true
 RuntimeDirectory=gce-sql
 RuntimeDirectoryPreserve=restart
+ExecStartPre=-/bin/rm -f /run/gce-sql/${connection}/.s.PGSQL.5432
 ExecStart=/usr/local/bin/cloud-sql-proxy --private-ip --unix-socket=/run/gce-sql ${connection}
 Restart=always
 RestartSec=5
