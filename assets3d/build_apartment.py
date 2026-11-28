@@ -49,9 +49,10 @@ DOOR_H = 2.1
 P = {
     "slab": ((0.42, 0.42, 0.42), 0.8, 0.0, 0.0),
     "oak": ((0.62, 0.45, 0.29), 0.6, 0.0, 0.0),
-    "tile": ((0.72, 0.76, 0.78), 0.4, 0.0, 0.0),
+    "tile": ((0.48, 0.55, 0.60), 0.4, 0.0, 0.0),
     "stone": ((0.55, 0.53, 0.50), 0.6, 0.0, 0.0),
-    "wall": ((0.86, 0.83, 0.78), 0.8, 0.0, 0.0),
+    # Mid-tone walls and a blue-grey tile keep white fixtures and highlights readable.
+    "wall": ((0.70, 0.67, 0.62), 0.8, 0.0, 0.0),
     "cap": ((0.16, 0.16, 0.17), 0.8, 0.0, 0.0),
     "glass": ((0.55, 0.70, 0.78), 0.08, 0.0, 0.0),
     "door": ((0.20, 0.28, 0.27), 0.5, 0.0, 0.0),
@@ -91,15 +92,13 @@ def m(name):
 # --------------------------------------------------------------------------- layer 1: shell
 def shell():
     coll = h.collection("Shell")
-    parts = [
-        h.box("slab", -EXT, -EXT, -SLAB, 7.5 + EXT, 6.0 + EXT, -0.02, m("slab"), coll),
-        h.box("floor_living", 0, 0, -0.02, 4.6, 3.6, 0, m("oak"), coll),
-        h.box("floor_kitchen", 0, 3.6, -0.02, 3.0, 6.0, 0, m("oak"), coll),
-        h.box("floor_hall", 3.0, 3.6, -0.02, 4.6, 6.0, 0, m("stone"), coll),
-        h.box("floor_bath", 4.6, 3.6, -0.02, 7.5, 6.0, 0, m("tile"), coll),
-        h.box("floor_bed", 4.6, 0, -0.02, 7.5, 3.6, 0, m("oak"), coll),
-    ]
-    h.join("Shell_Floor", parts)
+    h.box("Shell_Slab", -EXT, -EXT, -SLAB, 7.5 + EXT, 6.0 + EXT, -0.02, m("slab"), coll)
+    # One floor mesh per room, so the web app can tint a single room as a highlight.
+    h.box("Floor_Living", 0, 0, -0.02, 4.6, 3.6, 0, m("oak"), coll)
+    h.box("Floor_Kitchen", 0, 3.6, -0.02, 3.0, 6.0, 0, m("oak"), coll)
+    h.box("Floor_Hall", 3.0, 3.6, -0.02, 4.6, 6.0, 0, m("stone"), coll)
+    h.box("Floor_Bathroom", 4.6, 3.6, -0.02, 7.5, 6.0, 0, m("tile"), coll)
+    h.box("Floor_Bedroom", 4.6, 0, -0.02, 7.5, 3.6, 0, m("oak"), coll)
 
     wall, cap = m("wall"), m("cap")
     walls = []
@@ -157,27 +156,31 @@ def lighting_and_cameras():
     scene = bpy.context.scene
     lights = h.collection("Lights")
     h.sun("Sun", (48, 0, -38), 2.2, angle_deg=6, coll=lights)
-    h.area("Fill_Living", (2.2, 2.4, 3.6), 4.0, 80, coll=lights)
-    h.area("Fill_Back", (5.8, 4.6, 3.6), 3.0, 60, coll=lights)
+    h.area("Fill_Living", (2.2, 2.4, 3.6), 4.0, 50, coll=lights)
+    h.area("Fill_Back", (5.8, 4.6, 3.6), 3.0, 38, coll=lights)
 
     world = scene.world or bpy.data.worlds.new("World")
     scene.world = world
     bg = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
     bg.inputs["Color"].default_value = (0.78, 0.83, 0.90, 1.0)
-    bg.inputs["Strength"].default_value = 0.6
+    bg.inputs["Strength"].default_value = 0.4
 
     cams = h.collection("Cameras")
-    centre = (3.75, 3.0, 0.6)
-    # True isometric: 35.264 deg elevation, from the south-west.
-    elev = math.atan(1 / math.sqrt(2))
-    d = 30.0
-    iso = (
-        centre[0] - d * math.cos(elev) / math.sqrt(2),
-        centre[1] - d * math.cos(elev) / math.sqrt(2),
-        centre[2] + d * math.sin(elev),
-    )
-    h.camera("Cam_Unit", iso, centre, ortho_scale=11.0, coll=cams)
-    h.camera("Cam_Fault_Bathroom", (5.75, 2.0, 3.7), (6.0, 5.0, 0.75), lens=24, coll=cams)
+
+    def iso(target, d=30.0):
+        """Camera position for a true isometric view (35.264 deg elevation) from the south-west."""
+        elev = math.atan(1 / math.sqrt(2))
+        return (
+            target[0] - d * math.cos(elev) / math.sqrt(2),
+            target[1] - d * math.cos(elev) / math.sqrt(2),
+            target[2] + d * math.sin(elev),
+        )
+
+    centre = (3.75, 3.0, 1.0)
+    h.camera("Cam_Unit", iso(centre), centre, ortho_scale=11.5, coll=cams)
+    # Orthographic crop in the Cam_Unit direction, so unit -> bathroom is a pure zoom.
+    bath = (6.15, 4.95, 1.2)  # raised so the riser top fits and less of the bedroom shows
+    h.camera("Cam_Fault_Bathroom", iso(bath), bath, ortho_scale=4.0, coll=cams)
     h.camera("Cam_Technician_Entrance", (3.75, 2.7, 2.0), (3.95, 5.9, 1.05), lens=30, coll=cams)
     scene.camera = bpy.data.objects["Cam_Unit"]
 
@@ -251,9 +254,9 @@ def furniture():
         # Coffee table.
         h.box("ct_top", 1.6, 1.45, 0.36, 2.45, 2.35, 0.4, walnut, coll),
         *_legs("ct", 1.6, 1.45, 2.45, 2.35, 0.36, walnut, coll),
-        # TV stand and wall-mounted TV on the spine wall.
+        # TV stand and wall-mounted TV on the spine wall, below the 1.1 m cut.
         h.box("tv_stand", 4.1, 1.3, 0.05, 4.55, 2.9, 0.5, m("light_wood"), coll),
-        h.box("tv", 4.5, 1.55, 0.8, 4.55, 2.65, 1.45, m("black"), coll),
+        h.box("tv", 4.5, 1.55, 0.55, 4.55, 2.65, 1.1, m("black"), coll),
         # Floor lamp.
         h.cyl("lamp_base", 0.45, 3.25, 0.0, 0.03, 0.15, m("charcoal"), coll),
         h.cyl("lamp_pole", 0.45, 3.25, 0.03, 1.45, 0.015, m("charcoal"), coll, segments=8),

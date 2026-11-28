@@ -127,12 +127,15 @@ def wall(
         if a1 - a0 < 1e-4 or z1 - z0 < 1e-4:
             return
         label = f"{name}_{len(parts)}"
+        # The cap takes the top 15 mm of the wall, so walls never rise above `height`.
+        capped = cap is not None and abs(z1 - height) < 1e-4
+        top = z1 - 0.015 if capped else z1
         if axis == "x":
-            parts.append(box(label, a0, fixed - half, z0, a1, fixed + half, z1, material, coll))
+            parts.append(box(label, a0, fixed - half, z0, a1, fixed + half, top, material, coll))
         else:
-            parts.append(box(label, fixed - half, a0, z0, fixed + half, a1, z1, material, coll))
-        if cap is not None and abs(z1 - height) < 1e-4:
-            t0, t1 = z1, z1 + 0.015
+            parts.append(box(label, fixed - half, a0, z0, fixed + half, a1, top, material, coll))
+        if capped:
+            t0, t1 = top, z1
             if axis == "x":
                 parts.append(box(label + "_cap", a0, fixed - half, t0, a1, fixed + half, t1, cap,
                                  coll))

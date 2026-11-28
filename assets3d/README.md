@@ -14,7 +14,7 @@ Outputs in `apps/web/public/models/`:
 | ----------------------------------- | ---------- | ------------------------------------------------------------------------------- |
 | `apartment.glb`                     | 3 MB       | glTF binary, no Draco, no KTX2, no textures, Y-up, cameras included, lights not |
 | `apartment_unit.png`                | 400 KB     | `Cam_Unit`, 960 x 720, transparent background                                   |
-| `apartment_fault_bathroom.png`      | 400 KB     | `Cam_Fault_Bathroom`                                                            |
+| `apartment_fault_bathroom.png`      | 400 KB     | `Cam_Fault_Bathroom`, 960 x 720, transparent background                         |
 | `apartment_technician_entrance.png` | 400 KB     | `Cam_Technician_Entrance`                                                       |
 
 ## Rebuild
@@ -57,13 +57,22 @@ corner of the floor.
 
 The north and east walls are full height (2.5 m). The south and west walls are cut to a 0.3 m stub
 (the isometric cutaway), and interior partitions are cut to 1.1 m so the camera sees into every
-room. A dark cap on each wall top makes the cut edges read at small sizes. One storey is 2.75 m
-(0.25 m slab + 2.5 m room).
+room. A dark cap (the top 15 mm of each wall) makes the cut edges read at small sizes. No wall
+rises above 2.5 m. One storey is 2.75 m (0.25 m slab + 2.5 m room).
+
+Walls are a mid-tone warm grey (linear 0.70) and the bathroom tile is blue-grey, so white fixtures
+(tank, boiler, toilet) stand out and a highlight colour still has headroom.
 
 ## Named objects
 
 Each asset is a separate mesh with its origin at its bounding-box centre. Positions are Blender
 world coordinates (glTF: x, z, -y).
+
+In three.js, look each asset up by name with `scene.getObjectByName("Asset_Boiler")`. Every
+`Asset_*` mesh has 2-4 materials, so `GLTFLoader` loads it as a `THREE.Group` with one child
+`THREE.Mesh` per material (`Asset_Boiler_1`, ...). Traverse the children to change materials. Do
+not filter on `isMesh` and the `Asset_` prefix. The `Floor_*` meshes have one material each and
+load as a plain `THREE.Mesh`.
 
 | Object              | Room          | Centre (x, y, z) | Note                                                                                 |
 | ------------------- | ------------- | ---------------- | ------------------------------------------------------------------------------------ |
@@ -75,13 +84,17 @@ world coordinates (glTF: x, z, -y).
 | `Asset_KeyBox`      | Entrance hall | 4.33, 5.95, 1.35 | Key safe beside the front door                                                       |
 | `Asset_Riser`       | Bathroom      | 5.60, 5.92, 1.12 | Copper riser, z -0.25 to 2.5: exactly one storey, so copies stack through a building |
 
-Other meshes: `Shell_Floor`, `Shell_Walls`, `Shell_Windows`, `Shell_FrontDoor`, and one merged
-mesh per room: `Furniture_Living`, `Furniture_Kitchen`, `Furniture_Hall`, `Furniture_Bathroom`,
+One floor mesh per room, so the app can tint one room as a highlight: `Floor_Living`,
+`Floor_Kitchen`, `Floor_Hall`, `Floor_Bathroom`, `Floor_Bedroom`. Other meshes: `Shell_Slab`,
+`Shell_Walls`, `Shell_Windows`, `Shell_FrontDoor`, and one merged mesh per room:
+`Furniture_Living`, `Furniture_Kitchen`, `Furniture_Hall`, `Furniture_Bathroom`,
 `Furniture_Bedroom`.
 
-Cameras: `Cam_Unit` (orthographic, true isometric from the south-west, 35.26° elevation),
-`Cam_Fault_Bathroom` (perspective into the bathroom), `Cam_Technician_Entrance` (perspective at
-the front door and key box). Lights (one sun, two area fills, sky-coloured world) are not
+Cameras: `Cam_Unit` (orthographic, true isometric from the south-west, 35.26° elevation, ortho
+scale 11.5), `Cam_Fault_Bathroom` (orthographic crop in the same direction, ortho scale 4, centred
+on the bathroom, so unit to bathroom is a pure zoom), `Cam_Technician_Entrance` (perspective at
+the front door and key box). A building camera is not in the GLB. It belongs in the web scene, in
+the `Cam_Unit` direction with a larger ortho scale. Lights (one sun, two area fills, sky-coloured world) are not
 exported; the web scene sets its own lights.
 
 ## Build log
@@ -101,3 +114,9 @@ render check after each layer. No asset libraries or AI generation were used.
 5. Cameras tuned until each close-up framed its subject (bathroom fixtures; door and key box).
 6. Export: GLB 200 KB. PNG stills first came out at 660-790 KB at 1200 x 900; render dither
    noise was most of that. Dither off, 128 samples and 960 x 720 bring them to 300-390 KB.
+7. Review fixes (PR #23): render stamps off (the PNGs had the local file path in text chunks),
+   `.blend` no longer committed, walls 0.86 to 0.70 and blue-grey tile, fills and world down
+   about 35 %, `Cam_Unit` target raised and ortho scale 11 to 11.5 so the north corner is not
+   clipped, bathroom close-up changed from a 24 mm perspective to an orthographic crop, floor
+   split per room, wall caps inset below 2.5 m, TV lowered below the cut partition. GLB 202 KB,
+   stills 277-362 KB.
