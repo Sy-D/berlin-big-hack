@@ -52,6 +52,15 @@ Guest and staff routes use a reservation token and a full 2FA session respective
 
 Postgres stores case history. When configured, the ClickHouse writer receives committed event metadata without report text, guest updates, or phone numbers. Apply the [ClickHouse schema instructions](../../packages/integrations/README.md#clickhouse-case-events) before enabling the writer. The Arbio reservation importer is a follow-up once the mock data format is available.
 
+### Pending demo beats
+
+- 20–35 seconds: ask a follow-up question and offer the heater self-check. [#39](https://github.com/Sy-D/berlin-big-hack/issues/39)
+- 65–95 seconds: show the guest when to expect their next update. [#39](https://github.com/Sy-D/berlin-big-hack/issues/39)
+- 120–140 seconds: offer a credit with fresh TOTP approval. [#39](https://github.com/Sy-D/berlin-big-hack/issues/39)
+- 160–175 seconds: edit a stored playbook version and replay the case. [#37](https://github.com/Sy-D/berlin-big-hack/issues/37)
+
+The demo reset control and an external on-call notifier are tracked separately. [#38](https://github.com/Sy-D/berlin-big-hack/issues/38) [#36](https://github.com/Sy-D/berlin-big-hack/issues/36)
+
 ## Voice WebSocket
 
 Set `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID` and `GRADIUM_BROWSER_ORIGINS` on the API server to enable
