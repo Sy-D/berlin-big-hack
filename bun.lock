@@ -66,6 +66,12 @@
         "drizzle-kit": "0.31.11",
       },
     },
+    "packages/playbook": {
+      "name": "@spare-key/playbook",
+      "dependencies": {
+        "zod": "4.6.7",
+      },
+    },
     "packages/shared": {
       "name": "@spare-key/shared",
       "dependencies": {
@@ -481,6 +487,8 @@
     "@spare-key/api": ["@spare-key/api@workspace:apps/api"],
 
     "@spare-key/db": ["@spare-key/db@workspace:packages/db"],
+
+    "@spare-key/playbook": ["@spare-key/playbook@workspace:packages/playbook"],
 
     "@spare-key/shared": ["@spare-key/shared@workspace:packages/shared"],
 
