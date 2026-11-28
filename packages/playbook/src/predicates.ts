@@ -27,7 +27,6 @@ export function buildingReports(state: CaseState): RelatedReport[] {
       report.caseId !== state.id &&
       report.buildingId === state.buildingId &&
       category(report.caseType) === category(state.caseType) &&
-      report.reportedAt <= state.reportedAt &&
       isActive(report.ticket),
   );
 }
@@ -44,14 +43,11 @@ type PredicateContext = { state: CaseState; at: number };
 export function matches(predicate: Predicate, { state, at }: PredicateContext): boolean {
   switch (predicate.name) {
     case "reports_in_building": {
-      const reports = buildingReports(state).filter((report) =>
-        withinWindow({
-          earlier: report.reportedAt,
-          later: state.reportedAt,
-          minutes: predicate.windowMinutes,
-        }),
-      );
-      return new Set(reports.map((report) => report.caseId)).size + 1 >= predicate.min;
+      const recent = (earlier: number) =>
+        withinWindow({ earlier, later: at, minutes: predicate.windowMinutes });
+      const reports = buildingReports(state).filter((report) => recent(report.reportedAt));
+      const count = new Set(reports.map((report) => report.caseId)).size;
+      return count + Number(recent(state.reportedAt)) >= predicate.min;
     }
     case "no_ack":
       return (

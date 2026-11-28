@@ -53,13 +53,15 @@ export function resolutionDeadline(state: CaseState, resolveDueAt: number): numb
 }
 
 function orderedReports(state: CaseState): RelatedReport[] {
-  return buildingReports(state).toSorted((a, b) => {
-    const recency = b.reportedAt - a.reportedAt;
-    if (recency !== 0) return recency;
-    if (a.ticket.id !== b.ticket.id) return a.ticket.id < b.ticket.id ? -1 : 1;
-    if (a.unitId !== b.unitId) return a.unitId < b.unitId ? -1 : 1;
-    return 0;
-  });
+  return buildingReports(state)
+    .filter((report) => report.reportedAt <= state.reportedAt)
+    .toSorted((a, b) => {
+      const recency = b.reportedAt - a.reportedAt;
+      if (recency !== 0) return recency;
+      if (a.ticket.id !== b.ticket.id) return a.ticket.id < b.ticket.id ? -1 : 1;
+      if (a.unitId !== b.unitId) return a.unitId < b.unitId ? -1 : 1;
+      return 0;
+    });
 }
 
 function crossUnitCandidate(turn: KnownTurn, reports: RelatedReport[]): RelatedReport | undefined {

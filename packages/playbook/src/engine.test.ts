@@ -313,6 +313,35 @@ describe("ticket reconciliation", () => {
     ).toMatchObject([{ kind: "escalation", ruleId: "hw.unresolved" }]);
   });
 
+  test("counts later reports within the building predicate's window at the timer event", () => {
+    const playbook: Playbook = {
+      ...turn.playbook,
+      escalate: [
+        {
+          id: "hw.cluster",
+          when: { name: "reports_in_building", min: 2, windowMinutes: 60 },
+          team: "ops_lead",
+        },
+      ],
+    };
+    const cluster: Turn = {
+      playbook,
+      state: {
+        ...turn.state,
+        ticket: firstReport.ticket,
+        relatedReports: [{ ...firstReport, reportedAt: 75 * minuteMs }],
+      },
+      event: { kind: "timer", id: "check-cluster", at: 80 * minuteMs },
+    };
+    expect(evaluate(cluster).effects).toMatchObject([{ kind: "escalation", ruleId: "hw.cluster" }]);
+    expect(
+      evaluate({ ...cluster, event: { ...cluster.event, at: 70 * minuteMs } }).effects,
+    ).toEqual([]);
+    expect(
+      evaluate({ ...cluster, event: { ...cluster.event, at: 101 * minuteMs } }).effects,
+    ).toEqual([]);
+  });
+
   test("requests confirmation when a technician finishes work and ignores repeat completion for that case", () => {
     const done: Turn = {
       ...turn,
