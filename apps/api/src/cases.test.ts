@@ -1,16 +1,19 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { get } from "node:http";
 import { randomBytes, randomUUID } from "node:crypto";
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import { connect, eq, schema } from "@spare-key/db";
 import { migrateAuth } from "@spare-key/db/migrate";
 import { caseEventSchema, type CaseEvent } from "@spare-key/integrations";
+import { fakeVoiceAdapter } from "@spare-key/integrations/testing";
 import { z } from "zod";
 import { createApp } from "./app";
 import { runCaseTimers } from "./case-timer";
 import { reservationAccess } from "./reservations";
 import { seedDemo } from "./seed-demo";
 import { staffAuth } from "./staff";
+import { voiceServer } from "./voice";
 
 const url = z.url().parse(process.env.AUTH_TEST_DATABASE_URL);
 if (!new URL(url).pathname.endsWith("_test"))
@@ -23,7 +26,9 @@ const analytics: CaseEvent[] = [];
 const demoBox = String(100000 + Math.floor(Math.random() * 900000));
 const sent: { id: string; phone: string }[] = [];
 const verifyCode = "123456";
+const voice = fakeVoiceAdapter({ origins: [origin] });
 const app = createApp({
+  voice: voice.adapter,
   db,
   origin,
   secret,
@@ -54,7 +59,7 @@ const app = createApp({
     async close() {},
   },
 });
-const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: app.fetch });
+const server = Bun.serve({ hostname: "127.0.0.1", port: 0, ...voiceServer(app) });
 const projection = z.strictObject({
   id: z.uuid(),
   status: z.enum(["open", "awaiting_confirmation", "confirmed"]),
@@ -406,4 +411,46 @@ test("the seeded reservation binds Vonage step-up to its booked phone and accept
   expect(proof.status).toBe(200);
   expect(await proof.json()).toEqual({ keyBoxCode: demoBox });
   expect((await request(verify, { token: a.token, data })).status).toBe(401);
+});
+
+function upgradeGuestVoice(token: string) {
+  const result = Promise.withResolvers<number | undefined>();
+  const handshake = get(new URL("/api/voice/stt", server.url), {
+    headers: {
+      Origin: origin,
+      Connection: "Upgrade",
+      Upgrade: "websocket",
+      "Sec-WebSocket-Version": "13",
+      "Sec-WebSocket-Key": randomBytes(16).toString("base64"),
+      "Sec-WebSocket-Protocol": "spare-key.voice.v1, reservation." + token,
+    },
+  });
+  handshake.once("response", (response) => {
+    response.resume();
+    result.resolve(response.statusCode);
+  });
+  handshake.once("upgrade", (response, socket) => {
+    socket.destroy();
+    result.resolve(response.statusCode);
+  });
+  handshake.once("error", result.reject);
+  return result.promise;
+}
+
+test("a seeded reservation token opens an STT session", async () => {
+  const { a } = await seedDemo(db, phones);
+  const before = voice.wires.length;
+  expect(await upgradeGuestVoice(a.token)).toBe(101);
+  expect(voice.wires).toHaveLength(before + 1);
+});
+
+test("expired reservation tokens cannot open an STT session", async () => {
+  const { a } = await seedDemo(db, phones);
+  await db
+    .update(schema.reservations)
+    .set({ guestTokenExpiresAt: new Date(0) })
+    .where(eq(schema.reservations.id, a.id));
+  const before = voice.wires.length;
+  expect(await upgradeGuestVoice(a.token)).toBe(401);
+  expect(voice.wires).toHaveLength(before);
 });
