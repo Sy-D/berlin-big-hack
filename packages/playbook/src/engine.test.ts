@@ -489,6 +489,31 @@ describe("ticket reconciliation", () => {
     ).toEqual([]);
   });
 
+  test("skips cold-weather escalation for a cancelled ticket", () => {
+    const playbook: Playbook = {
+      ...turn.playbook,
+      escalate: [
+        {
+          id: "hw.cold",
+          when: { name: "outside_temp_below", celsius: 5 },
+          team: "ops_lead",
+        },
+      ],
+    };
+    const timer: Turn = {
+      playbook,
+      state: { ...turn.state, outsideTempC: 3, ticket: firstReport.ticket },
+      event: { kind: "timer", id: "cold-timer", at: 80 * minuteMs },
+    };
+    expect(evaluate(timer).effects).toMatchObject([{ kind: "escalation", ruleId: "hw.cold" }]);
+    expect(
+      evaluate({
+        ...timer,
+        state: { ...timer.state, ticket: { ...firstReport.ticket, status: "cancelled" } },
+      }).effects,
+    ).toEqual([]);
+  });
+
   test("requests confirmation when a technician finishes work and ignores repeat completion for that case", () => {
     const done: Turn = {
       ...turn,

@@ -1,4 +1,5 @@
 import type { CaseEvent, CaseState, RelatedReport } from "./case.js";
+import { isActive } from "./case.js";
 import type { Effect, TicketPatch } from "./effects.js";
 import type { Playbook } from "./playbook.js";
 import { buildingReports, matches, minuteMs, withinWindow } from "./predicates.js";
@@ -148,7 +149,7 @@ export function scopeDecisionEffects(turn: KnownTurn): Effect[] {
 
 export function timerEffects(turn: KnownTurn): Effect[] {
   const { state, event, playbook } = turn;
-  if (state.status !== "open" || state.ticket === undefined) return [];
+  if (state.status !== "open" || state.ticket === undefined || !isActive(state.ticket)) return [];
   return playbook.escalate.flatMap((rule): Effect[] => {
     if (state.escalatedRuleIds.includes(rule.id) || !matches(rule.when, { state, at: event.at }))
       return [];
