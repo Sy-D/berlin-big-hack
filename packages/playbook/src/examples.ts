@@ -92,6 +92,7 @@ const hotWater: Playbook = {
     ack: guestAck,
     progress: guestProgress,
     resolved: guestResolved,
+    confirm: "The technician marked the work complete. Is it working now?",
     neverSay: ["vendor", "other guests", "cost"],
   },
   tests: [

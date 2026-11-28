@@ -89,6 +89,9 @@ export const playbookSchema = z
       ack: guestTemplateSchema,
       progress: guestTemplateSchema,
       resolved: guestTemplateSchema,
+      confirm: guestTemplateSchema.default(
+        "The technician marked the work complete. Is it working now?",
+      ),
       neverSay: z.array(z.string().trim().min(1).max(200)),
     }),
     tests: z.array(exampleSchema).min(1),
@@ -136,7 +139,12 @@ export const playbookSchema = z
         issue(["steps", index, "sla"], "Acknowledgment must be due by the resolution deadline");
       }
     }
-    for (const key of ["ack", "progress", "resolved"] satisfies (keyof typeof playbook.guest)[]) {
+    for (const key of [
+      "ack",
+      "progress",
+      "resolved",
+      "confirm",
+    ] satisfies (keyof typeof playbook.guest)[]) {
       if (containsForbiddenText(playbook.guest[key], playbook.guest.neverSay)) {
         issue(["guest", key], "Guest text contains a forbidden phrase");
       }

@@ -175,10 +175,18 @@ export function completionEffects(turn: KnownTurn): Effect[] {
       ticket.status === "done" || ticket.status === "confirmed"
         ? []
         : [ticketPatch(turn, { kind: "status", ticketId: ticket.id, status: "done" }, because)];
+    const confirmation = guestMessage(turn, playbook.guest.confirm, because);
+    if (confirmation.length === 0) {
+      const reason = "The guest confirmation prompt could not be rendered.";
+      return [
+        ...ticketEffects,
+        { ...cause(turn, reason), kind: "handover", team: "operations", reason },
+      ];
+    }
     return [
       ...ticketEffects,
       { ...cause(turn, because), kind: "case_status", status: "awaiting_confirmation" },
-      ...guestMessage(turn, "The technician marked the work complete. Is it working now?", because),
+      ...confirmation,
     ];
   }
 

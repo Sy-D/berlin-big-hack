@@ -78,6 +78,18 @@ describe("publication and replay", () => {
       playbookSchema.safeParse({ ...hotWaterExample, start: ["lock.code"], steps: [door] }).success,
     ).toBe(false);
   });
+
+  test("refuses to publish a confirmation prompt containing a forbidden phrase", () => {
+    expect(() =>
+      publish({
+        ...hotWaterExample,
+        guest: {
+          ...hotWaterExample.guest,
+          neverSay: [...hotWaterExample.guest.neverSay, "technician"],
+        },
+      }),
+    ).toThrow("Guest text contains a forbidden phrase");
+  });
 });
 
 describe("guest intake", () => {
@@ -557,9 +569,18 @@ describe("ticket reconciliation", () => {
   });
 
   test("requests confirmation when a technician finishes work and ignores repeat completion for that case", () => {
+    const guest = {
+      ...turn.playbook.guest,
+      confirm: "Is the hot water working after the {{appointmentTime}} visit?",
+    };
     const done: Turn = {
       ...turn,
-      state: { ...turn.state, ticket: firstReport.ticket },
+      playbook: { ...turn.playbook, guest },
+      state: {
+        ...turn.state,
+        ticket: firstReport.ticket,
+        guestFacts: { appointmentTime: "12:00" },
+      },
       event: { kind: "technician_done", id: "tech-done", at: 120 * minuteMs },
     };
     expect(evaluate(done).effects).toMatchObject([
@@ -570,11 +591,15 @@ describe("ticket reconciliation", () => {
       { kind: "case_status", status: "awaiting_confirmation" },
       {
         kind: "guest_message",
-        text: "The technician marked the work complete. Is it working now?",
+        text: "Is the hot water working after the 12:00 visit?",
       },
     ]);
     expect(
       evaluate({ ...done, state: { ...done.state, status: "awaiting_confirmation" } }).effects,
     ).toEqual([]);
+    expect(evaluate({ ...done, state: { ...done.state, guestFacts: {} } }).effects).toMatchObject([
+      { kind: "ticket_patch", patch: { kind: "status", status: "done" } },
+      { kind: "handover", team: "operations" },
+    ]);
   });
 });
