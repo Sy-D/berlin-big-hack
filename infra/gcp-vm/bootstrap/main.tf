@@ -21,6 +21,11 @@ resource "google_storage_bucket" "state_access_logs" {
   }
   logging { log_bucket = "${var.bucket}-access-logs" }
 }
+resource "google_storage_bucket_iam_member" "access_logs_writer" {
+  bucket = google_storage_bucket.state_access_logs.name
+  role   = "roles/storage.objectCreator"
+  member = "group:cloud-storage-analytics@google.com"
+}
 resource "google_project_service" "api" {
   for_each           = toset(["cloudresourcemanager", "compute", "servicenetworking", "sqladmin", "artifactregistry", "containerscanning", "containeranalysis", "secretmanager", "logging", "monitoring", "iam", "iamcredentials", "sts", "iap", "aiplatform", "billingbudgets", "oslogin", "securitycenter"])
   service            = "${each.key}.googleapis.com"

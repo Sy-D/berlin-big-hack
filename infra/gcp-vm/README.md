@@ -39,13 +39,19 @@ Use a dedicated, billing-enabled project with Application Default Credentials, O
    gcloud compute ssh gce-app --project="$PROJECT" --zone="$ZONE" --tunnel-through-iap
    ```
 
-   On the VM set `SQL_IP` to the reported private IP and `PROJECT` to the project ID. Start psql and enter the password at its prompt.
+   On the VM set `PROJECT` and `REGION`. The instance requires client certificates, so connect through the Cloud SQL Auth Proxy (private IP, VM service account with `cloudsql.client`) and sign in as `postgres` with its password; do not use automatic IAM authentication for this administrator session.
 
    ```sh
-   sudo docker run --rm -it postgres:16 psql -X -v ON_ERROR_STOP=1 \
+   sudo docker run -d --rm --name sqlproxy --network host \
+     gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.21.1 --private-ip --port 5433 \
+     "$PROJECT:$REGION:gce-postgres"
+   sudo docker run --rm -it --network host postgres:16 psql -X -v ON_ERROR_STOP=1 \
      -v runtime="gce-app@${PROJECT}.iam" -v migrator="gce-migrator@${PROJECT}.iam" \
-     "host=$SQL_IP sslmode=require user=postgres dbname=app"
+     "host=127.0.0.1 port=5433 sslmode=disable user=postgres dbname=app"
+   sudo docker stop sqlproxy
    ```
+
+   `sslmode=disable` applies only to the loopback hop; the proxy encrypts and authenticates the connection to Cloud SQL.
 
    Run the following in psql. Temporary role membership lets postgres create the schema for the migrator and configure its future objects.
 
