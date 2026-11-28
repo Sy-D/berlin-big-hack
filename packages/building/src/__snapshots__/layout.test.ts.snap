@@ -1,0 +1,65 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`lights units 4 and 7 and the hot-water riser in the demo scene 1`] = `
+{
+  "bounds": {
+    "max": [
+      23.500000000000004,
+      8,
+      0.2,
+    ],
+    "min": [
+      -0.2,
+      -0.25,
+      -6.2,
+    ],
+  },
+  "cut": [
+    "wall:0:south",
+    "wall:0:west",
+    "wall:0:party:1",
+    "wall:0:party:2",
+    "wall:1:south",
+    "wall:1:west",
+    "wall:1:party:1",
+    "wall:1:party:2",
+    "wall:2:south",
+    "wall:2:west",
+    "wall:2:party:1",
+    "wall:2:party:2",
+  ],
+  "overviewTarget": [
+    11.650000000000002,
+    3.875,
+    -3,
+  ],
+  "segments": [
+    "5.6,-0.25,-5.92 to 5.6,2.5,-5.92",
+    "5.6,2.5,-5.92 to 5.6,5.25,-5.92",
+    "5.6,5.25,-5.92 to 5.6,8,-5.92",
+  ],
+  "selection": [
+    "unit:4",
+    "unit:7",
+    "asset-segment:hot-water:0",
+    "asset-segment:hot-water:1",
+    "asset-segment:hot-water:2",
+  ],
+  "slabs": [
+    "-0.25 to -0.02",
+    "2.5 to 2.73",
+    "5.25 to 5.48",
+  ],
+  "units": [
+    "unit:1 apartment 0 0 0",
+    "unit:2 apartment 7.9 0 0",
+    "unit:3 apartment 15.8 0 0",
+    "unit:4 apartment 0 2.75 0",
+    "unit:5 apartment 7.9 2.75 0",
+    "unit:6 apartment 15.8 2.75 0",
+    "unit:7 apartment 0 5.5 0",
+    "unit:8 apartment 7.9 5.5 0",
+    "unit:9 apartment 15.8 5.5 0",
+  ],
+}
+`;

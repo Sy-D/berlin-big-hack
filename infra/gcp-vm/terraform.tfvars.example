@@ -1,6 +1,9 @@
-project_id = "YOUR_PROJECT_ID"
+iam_mode = "lab"
+region = "europe-west3"
+zone = "europe-west3-a"
+project_id = "berlinhack26ber-4351"
+# Use <edge-ip-with-dashes>.sslip.io until a permanent domain is available.
 domain = "guest.example.com"
 image = "us-docker.pkg.dev/cloudrun/container/hello@sha256:9654ebfdd31387ad4c1b79ca025ce55ed157d55abb29bdd6ec2231f754d8da0e"
-release_email = "gce-release@YOUR_PROJECT_ID.iam.gserviceaccount.com"
-billing_account = "YOUR_BILLING_ACCOUNT"
-notification_channels = ["projects/YOUR_PROJECT_ID/notificationChannels/YOUR_EMAIL_CHANNEL_ID"]
+# Use a verified Monitoring email channel. Example recipient: oncall@sparekey.example
+notification_channels = ["projects/berlinhack26ber-4351/notificationChannels/YOUR_EMAIL_CHANNEL_ID"]
