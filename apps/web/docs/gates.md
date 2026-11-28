@@ -1,0 +1,21 @@
+# Web scaffold gate evidence
+
+Each negative control was run locally with Bun 1.4.5 and removed before the passing build.
+
+| Gate                  | Temporary change                                                                                    | Result                                                                                                                                               |
+| --------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bundle budget         | Imported a 160,000-byte deterministic random payload, encoded as base64, into the split units list. | `bun run budget` exited 1. The list used 225,661 cold JS bytes and 164,108 route JS bytes after Brotli, exceeding 150,000 and 50,000.                |
+| Environment allowlist | Temporarily widened Vite's prefix from `VITE_PUBLIC_` to `VITE_`.                                   | `bun run test:env` exited 1 and identified the private marker in the emitted entry JS. The paired public marker checks that the build transform ran. |
+| CSP                   | Added a temporary inline stylesheet to the built HTML and opened it under the production CSP.       | Chromium emitted a `securitypolicyviolation`. The Playwright test exited 1 and wrote a trace.                                                        |
+| Accessibility         | Removed the decorative overview image's empty alt attribute and rebuilt.                            | The WCAG-tagged axe check found `image-alt`. The Playwright test exited 1 and wrote a trace.                                                         |
+
+Set `RENDERER` to `redact` or `react-dom` before running the checks from `apps/web`.
+
+```sh
+bun run test:env
+bun run build
+bun run budget
+bun run test
+```
+
+The Playwright server applies the strict CSP to the built assets. CI publishes a trace artifact for a failing renderer job. The test server reserves `POST /api/vitals` as an expected 404 until the application endpoint exists.
