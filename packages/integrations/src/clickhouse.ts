@@ -26,15 +26,17 @@ const configSchema = z.object({
   CLICKHOUSE_QUEUE_CAPACITY: z.coerce.number().int().min(1).max(4096).default(256),
 });
 
+export const caseEventCitySchema = z
+  .string()
+  .regex(/^[\p{L} .'-]{1,64}$/u)
+  .nullable();
+
 export const caseEventSchema = z.strictObject({
   event_id: z.uuid(),
   case_id: z.uuid(),
   ticket_id: z.uuid().nullable(),
   building_id: z.uuid().nullable(),
-  city: z
-    .string()
-    .regex(/^[\p{L} .'-]{1,64}$/u)
-    .nullable(),
+  city: caseEventCitySchema,
   event_type: z.enum([
     "case_opened",
     "case_resolved",
@@ -42,6 +44,17 @@ export const caseEventSchema = z.strictObject({
     "ticket_linked",
     "scope_widened",
     "playbook_step_completed",
+    "guest_updated",
+    "approval_requested",
+    "approval_decided",
+    "ticket_updated",
+    "confirmation_requested",
+    "confirmation_received",
+    "staff_handover",
+    "safety_paged",
+    "action_queued",
+    "ticket_escalated",
+    "timer_elapsed",
   ]),
   scope: z.enum(["reservation", "unit", "multi_unit"]).nullable(),
   occurred_at: z.iso.datetime(),

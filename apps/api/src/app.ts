@@ -6,6 +6,9 @@ import { bodyLimit } from "hono/body-limit";
 import { routePath } from "hono/route";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
+import type { CaseEventWriter } from "@spare-key/integrations";
+import { caseRoutes, type RouteEnv } from "./case-routes";
+import { guestReservation, resolveGuest, resolveGuestToken } from "./reservations";
 import { and, eq, ne, schema, type Database, type Transaction } from "@spare-key/db";
 import {
   credentials,
@@ -25,18 +28,14 @@ const pin = z.string().regex(/^\d{6}$/);
 const verifyInput = z.strictObject({ id: z.uuid(), code: pin });
 const idInput = z.strictObject({ id: z.uuid() });
 const enrollment = z.strictObject({ phone: z.e164(), channel: z.enum(["sms", "whatsapp"]) });
-const reservation = z.strictObject({
-  reservationId: z.string().min(1),
-  phone: z.e164(),
-  channel: z.enum(["sms", "whatsapp"]),
-});
 export interface GuestAccess {
-  resolve(token: string): Promise<z.infer<typeof reservation> | null>;
-  keyBox(reservationId: string, tx: Transaction): Promise<string>;
+  resolve(token: string): Promise<z.infer<typeof guestReservation> | null>;
+  keyBox(
+    binding: Pick<Binding, "subject" | "sessionId" | "phone" | "channel">,
+    tx: Transaction,
+  ): Promise<string | null | undefined>;
 }
-export type ApiEnvironment = VoiceEnvironment & {
-  Variables: { userId: string; errorName: string };
-};
+export type ApiEnvironment = VoiceEnvironment & RouteEnv;
 interface Config {
   db: Database;
   origin: string;
@@ -44,6 +43,7 @@ interface Config {
   edgeHeader: string;
   provider: Provider;
   guest: GuestAccess;
+  caseEventWriter?: CaseEventWriter | undefined;
   limits: Limits;
   countries: readonly string[];
   voice?: VoiceAdapter;
@@ -112,8 +112,9 @@ export function createApp(config: Config) {
       }
       return;
     }
-    const event =
-      status === 429
+    const event = route.startsWith("/api/")
+      ? "api.request"
+      : status === 429
         ? route === "/auth/login"
           ? "auth.login_rate_limited"
           : "auth.sms_cap_reached"
@@ -128,6 +129,10 @@ export function createApp(config: Config) {
     console.info(
       JSON.stringify({
         userId: c.get("userId"),
+        case_id: c.get("caseId"),
+        ticket_id: c.get("ticketId"),
+        playbook_step: c.get("playbookStep"),
+        ...c.get("vital"),
         error_name: status === 500 ? c.get("errorName") : undefined,
         event,
         route,
@@ -269,19 +274,13 @@ export function createApp(config: Config) {
     });
     return c.body(null, ok ? 204 : 401);
   });
-  async function resolveGuest(token: string | undefined) {
-    if (!token) throw new HTTPException(401);
-    const data = reservation.safeParse(await config.guest.resolve(token));
-    if (!data.success) throw new HTTPException(401);
-    return data.data;
-  }
   app.get(voiceRoute, (c) =>
     upgradeVoice(c, config.voice, async (guestToken) => {
       const token = getCookie(c, cookie);
       if (!guestToken && !token) throw new HTTPException(401);
       if (!guestToken && c.req.header("Origin") !== origin) throw new HTTPException(403);
       const subject = guestToken
-        ? "guest:" + (await resolveGuest(guestToken)).reservationId
+        ? "guest:" + (await resolveGuestToken(guestToken, config.guest)).reservationId
         : await staffTransaction(db, token ?? "", async (_tx, s) => {
             if (s.state !== "full") throw new HTTPException(401);
             return "staff:" + s.userId;
@@ -290,15 +289,13 @@ export function createApp(config: Config) {
     }),
   );
   async function guest(c: Context): Promise<Binding> {
-    const token = c.req.header("Authorization")?.match(/^Bearer ([^\s]+)$/)?.[1];
-    if (!token) throw new HTTPException(401);
-    const data = await resolveGuest(token);
+    const { token, reservation } = await resolveGuest(c, config.guest);
     return {
-      subject: data.reservationId,
+      subject: reservation.reservationId,
       sessionId: digest(token),
       purpose: "guest_step_up",
-      phone: data.phone,
-      channel: data.channel,
+      phone: reservation.phone,
+      channel: reservation.channel,
     };
   }
   app.post("/guest/step-up/start", async (c) => {
@@ -315,9 +312,28 @@ export function createApp(config: Config) {
     const finish = await verify.check(id, b, code);
     if (!finish) return c.json({ error: "invalid_factor" }, 401);
     const key = await db.transaction(async (tx) =>
-      (await finish(tx, b)) ? config.guest.keyBox(b.subject, tx) : null,
+      (await finish(tx, b)) ? config.guest.keyBox(b, tx) : undefined,
     );
-    return key === null ? c.json({ error: "invalid_factor" }, 401) : c.json({ keyBoxCode: key });
+    if (key === undefined) return c.json({ error: "invalid_factor" }, 401);
+    if (key === null) throw new HTTPException(404);
+    return c.json({ keyBoxCode: key });
   });
+  app.post("/api/vitals", async (c) => {
+    const { name, value, route, release } = await input(
+      c,
+      z.strictObject({
+        name: z.enum(["CLS", "INP", "LCP", "revisit-navigation"]),
+        value: z.number().min(0).max(3_600_000),
+        route: z.enum(["/", "/units", "/units/", "/units/$unitId"]),
+        release: z.string().regex(/^(?:local|[0-9a-f]{7,40})$/),
+      }),
+    );
+    c.set("vital", { metric: name, value, page: route, release });
+    return c.body(null, 204);
+  });
+  app.route(
+    "/api",
+    caseRoutes({ db, guest: config.guest, writer: config.caseEventWriter, cookie }),
+  );
   return app;
 }

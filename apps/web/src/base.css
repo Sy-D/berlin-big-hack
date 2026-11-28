@@ -17,13 +17,13 @@
   --secondary: oklch(0.967 0.001 286.375);
   --secondary-foreground: oklch(0.21 0.006 285.885);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: oklch(0.52 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: oklch(0.47 0.2 27.325);
   --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --input: oklch(0.64 0 0);
+  --ring: oklch(0.556 0 0);
   --chart-1: oklch(0.785 0.115 274.713);
   --chart-2: oklch(0.585 0.233 277.117);
   --chart-3: oklch(0.511 0.262 276.966);
@@ -119,7 +119,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;
@@ -151,13 +151,5 @@
   /* React Aria's pressable rule, shipped here because the CSP blocks its inline <style> (see index.html). */
   [data-react-aria-pressable] {
     touch-action: pan-x pan-y pinch-zoom;
-  }
-  /* Touch targets stay at least 44 px on coarse pointers, as in the original scaffold. */
-  @media (pointer: coarse) {
-    button,
-    input,
-    nav a {
-      min-height: 2.75rem;
-    }
   }
 }

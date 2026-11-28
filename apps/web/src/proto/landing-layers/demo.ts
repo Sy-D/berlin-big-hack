@@ -24,3 +24,6 @@ export type Lighting = {
 };
 
 export type ViewName = "apartment" | "building" | "fault";
+
+/** Numbers in a JSON text. Float results differ in the last digits between platforms. */
+export const jsonNumbers = /-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g;

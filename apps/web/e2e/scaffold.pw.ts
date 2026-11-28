@@ -1,6 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test as base } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { csp } from "../scripts/serve";
 
 async function checkAccessibility(page: Page) {
@@ -8,6 +8,13 @@ async function checkAccessibility(page: Page) {
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(results.violations).toEqual([]);
+}
+
+async function expectInViewport(target: Locator, viewportHeight: number) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error("The element must be visible");
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewportHeight);
 }
 
 const test = base.extend<{ browserChecks: void }>({
@@ -54,6 +61,24 @@ base("CSP blocks inline styles", async ({ page }) => {
   await expect(page.addStyleTag({ content: "body { color: red }" })).rejects.toThrow(
     /Content Security Policy/i,
   );
+});
+
+base("CSP blocks inline style attributes", async ({ page }) => {
+  await page.goto("/");
+  const result = await page.evaluate(async () => {
+    const violation = new Promise<string>((resolve) => {
+      document.addEventListener("securitypolicyviolation", (event) =>
+        resolve(event.effectiveDirective),
+      );
+      setTimeout(() => resolve("no violation"), 2000);
+    });
+    const probe = document.createElement("div");
+    probe.setAttribute("style", "color: rgb(255, 0, 0)");
+    document.body.append(probe);
+    return { color: getComputedStyle(probe).color, directive: await violation };
+  });
+  expect(result.color).not.toBe("rgb(255, 0, 0)");
+  expect(result.directive).toBe("style-src-attr");
 });
 
 test("cold overview and warm navigation work under CSP with extracted CSS", async ({ page }) => {
@@ -138,6 +163,89 @@ test("a direct link loads the secondary panel, portal form and chart", async ({ 
   await checkAccessibility(page);
 });
 
+test.describe("iOS WebKit", () => {
+  test.use({
+    hasTouch: true,
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+    viewport: { width: 390, height: 844 },
+  });
+
+  test("the dialog scroll lock applies its hashed style under CSP", async ({ page }) => {
+    // React Aria detects iOS from the platform and caches the result before the app runs.
+    await page.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, "platform", { get: () => "iPhone" });
+      Object.defineProperty(Navigator.prototype, "userAgentData", { get: () => undefined });
+    });
+    await page.goto("/units/unit-1999");
+    await page.getByRole("button", { name: "Preview a note" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.locator("[data-slot=dialog-content]")).toHaveCSS(
+      "overscroll-behavior",
+      "contain",
+    );
+  });
+});
+
+test.describe("phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("a long unbroken note stays inside the dialog", async ({ page }) => {
+    await page.goto("/units/unit-1999");
+    await page.getByRole("button", { name: "Preview a note" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("textbox", { name: "Note" }).fill("W".repeat(200));
+    await dialog.getByRole("button", { name: "Preview note" }).click();
+    const status = dialog.getByRole("status");
+    await expect(status).toHaveText(`Preview: ${"W".repeat(200)}`);
+    const modal = await page.locator("[data-slot=dialog-content]").boundingBox();
+    const box = await status.boundingBox();
+    if (!modal || !box) throw new Error("The dialog and its status must be visible");
+    expect(modal.x + modal.width).toBeLessThanOrEqual(390);
+    expect(box.x + box.width).toBeLessThanOrEqual(modal.x + modal.width);
+  });
+
+  test("the dialog skips its animation when motion is reduced", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/units/unit-1999");
+    // The entering animation ends quickly, so record it when the overlay mounts.
+    await page.evaluate(() => {
+      new MutationObserver((_, observer) => {
+        const content = document.querySelector("[data-slot=dialog-content]");
+        const overlay = document.querySelector("[data-slot=dialog-overlay]");
+        if (!content || !overlay) return;
+        observer.disconnect();
+        document.documentElement.dataset.dialogAnimation = [content, overlay]
+          .map((element) => getComputedStyle(element).animationName)
+          .join(" ");
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await page.getByRole("button", { name: "Preview a note" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-dialog-animation", "none none");
+  });
+});
+
+test.describe("phone landscape", () => {
+  test.use({ hasTouch: true, viewport: { width: 667, height: 320 } });
+
+  test("a long note scrolls inside a dialog that fits the viewport", async ({ page }) => {
+    await page.goto("/units/unit-1999");
+    await page.getByRole("button", { name: "Preview a note" }).tap();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("textbox", { name: "Note" }).fill("W".repeat(200));
+    const submit = dialog.getByRole("button", { name: "Preview note" });
+    await submit.tap();
+    const status = dialog.getByRole("status");
+    await expect(status).toHaveText(`Preview: ${"W".repeat(200)}`);
+
+    await expectInViewport(page.locator("[data-slot=dialog-content]"), 320);
+    for (const target of [status, submit, dialog.getByRole("button", { name: "Close" })]) {
+      await target.scrollIntoViewIfNeeded();
+      await expectInViewport(target, 320);
+    }
+  });
+});
+
 test.describe("touch", () => {
   test.use({ hasTouch: true });
 
@@ -149,6 +257,35 @@ test.describe("touch", () => {
     await expect(page.getByText("Fixture reservation: 1 night", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Show chart" }).tap();
     await expect(page.getByRole("meter")).toBeVisible();
+  });
+
+  test("touch targets are at least 44 px and the close button clears the title", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    // Without the entering zoom, the boxes have their final size when the dialog opens.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    const cta = await page.getByRole("link", { name: "Browse units" }).boundingBox();
+    expect(cta?.height).toBeGreaterThanOrEqual(44);
+
+    await page.goto("/units/unit-1999");
+    await page.getByRole("button", { name: "Preview a note" }).tap();
+    const close = await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Close" })
+      .boundingBox();
+    expect(close?.width).toBeGreaterThanOrEqual(44);
+    expect(close?.height).toBeGreaterThanOrEqual(44);
+    // A long title wraps at the header's content edge, so that edge must stay left of the button.
+    const titleEdge = await page
+      .locator("[data-slot=dialog-header]")
+      .evaluate(
+        (header) =>
+          header.getBoundingClientRect().right -
+          Number.parseFloat(getComputedStyle(header).paddingRight),
+      );
+    expect(titleEdge).toBeLessThanOrEqual(close?.x ?? 0);
   });
 });
 

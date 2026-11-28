@@ -1,10 +1,24 @@
 import { expect, test } from "bun:test";
-import { buildBuildingScene, highlight } from "@spare-key/building";
-import { demoBuilding } from "./demo";
+import { buildBuildingScene, highlight, type BuildingScene } from "@spare-key/building";
+import { demoBuilding, jsonNumbers } from "./demo";
 import { demoLayout } from "./layout.gen";
 
-test("the generated layout matches the building package", () => {
-  expect(buildBuildingScene(demoBuilding)).toEqual(demoLayout);
+function digest(scene: BuildingScene) {
+  const text = JSON.stringify(scene);
+  return {
+    skeleton: text.replace(jsonNumbers, "#"),
+    values: (text.match(jsonNumbers) ?? []).map(Number),
+  };
+}
+
+test("the generated layout matches the building package to the micrometre", () => {
+  const generated = digest(demoLayout);
+  const built = digest(buildBuildingScene(demoBuilding));
+  expect(built.skeleton).toBe(generated.skeleton);
+  expect(built.values).toHaveLength(generated.values.length);
+  built.values.forEach((value, index) =>
+    expect(value).toBeCloseTo(generated.values[index] ?? Number.NaN, 6),
+  );
 });
 
 test("the story's riser serves units 1, 4 and 7 and lights a segment on every floor", () => {
