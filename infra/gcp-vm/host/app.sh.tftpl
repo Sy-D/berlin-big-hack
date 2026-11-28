@@ -17,10 +17,12 @@ systemctl restart caddy
 export DOCKER_CONFIG
 DOCKER_CONFIG=$(mktemp -d /run/gce-registry.XXXXXX)
 trap 'rm -rf "$DOCKER_CONFIG"' EXIT
-registry=$(cut -d/ -f1 <<<'${image}')
+image=$(curl -fsS --retry 5 -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/attributes/app-image)
+registry=$${image%%/*}
 curl -fsS -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token |
   jq -er .access_token | docker login -u oauth2accesstoken --password-stdin "$registry"
-docker pull '${image}'
+docker pull "$image"
+printf 'APP_IMAGE=%s\n' "$image" >/etc/gce-app.env
 rm -rf "$DOCKER_CONFIG"
 
 cat >/etc/systemd/system/gce-app.service <<'EOF'
@@ -30,10 +32,11 @@ After=docker.service
 Requires=docker.service
 
 [Service]
+EnvironmentFile=/etc/gce-app.env
 Restart=always
 RestartSec=5
 ExecStartPre=-/usr/bin/docker rm -f gce-app
-ExecStart=/usr/bin/docker run --name gce-app --pull=never --user 65532:65532 --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=32m --publish 127.0.0.1:18080:8080 --env PORT=8080 --env INSTANCE_CONNECTION_NAME=${connection} ${image}
+ExecStart=/usr/bin/docker run --name gce-app --pull=never --user 65532:65532 --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=32m --publish 127.0.0.1:18080:8080 --env PORT=8080 --env INSTANCE_CONNECTION_NAME=${connection} $APP_IMAGE
 ExecStop=/usr/bin/docker stop gce-app
 StandardOutput=append:/var/log/gce-app/events.log
 StandardError=journal

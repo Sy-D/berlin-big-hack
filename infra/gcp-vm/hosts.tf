@@ -24,16 +24,15 @@ resource "google_compute_instance" "host" {
     email  = google_service_account.identity[each.key].email
     scopes = ["cloud-platform"]
   }
-  metadata = {
+  metadata = merge({
     enable-oslogin         = "TRUE"
     enable-oslogin-2fa     = "TRUE"
     block-project-ssh-keys = "TRUE"
     serial-port-enable     = "FALSE"
-  }
+  }, each.key == "app" ? { app-image = var.image } : {})
   metadata_startup_script = join("\n", [file("${path.module}/host/common.sh"), templatefile("${path.module}/host/${each.key}.sh.tftpl", {
     app_ip     = local.app_ip
     manager_ip = local.manager_ip
-    image      = var.image
     caddy      = file("${path.module}/host/Caddyfile")
     connection = google_sql_database_instance.app.connection_name
   })])
