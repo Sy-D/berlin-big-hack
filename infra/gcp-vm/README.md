@@ -30,7 +30,56 @@ Use a dedicated, billing-enabled project with Application Default Credentials, O
 4. Set the root's release email to the federation output. Start with the supplied public placeholder digest. Run `tofu init -backend-config="bucket=$STATE_BUCKET" -backend-config=prefix=gce/stack`, `tofu plan -out=stack.tfplan`, review the plan, then `tofu apply stack.tfplan`. Publish the domain's A record pointing to `tofu output -raw edge_ip`. Remove stale AAAA records and wait for certificate status ACTIVE and a healthy backend.
 5. Grant individual operators IAP tunnel access scoped to the target instances and destination ports 22/443. Grant only the needed OS Login role, instance lookup permissions, and service-account user on the corresponding VM identity where required. Enroll human operators in Google two-step verification. Connect to SSH via IAP and open a local IAP TCP tunnel to the manager's port 443 for the dashboard. Verify its certificate fingerprint over the authenticated admin connection. Retrieve generated dashboard credentials from the manager's root-only installation directory `/var/lib/gce-wazuh`, then rotate and vault them.
 6. Add runtime secret versions directly to Secret Manager. Publish the real non-root image to the regional `gce-app` repository, inspect its vulnerability report, and update the image digest through a reviewed plan. Apply it, then run `gcloud compute instances reset gce-app --zone="$ZONE"` to load the digest from metadata. After any app VM replacement, review and apply a fresh plan to restore instance group membership, then verify backend health. It must serve HTTP 200 at `/`, handle same-origin API requests, and write one JSON object per security event to stdout with an `event` field. Exclude tokens, phone numbers and request bodies. The app receives `INSTANCE_CONNECTION_NAME` and can use the Cloud SQL language connector with private IP and automatic IAM authentication. It must request Vertex credentials via ADC and fetch named secrets at runtime.
-7. Through a private administrative connection, create the app schema owned by the migrator. Revoke unnecessary PUBLIC privileges, grant the runtime user CONNECT, schema USAGE, required table DML and sequence usage, and configure default grants on future objects created by the migrator. Verify the runtime user cannot run migrations. Provisioning creates separate IAM database users. Database privileges and the application's connector implementation require the application schema.
+7. Bootstrap PostgreSQL once. In an operator shell set `PROJECT` and `ZONE` to the deployed values and choose a temporary postgres password in the password manager.
+
+   ```sh
+   gcloud sql users set-password postgres --instance=gce-postgres --project="$PROJECT" --prompt-for-password
+   gcloud sql instances describe gce-postgres --project="$PROJECT" --format='value(ipAddresses.ipAddress)'
+   gcloud compute ssh gce-app --project="$PROJECT" --zone="$ZONE" --tunnel-through-iap
+   ```
+
+   On the VM set `SQL_IP` to the reported private IP and `PROJECT` to the project ID. Start psql and enter the password at its prompt.
+
+   ```sh
+   sudo docker run --rm -it postgres:16 psql -X -v ON_ERROR_STOP=1 \
+     -v runtime="gce-app@${PROJECT}.iam" -v migrator="gce-migrator@${PROJECT}.iam" \
+     "host=$SQL_IP sslmode=require user=postgres dbname=app"
+   ```
+
+   Run the following in psql. Temporary role membership lets postgres create the schema for the migrator and configure its future objects.
+
+   ```sql
+   BEGIN;
+   GRANT :"migrator" TO postgres;
+   REVOKE ALL ON DATABASE app FROM PUBLIC;
+   GRANT CONNECT ON DATABASE app TO :"runtime", :"migrator";
+   REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+   CREATE SCHEMA app AUTHORIZATION :"migrator";
+   SET LOCAL ROLE :"migrator";
+   GRANT USAGE ON SCHEMA app TO :"runtime";
+   ALTER DEFAULT PRIVILEGES IN SCHEMA app GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"runtime";
+   ALTER DEFAULT PRIVILEGES IN SCHEMA app GRANT USAGE ON SEQUENCES TO :"runtime";
+   RESET ROLE;
+   REVOKE :"migrator" FROM postgres;
+   COMMIT;
+   ```
+
+   Exit psql and SSH. Rotate and vault the postgres password using the same prompted command. Grant the migration operator impersonation on this service account:
+
+   ```sh
+   MIGRATOR="gce-migrator@${PROJECT}.iam.gserviceaccount.com"
+   gcloud iam service-accounts add-iam-policy-binding "$MIGRATOR" --project="$PROJECT" \
+     --member="user:$OPERATOR_EMAIL" --role=roles/iam.serviceAccountTokenCreator
+   ```
+
+   From a private administrative host with VPC reachability, operator ADC and Cloud SQL Auth Proxy v2 installed, run the following. Use the deployed region for `REGION`.
+
+   ```sh
+   cloud-sql-proxy --private-ip --auto-iam-authn --impersonate-service-account="$MIGRATOR" \
+     "$PROJECT:$REGION:gce-postgres"
+   ```
+
+   In another shell on that host, connect with `psql -h 127.0.0.1 -U "gce-migrator@${PROJECT}.iam" -d app`. Run migrations as this role in schema `app` so the default grants apply. Verify runtime DML succeeds and runtime CREATE in that schema fails.
 
 ### Deployment acceptance
 
