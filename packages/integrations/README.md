@@ -24,6 +24,10 @@ so each field only accepts an exact supplied URL and Vertex receives the same en
 from the schema when there are no sources. Render other string fields as text with automatic
 linkification disabled. Response bodies are capped at 128 KiB.
 
+Set `GOOGLE_CLOUD_LOCATION` to `global` (the default) or `eu` for Gemini 3.5 Flash-Lite.
+The model also serves `us` and `asia-south1`. The infrastructure region `europe-west3`
+does not serve this model. Check the model's supported locations when overriding `VERTEX_GEMINI_MODEL`.
+
 Use `createTavilyWebLookup().search(query)` only from a `lookup: web` step. Pass a bounded query derived from
 the issue and omit booking details or guest identifiers. It returns up to five untrusted HTTPS sources.
 `publishedAt` is the provider's normalized timestamp or `null` when unavailable. Responses are capped at
@@ -31,6 +35,7 @@ the issue and omit booking details or guest identifiers. It returns up to five u
 
 - [Google Gen AI SDK and Vertex authentication](https://github.com/googleapis/js-genai)
 - [Vertex model lifecycle](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/model-versions)
+- [Gemini 3.5 Flash-Lite supported locations](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-5-flash-lite)
 - [Tavily Search API](https://docs.tavily.com/documentation/api-reference/endpoint/search)
 
 ## Gradium session adapter

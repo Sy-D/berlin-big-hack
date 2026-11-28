@@ -168,3 +168,21 @@ test("Vertex rejects invalid configuration without an SDK request", () => {
     /Invalid configuration/,
   );
 });
+
+test("Vertex accepts Flash-Lite locations and rejects the infrastructure region for that model", () => {
+  for (const location of ["global", "eu", "us", "asia-south1"]) {
+    createVertexStructuredGenerator({
+      GOOGLE_CLOUD_PROJECT: "test-project",
+      GOOGLE_CLOUD_LOCATION: location,
+    });
+  }
+  const regional = {
+    GOOGLE_CLOUD_PROJECT: "test-project",
+    GOOGLE_CLOUD_LOCATION: "europe-west3",
+  };
+  assert.throws(
+    () => createVertexStructuredGenerator(regional),
+    /europe-west3 does not serve gemini-3\.5-flash-lite/,
+  );
+  createVertexStructuredGenerator({ ...regional, VERTEX_GEMINI_MODEL: "gemini-3.5-flash" });
+});

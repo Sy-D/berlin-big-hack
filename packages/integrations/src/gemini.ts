@@ -16,16 +16,18 @@ import {
 import type { Env, IntegrationLogger } from "./transport.js";
 
 const maxResponseBytes = 128 * 1024;
+const defaultModel = "gemini-3.5-flash-lite";
+const flashLiteLocations = new Set(["global", "us", "eu", "asia-south1"]);
 const configSchema = z.object({
   GOOGLE_CLOUD_PROJECT: z.string().regex(/^(?:[a-z][a-z0-9-]{4,28}[a-z0-9]|[0-9]{6,20})$/u),
   GOOGLE_CLOUD_LOCATION: z
     .string()
-    .regex(/^(?:global|(?:[a-z]+-)+[a-z]+[0-9])$/u)
+    .regex(/^(?:global|us|eu|(?:[a-z]+-)+[a-z]+[0-9])$/u)
     .default("global"),
   VERTEX_GEMINI_MODEL: z
     .string()
     .regex(/^gemini-[a-z0-9.-]{1,70}$/u)
-    .default("gemini-3.5-flash-lite"),
+    .default(defaultModel),
   VERTEX_TIMEOUT_MS: milliseconds(10000, 30000),
   VERTEX_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(128).max(4096).default(1024),
 });
@@ -148,8 +150,17 @@ export function createVertexStructuredGenerator(
 ): StructuredGenerator {
   const config = readConfig("Vertex AI", configSchema, env);
   const location = config.GOOGLE_CLOUD_LOCATION;
+  if (config.VERTEX_GEMINI_MODEL === defaultModel && !flashLiteLocations.has(location)) {
+    throw new Error(
+      `GOOGLE_CLOUD_LOCATION=${location} does not serve ${defaultModel}. Use global, eu, us, or asia-south1.`,
+    );
+  }
   const hostname =
-    location === "global" ? "aiplatform.googleapis.com" : `${location}-aiplatform.googleapis.com`;
+    location === "global"
+      ? "aiplatform.googleapis.com"
+      : location === "eu" || location === "us"
+        ? `aiplatform.${location}.rep.googleapis.com`
+        : `${location}-aiplatform.googleapis.com`;
   const origin = `https://${hostname}`;
   const ai = new GoogleGenAI({
     vertexai: true,
