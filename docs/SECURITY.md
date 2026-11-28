@@ -47,7 +47,11 @@ Local negative checks run on 2026-11-28 using temporary directories. The directo
 | Bun test                  | `bun test` with a temporary failing `packages/shared/src/fail-fixture.test.ts`                                                                         | 1         | One failing test; fixture deleted.                                               |
 | Lint under Bun            | `bun run lint` with a non-Node `PATH` and the anti-slop fixture (after `[run] bun = true`)                                                             | 1         | The TypeScript plugin loaded under Bun and reported the violations.              |
 
+The [web gate evidence](../apps/web/docs/gates.md) records the negative controls for bundle budgets, environment variable exposure, CSP enforcement and axe checks.
+
 ## Aikido findings
 
 | Finding | Severity | Affected component | Status | Evidence |
 | ------- | -------- | ------------------ | ------ | -------- |
+
+On 2026-11-28, a temporary local Hono middleware returned HTTP 503 before the authentication routes. All 10 PostgreSQL HTTP integration tests failed. Removing the middleware restored all 10 tests, including session rotation, single-use recovery, concurrent verification, factor replacement, quotas, cancellation and Origin enforcement. The middleware was removed before commit.

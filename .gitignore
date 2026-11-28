@@ -8,3 +8,8 @@ dist/
 *.tfstate
 *.tfstate.*
 .terraform/
+
+# Blender (the .blend embeds local paths; rebuild it with -- --save-blend)
+assets3d/apartment.blend
+*.blend1
+__pycache__/
