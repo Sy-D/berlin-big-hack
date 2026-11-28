@@ -31,10 +31,11 @@ install -d -m 0755 /run/sshd
 sshd -t
 systemctl reload-or-restart ssh
 cat >/etc/audit/rules.d/50-host.rules <<'EOF'
--a always,exit -F arch=b64 -S execve,execveat -F euid<1000 -F exe=/usr/bin/bash -k service_shell
--a always,exit -F arch=b64 -S execve,execveat -F euid<1000 -F exe=/usr/bin/dash -k service_shell
--a always,exit -F arch=b64 -S execve,execveat -k execution
--a always,exit -F arch=b32 -S execve,execveat -k execution
+-a always,exit -F arch=b64 -S execve,execveat -F euid>=1 -F euid<1000 -F exe=/usr/bin/bash -k service_shell
+-a always,exit -F arch=b64 -S execve,execveat -F euid>=1 -F euid<1000 -F exe=/usr/bin/dash -k service_shell
+-a always,exit -F arch=b64 -S execve,execveat -F auid>=1000 -F auid!=unset -k execution
+-a always,exit -F arch=b32 -S execve,execveat -F auid>=1000 -F auid!=unset -k execution
+-a always,exit -F arch=b64 -S execve,execveat -F uid>=100000 -k container_exec
 -w /etc/passwd -p wa -k identity
 -w /etc/shadow -p wa -k identity
 -w /etc/group -p wa -k identity
