@@ -96,9 +96,15 @@ test("cold overview and warm navigation work under CSP with extracted CSS", asyn
 });
 
 test("a direct link loads the secondary panel, portal form and chart", async ({ page }) => {
+  await page.clock.install({ time: new Date("2025-01-01") });
+  await page.clock.pauseAt(new Date("2025-01-02"));
   await page.goto("/units/unit-1999", { waitUntil: "commit" });
   await expect(page.getByRole("heading", { name: "Apartment 1999" })).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("Loading reservation…");
+  const loading = page.getByRole("status");
+  await expect(loading).toBeVisible();
+  await expect(loading).toHaveText("Loading reservation…");
+  await page.clock.runFor(350);
+  await page.clock.resume();
   await expect(page.getByText("Fixture reservation: 7 nights")).toBeVisible();
   await checkAccessibility(page);
 
@@ -177,4 +183,65 @@ test("sampled vitals use route templates and tolerate the missing endpoint", asy
     release: process.env.VITE_PUBLIC_RELEASE ?? "local",
   });
   await expect(page.getByRole("heading", { name: "Apartment 1999" })).toBeVisible();
+});
+
+test("buffered CLS uses the route rendered when it occurred during the vitals import", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Math.random = () => 0.05;
+    window.PerformanceObserver = class extends PerformanceObserver {
+      override observe(options: PerformanceObserverInit) {
+        super.observe(options);
+        if (options.type === "layout-shift" && options.buffered) {
+          document.documentElement.dataset.clsObserverReady = "true";
+        }
+      }
+    };
+  });
+
+  const releaseVitals = Promise.withResolvers<void>();
+  await page.route("**/assets/vitals-*.js", async (route) => {
+    await releaseVitals.promise;
+    await route.continue();
+  });
+  const vitalsRequested = page.waitForRequest("**/assets/vitals-*.js");
+  await page.goto("/units/unit-1999", { waitUntil: "commit" });
+  await expect(page.getByRole("heading", { name: "Apartment 1999" })).toBeVisible();
+  await vitalsRequested;
+
+  // A programmatic click leaves the layout shift eligible for CLS.
+  await page.getByRole("link", { name: "Units", exact: true }).dispatchEvent("click");
+  await expect(page.getByRole("heading", { name: "Units" })).toBeVisible();
+  await page.locator("main").evaluate(async (main) => {
+    const shifted = Promise.withResolvers<void>();
+    const observer = new PerformanceObserver((list) => {
+      if (list.getEntries().some((entry) => "hadRecentInput" in entry && !entry.hadRecentInput)) {
+        observer.disconnect();
+        shifted.resolve();
+      }
+    });
+    observer.observe({ type: "layout-shift" });
+    requestAnimationFrame(() => requestAnimationFrame(() => (main.style.marginTop = "240px")));
+    await shifted.promise;
+  });
+
+  await page.getByRole("link", { name: "Overview" }).dispatchEvent("click");
+  await expect(page.getByRole("heading", { name: "Spare Key" })).toBeVisible();
+  releaseVitals.resolve();
+  await expect(page.locator("html")).toHaveAttribute("data-cls-observer-ready", "true");
+
+  const clsBeacon = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/vitals" &&
+      response.request().postData()?.includes('"CLS"') === true,
+  );
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+  });
+  const response = await clsBeacon;
+  const metric = response.request().postDataJSON();
+  expect(metric.route).toBe("/units/");
+  expect(metric.value).toBeGreaterThan(0);
 });

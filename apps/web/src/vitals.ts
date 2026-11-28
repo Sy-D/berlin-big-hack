@@ -3,8 +3,15 @@ import { router } from "./router";
 
 type Vital = "CLS" | "INP" | "LCP" | "revisit-navigation";
 
-function currentTemplate() {
-  return router.state.matches.at(-1)?.routeId ?? "__root__";
+export interface RouteVisit {
+  readonly start: number;
+  readonly route: string;
+}
+
+interface VitalsContext {
+  entryRoute: string;
+  entryPath: string;
+  history: readonly RouteVisit[];
 }
 
 function report(name: Vital, value: number, route: string) {
@@ -12,8 +19,7 @@ function report(name: Vital, value: number, route: string) {
   navigator.sendBeacon("/api/vitals", JSON.stringify({ name, value, route, release }));
 }
 
-export function observeVitals(entryRoute: string, entryPath: string) {
-  const history = [{ start: 0, route: entryRoute }];
+export function observeVitals({ entryRoute, entryPath, history }: VitalsContext) {
   const visited = new Set([entryPath]);
   let navigationStart = 0;
 
@@ -27,10 +33,9 @@ export function observeVitals(entryRoute: string, entryPath: string) {
   });
 
   router.subscribe("onRendered", ({ toLocation }) => {
-    const route = currentTemplate();
-    history.push({ start: performance.now(), route });
     if (navigationStart && visited.has(toLocation.pathname)) {
       const start = navigationStart;
+      const route = history.at(-1)?.route ?? entryRoute;
       requestAnimationFrame(() => report("revisit-navigation", performance.now() - start, route));
     }
     visited.add(toLocation.pathname);

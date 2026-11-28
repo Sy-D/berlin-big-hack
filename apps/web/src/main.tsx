@@ -3,17 +3,23 @@ import { RouterProvider } from "@tanstack/react-router";
 import { createRoot } from "react-dom/client";
 import { queryClient } from "./queries";
 import { router } from "./router";
+import type { RouteVisit } from "./vitals";
 
 const root = document.getElementById("app");
 if (!root) throw new Error("Missing application root");
 
 if (import.meta.env.PROD && Math.random() < 0.1) {
+  const history: RouteVisit[] = [];
   const stop = router.subscribe("onRendered", ({ toLocation }) => {
-    stop();
     const route = router.state.matches.at(-1)?.routeId ?? "__root__";
+    const isEntry = history.length === 0;
+    history.push({ start: isEntry ? 0 : performance.now(), route });
+    if (!isEntry) return;
+
     void import("./vitals").then(
-      ({ observeVitals }) => observeVitals(route, toLocation.pathname),
-      () => {},
+      ({ observeVitals }) =>
+        observeVitals({ entryRoute: route, entryPath: toLocation.pathname, history }),
+      stop,
     );
   });
 }
