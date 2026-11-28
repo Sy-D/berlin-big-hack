@@ -40,7 +40,18 @@ const routes = [
   { template: "/", source: "index", fixtures: false },
   { template: "/units", source: "units.index", fixtures: true },
   { template: "/units/$unitId", source: "units.$unitId", fixtures: true },
+  { template: "/proto/landing-immersive", source: "proto.landing-immersive", fixtures: false },
 ];
+// Chunks that load after first paint. They stay out of the route budgets and have their own line.
+const deferred = [
+  {
+    asset: "3D scene JS",
+    route: "/proto/landing-immersive",
+    source: "src/proto/landing-immersive/scene.ts",
+    max: 160_000,
+  },
+];
+const afterFirstPaint = new Set(["src/chart.tsx", ...deferred.map(({ source }) => source)]);
 
 function routeComponent(source: string) {
   return `src/routes/${source}.tsx?tsr-split=component`;
@@ -71,7 +82,7 @@ function startupAssets(route: (typeof routes)[number], routeOnly: boolean) {
     for (const css of chunk.css) assets.add(css);
     for (const dependency of chunk.imports) visit(dependency);
     for (const dependency of chunk.dynamicImports) {
-      if (dependency === "src/chart.tsx") continue;
+      if (afterFirstPaint.has(dependency)) continue;
       if (routeChunks.has(dependency) && (routeOnly || dependency !== component)) continue;
       if ((routeOnly || !route.fixtures) && dependency === "../../packages/shared/src/fixtures.ts")
         continue;
@@ -117,4 +128,25 @@ for (const route of routes) {
     process.stdout.write(`${route.template} ${asset}: ${actual} / ${max} Brotli bytes\n`);
     if (actual > max) process.exitCode = 1;
   }
+}
+
+function staticAssets(key: string, assets = new Set<string>()) {
+  const chunk = manifest[key];
+  if (!chunk) throw new Error(`Missing manifest entry ${key}`);
+  if (assets.has(chunk.file)) return assets;
+  assets.add(chunk.file);
+  for (const dependency of chunk.imports) staticAssets(dependency, assets);
+  return assets;
+}
+
+for (const { asset, route: template, source, max } of deferred) {
+  const route = routes.find((candidate) => candidate.template === template);
+  if (!route) throw new Error(`Missing route ${template} for ${asset}`);
+  const loaded = startupAssets(route, false);
+  const actual = bytes(
+    [...staticAssets(source)].filter((file) => !loaded.has(file)),
+    ".js",
+  );
+  process.stdout.write(`${template} ${asset}: ${actual} / ${max} Brotli bytes\n`);
+  if (actual > max) process.exitCode = 1;
 }

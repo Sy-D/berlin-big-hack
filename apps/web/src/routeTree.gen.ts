@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
+import { Route as ProtoLandingImmersiveRouteImport } from "./routes/proto.landing-immersive";
 import { Route as UnitsIndexRouteImport } from "./routes/units.index";
 import { Route as UnitsUnitIdRouteImport } from "./routes/units.$unitId";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
   path: "/",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ProtoLandingImmersiveRoute = ProtoLandingImmersiveRouteImport.update({
+  id: "/proto/landing-immersive",
+  path: "/proto/landing-immersive",
   getParentRoute: () => rootRouteImport,
 } as any);
 const UnitsIndexRoute = UnitsIndexRouteImport.update({
@@ -31,30 +37,34 @@ const UnitsUnitIdRoute = UnitsUnitIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
+  "/proto/landing-immersive": typeof ProtoLandingImmersiveRoute;
   "/units/$unitId": typeof UnitsUnitIdRoute;
   "/units/": typeof UnitsIndexRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
+  "/proto/landing-immersive": typeof ProtoLandingImmersiveRoute;
   "/units/$unitId": typeof UnitsUnitIdRoute;
   "/units": typeof UnitsIndexRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
+  "/proto/landing-immersive": typeof ProtoLandingImmersiveRoute;
   "/units/$unitId": typeof UnitsUnitIdRoute;
   "/units/": typeof UnitsIndexRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: "/" | "/units/$unitId" | "/units/";
+  fullPaths: "/" | "/proto/landing-immersive" | "/units/$unitId" | "/units/";
   fileRoutesByTo: FileRoutesByTo;
-  to: "/" | "/units/$unitId" | "/units";
-  id: "__root__" | "/" | "/units/$unitId" | "/units/";
+  to: "/" | "/proto/landing-immersive" | "/units/$unitId" | "/units";
+  id: "__root__" | "/" | "/proto/landing-immersive" | "/units/$unitId" | "/units/";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
+  ProtoLandingImmersiveRoute: typeof ProtoLandingImmersiveRoute;
   UnitsUnitIdRoute: typeof UnitsUnitIdRoute;
   UnitsIndexRoute: typeof UnitsIndexRoute;
 }
@@ -66,6 +76,13 @@ declare module "@tanstack/react-router" {
       path: "/";
       fullPath: "/";
       preLoaderRoute: typeof IndexRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/proto/landing-immersive": {
+      id: "/proto/landing-immersive";
+      path: "/proto/landing-immersive";
+      fullPath: "/proto/landing-immersive";
+      preLoaderRoute: typeof ProtoLandingImmersiveRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/units/": {
@@ -87,6 +104,7 @@ declare module "@tanstack/react-router" {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ProtoLandingImmersiveRoute: ProtoLandingImmersiveRoute,
   UnitsUnitIdRoute: UnitsUnitIdRoute,
   UnitsIndexRoute: UnitsIndexRoute,
 };

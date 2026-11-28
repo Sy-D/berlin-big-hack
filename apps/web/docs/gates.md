@@ -31,3 +31,17 @@ bun run test
 ```
 
 The Playwright server reads the CSP from the production Caddyfile and applies it to the built assets. The overview test checks the exact response header. CI publishes a trace artifact for a failing renderer job. The test server reserves `POST /api/vitals` as an expected 404 until the application endpoint exists.
+
+## Landing prototype `/proto/landing-immersive`
+
+Negative controls for the checks this prototype adds, run locally on 2026-11-28 with Bun 1.4.4 and the default (Redact) build. Each temporary change was removed after its run.
+
+| Gate                           | Temporary change                                                                        | Result                                                                                               |
+| ------------------------------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 3D chunk budget line           | Lowered the `3D scene JS` limit in `scripts/budget.ts` from 160,000 to 100,000.         | `bun run budget` exited 1 with `/proto/landing-immersive 3D scene JS: 128111 / 100000 Brotli bytes`. |
+| CSP on the 3D scene            | Set an inline `style` attribute on the canvas with `setAttribute` in `scene.ts`.        | The fixture found one `securitypolicyviolation` and the Playwright test exited 1.                    |
+| Accessibility                  | Lightened the caption colour `--li-ink-3` from `oklch(0.5 …)` to `oklch(0.72 …)`.       | axe reported `color-contrast` and the phone test exited 1.                                           |
+| Reduced motion                 | Replaced `Math.round(target)` with `target` in the reduced-motion branch of `page.tsx`. | The test read a map zoom of 2.82 where the resting frame has 1, and exited 1.                        |
+| Phones never load the 3D chunk | Lowered the wide-viewport query from `56.25rem` to `1rem`.                              | The 390 px test saw `data-mode="immersive"` instead of `stills` and exited 1.                        |
+
+The reduced-motion test also caught a real defect while it was written: with reduced motion on, the page redrew the scene on every animation frame. The test ran for 29 s against a 30 s limit until the loop was fixed.
