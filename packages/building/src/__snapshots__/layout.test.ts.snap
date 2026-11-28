@@ -1,0 +1,63 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`produces the same demo scene after reordering input and lights units 4 and 7 1`] = `
+{
+  "bounds": {
+    "max": [
+      15.600000000000001,
+      10.75,
+      0.2,
+    ],
+    "min": [
+      -0.2,
+      -0.25,
+      -6.2,
+    ],
+  },
+  "cut": [
+    "wall:0:south",
+    "wall:0:west",
+    "wall:1:south",
+    "wall:1:west",
+    "wall:2:south",
+    "wall:2:west",
+    "wall:3:south",
+    "wall:3:west",
+  ],
+  "overviewTarget": [
+    7.7,
+    5.25,
+    -3,
+  ],
+  "segments": [
+    "13.5,-0.25,-5.92 to 13.5,2.5,-5.92",
+    "13.5,2.5,-5.92 to 13.5,5.25,-5.92",
+    "13.5,5.25,-5.92 to 13.5,8,-5.92",
+    "13.5,8,-5.92 to 13.5,10.75,-5.92",
+  ],
+  "selection": [
+    "unit:4",
+    "unit:7",
+    "asset-segment:hot-water:0",
+    "asset-segment:hot-water:1",
+    "asset-segment:hot-water:2",
+    "asset-segment:hot-water:3",
+  ],
+  "slabs": [
+    "-0.25 to 0",
+    "2.5 to 2.75",
+    "5.25 to 5.5",
+    "8 to 8.25",
+  ],
+  "units": [
+    "unit:1 apartment 0 0 0",
+    "unit:2 apartment 7.9 0 0",
+    "unit:3 apartment 0 2.75 0",
+    "unit:4 apartment 7.9 2.75 0",
+    "unit:5 apartment 0 5.5 0",
+    "unit:6 apartment 7.9 5.5 0",
+    "unit:8 apartment 0 8.25 0",
+    "unit:7 apartment 7.9 8.25 0",
+  ],
+}
+`;
