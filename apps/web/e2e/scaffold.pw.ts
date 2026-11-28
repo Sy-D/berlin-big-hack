@@ -1,6 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test as base } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { csp } from "../scripts/serve";
 
 async function checkAccessibility(page: Page) {
   const results = await new AxeBuilder({ page })
@@ -41,6 +42,20 @@ const test = base.extend<{ browserChecks: void }>({
   ],
 });
 
+base("CSP blocks inline scripts", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.addScriptTag({ content: "document.title = 'Inline script'" })).rejects.toThrow(
+    /Content Security Policy/i,
+  );
+});
+
+base("CSP blocks inline styles", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.addStyleTag({ content: "body { color: red }" })).rejects.toThrow(
+    /Content Security Policy/i,
+  );
+});
+
 test("cold overview and warm navigation work under CSP with extracted CSS", async ({ page }) => {
   await page.addInitScript(() => {
     new PerformanceObserver((list) => {
@@ -51,7 +66,7 @@ test("cold overview and warm navigation work under CSP with extracted CSS", asyn
     }).observe({ type: "largest-contentful-paint", buffered: true });
   });
   const response = await page.goto("/");
-  expect(response?.headers()["content-security-policy"]).toContain("object-src 'none'");
+  expect(response?.headers()["content-security-policy"]).toBe(csp);
   await expect(page.getByRole("heading", { name: "Spare Key" })).toBeVisible();
   await expect(page.locator("[data-renderer]")).toHaveAttribute(
     "data-renderer",
