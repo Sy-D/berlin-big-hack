@@ -1,0 +1,11 @@
+run_telemetry install_ops_agent
+ufw allow from 35.235.240.0/20 to any port 443 proto tcp
+ufw allow from ${app_ip} to any port 1514:1515 proto tcp
+install -d -m 0700 /var/lib/gce-wazuh
+cd /var/lib/gce-wazuh
+if [ ! -f installed ]; then
+  umask 077
+  download https://packages.wazuh.com/4.14/wazuh-install.sh wazuh-install.sh 562387455e91b7bad06e7cb6fb21fc1cc3666c7e4dce7500c93c5286785ebf35
+  bash wazuh-install.sh -a >install.log 2>&1
+  touch installed
+fi

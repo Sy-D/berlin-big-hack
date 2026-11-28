@@ -1,0 +1,78 @@
+apt-get -o DPkg::Lock::Timeout=600 install -y docker.io caddy
+for range in 35.191.0.0/16 130.211.0.0/22; do
+  ufw allow from "$range" to any port 8080 proto tcp
+done
+install -d /etc/docker /var/log/gce-app
+cat >/etc/docker/daemon.json <<'EOF'
+{"userns-remap":"default","no-new-privileges":true,"log-driver":"local"}
+EOF
+systemctl restart docker
+cat >/etc/caddy/Caddyfile <<'EOF'
+${caddy}
+EOF
+caddy validate --config /etc/caddy/Caddyfile
+systemctl restart caddy
+
+# Keep the short-lived registry credential on tmpfs only.
+export DOCKER_CONFIG
+DOCKER_CONFIG=$(mktemp -d /run/gce-registry.XXXXXX)
+trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+image=$(curl -fsS --retry 5 -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/attributes/app-image)
+registry=$${image%%/*}
+curl -fsS -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token |
+  jq -er .access_token | docker login -u oauth2accesstoken --password-stdin "$registry"
+docker pull "$image"
+printf 'APP_IMAGE=%s\n' "$image" >/etc/gce-app.env
+rm -rf "$DOCKER_CONFIG"
+
+cat >/etc/systemd/system/gce-app.service <<'EOF'
+[Unit]
+Description=Guest application
+After=docker.service
+Requires=docker.service
+
+[Service]
+EnvironmentFile=/etc/gce-app.env
+Restart=always
+RestartSec=5
+ExecStartPre=-/usr/bin/docker rm -f gce-app
+ExecStart=/usr/bin/docker run --name gce-app --pull=never --user 65532:65532 --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=32m --publish 127.0.0.1:18080:8080 --env PORT=8080 --env INSTANCE_CONNECTION_NAME=${connection} $APP_IMAGE
+ExecStop=/usr/bin/docker stop gce-app
+StandardOutput=append:/var/log/gce-app/events.log
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+EOF
+printf '/var/log/gce-app/events.log {\n daily\n rotate 7\n size 10M\n copytruncate\n compress\n missingok\n}\n' >/etc/logrotate.d/gce-app
+systemctl daemon-reload
+systemctl enable gce-app
+systemctl restart gce-app
+run_telemetry install_ops_agent
+install_wazuh_agent() {
+if ! dpkg-query -W wazuh-agent >/dev/null 2>&1; then
+  download https://packages.wazuh.com/key/GPG-KEY-WAZUH /run/wazuh.asc a378ca8dfa6b72122df288f64a0cde54f1cbfa3db9b43e6865cb73def35b5b17
+  gpg --batch --yes --dearmor -o /usr/share/keyrings/wazuh.gpg /run/wazuh.asc
+  echo 'deb [signed-by=/usr/share/keyrings/wazuh.gpg] https://packages.wazuh.com/4.x/apt/ stable main' >/etc/apt/sources.list.d/wazuh.list
+  apt-get -o DPkg::Lock::Timeout=600 update
+  WAZUH_MANAGER='${manager_ip}' apt-get -o DPkg::Lock::Timeout=600 install -y 'wazuh-agent=4.14.11-1'
+  apt-mark hold wazuh-agent
+fi
+python3 - <<'PYTHON'
+from pathlib import Path
+from xml.etree import ElementTree
+
+config = Path("/var/ossec/etc/ossec.conf")
+contents = config.read_text()
+for location, fmt in [("/var/log/auth.log", "syslog"), ("/var/log/audit/audit.log", "audit")]:
+    if f"<location>{location}</location>" not in contents:
+        file = ElementTree.Element("localfile")
+        ElementTree.SubElement(file, "log_format").text = fmt
+        ElementTree.SubElement(file, "location").text = location
+        contents = contents.replace("</ossec_config>", ElementTree.tostring(file, encoding="unicode") + "\n</ossec_config>", 1)
+config.write_text(contents)
+PYTHON
+systemctl enable wazuh-agent
+systemctl restart wazuh-agent
+}
+run_telemetry install_wazuh_agent
