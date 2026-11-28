@@ -544,7 +544,7 @@ export function LandingLayers() {
           id="technician-title"
           kicker="For the technician"
           title="A checklist from the playbook, not a phone call."
-          body="The job card shows where to go, how to get in, and the steps the playbook expects, in order. The job closes only after the guests confirm the water runs hot."
+          body="The job card shows where to go, how to get in, and the steps the playbook expects, in order. When the job is done, both guests are asked if the water runs hot again. A no reopens their case, with the technician’s notes still attached."
         >
           <TechnicianCard />
         </Moment>
