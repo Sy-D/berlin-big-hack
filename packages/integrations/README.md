@@ -25,7 +25,7 @@ from the schema when there are no sources. Render other string fields as text wi
 linkification disabled. Response bodies are capped at 128 KiB.
 
 Set `GOOGLE_CLOUD_LOCATION` to `global` (the default) or `eu` for Gemini 3.5 Flash-Lite.
-The model also serves `us` and `asia-south1`. The infrastructure region `europe-west3`
+The model also serves `us` on Standard PayGo; `asia-south1` is listed only for Provisioned Throughput, so a PayGo project should not use it. The infrastructure region `europe-west3`
 does not serve this model. Check the model's supported locations when overriding `VERTEX_GEMINI_MODEL`.
 
 Use `createTavilyWebLookup().search(query)` only from a `lookup: web` step. Pass a bounded query derived from
