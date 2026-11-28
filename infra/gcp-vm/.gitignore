@@ -1,0 +1,4 @@
+*.tfvars
+*.tfplan
+*.auto.tfvars.json
+crash*.log
