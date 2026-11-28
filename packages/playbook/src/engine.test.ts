@@ -83,6 +83,51 @@ describe("guest intake", () => {
   const { turn } = twoUnits();
   const reported: Turn = { ...turn, state: { ...turn.state, relatedReports: [] } };
 
+  test.each([
+    "Water is pouring through the ceiling",
+    "Water is leaking through the ceiling",
+    "Water from upstairs keeps gushing through the ceiling",
+    "The bathroom is flooded",
+    "A pipe burst",
+    "The pipe has burst",
+    "A burst pipe",
+    "The ceiling is leaking",
+    "The CO alarm is going off",
+    "burning smell from the socket",
+    "sparks from the outlet",
+    "It smells like gas",
+    "Fire!",
+  ])("pages and blocks steps for %s", (message) => {
+    const hazard = {
+      ...reported,
+      event: { ...turn.event, kind: "reported", message },
+    } satisfies Turn;
+    const result = evaluate(hazard);
+    expect(result.effects).toContainEqual(
+      expect.objectContaining({ kind: "page", team: "ops_lead" }),
+    );
+    expect(result.allowedStepIds).toEqual([]);
+    expect(executeStep(hazard, { stepId: "hw.ask" })).toEqual({ kind: "rejected" });
+  });
+
+  test.each([
+    "The gas boiler stopped heating water",
+    "Can I smoke on the balcony?",
+    "Where is the fire extinguisher?",
+    "No smoke or fire, just cold water",
+    "The smoke detector beeps, low battery",
+  ])("hands over and continues for %s", (message) => {
+    const result = evaluate({
+      ...reported,
+      event: { ...turn.event, kind: "reported", message },
+    });
+    expect(result.effects).toMatchObject([
+      { kind: "handover", team: "operations", reason: "Possible hazard mention" },
+      { kind: "guest_message", text: hotWaterExample.guest.ack },
+    ]);
+    expect(result.allowedStepIds).toEqual(["hw.ask"]);
+  });
+
   test("runs the ask, self-help, and maintenance ticket flow", () => {
     expect(evaluate(reported).allowedStepIds).toEqual(["hw.ask"]);
     const ask = executeStep(reported, { stepId: "hw.ask" });

@@ -7,8 +7,15 @@ import { renderGuestText } from "./templates.js";
 export type Turn = { playbook?: Playbook; state: CaseState; event: CaseEvent };
 export type KnownTurn = Turn & { playbook: Playbook };
 
-const hazards =
-  /\b(?:gas|smoke|fire|flooding|burst pipe|carbon monoxide|water (?:pouring|leaking)|active flood)\b/iu;
+const strongHazards = [
+  /\b(?:flood(?:ed|ing)?|burst pipe|pipe (?:has )?burst|carbon monoxide|co alarm|burning smell|sparks?)\b/iu,
+  /\b(?:water|ceiling|walls?|lights?|sockets?) (?:is |are )?(?:pouring|gushing|leaking)\b/iu,
+  /\bwater(?:\s+\w+){0,3}\s+(?:pouring|gushing|leaking)(?:\s+\w+){0,4}\s+(?:ceiling|walls?|lights?|sockets?)\b/iu,
+  /\b(?:smell(?:s|ing)? (?:like |of )?gas|gas (?:leak|smell|odou?r|fumes)|on fire)\b/iu,
+  /\bthere(?:['’]s| is) (?:smoke|a fire)\b/iu,
+  /^\s*(?:gas|smoke|fire)[.!?\s]*$/iu,
+];
+const hazardMention = /\b(?:gas|smoke|fire)\b/iu;
 const safetyMessage =
   "Move to a safe place if you can. If anyone is in immediate danger, call local emergency services. We are alerting our on-call team.";
 
@@ -18,11 +25,13 @@ export function cause({ state, event }: Turn, because: string) {
 
 export function safetyEffects(turn: Turn): Effect[] {
   const { event } = turn;
-  if (
-    (event.kind !== "reported" && event.kind !== "guest_message") ||
-    !hazards.test(event.message.normalize("NFKC"))
-  )
-    return [];
+  if (event.kind !== "reported" && event.kind !== "guest_message") return [];
+  const message = event.message.normalize("NFKC");
+  if (!strongHazards.some((pattern) => pattern.test(message))) {
+    if (!hazardMention.test(message)) return [];
+    const reason = "Possible hazard mention";
+    return [{ ...cause(turn, reason), kind: "handover", team: "operations", reason }];
+  }
 
   const reason = "Guest reported a possible immediate safety hazard.";
   return [

@@ -24,12 +24,13 @@ type Decision = { steps: Step[]; effects: Effect[] };
 function decide(turn: Turn): Decision {
   const { playbook, state, event } = turn;
   const safety = safetyEffects(turn);
-  if (safety.length > 0) return { steps: [], effects: safety };
-  if (event.at < state.reportedAt) return { steps: [], effects: [] };
+  if (safety.some(({ kind }) => kind === "page") || event.at < state.reportedAt)
+    return { steps: [], effects: safety };
   if (playbook !== undefined && state.caseType === playbook.caseType) {
-    return decideKnown({ playbook, state, event });
+    const { steps, effects } = decideKnown({ playbook, state, event });
+    return { steps, effects: [...safety, ...effects] };
   }
-  if (event.kind !== "reported") return { steps: [], effects: [] };
+  if (event.kind !== "reported" || safety.length > 0) return { steps: [], effects: safety };
 
   const reason = "No playbook matches this case.";
   return {
