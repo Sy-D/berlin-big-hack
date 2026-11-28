@@ -22,6 +22,7 @@ resource "google_logging_project_sink" "security" {
   unique_writer_identity = true
 }
 resource "google_project_iam_audit_config" "secrets" {
+  count   = local.lab ? 0 : 1
   project = var.project_id
   service = "secretmanager.googleapis.com"
   audit_log_config { log_type = "DATA_READ" }
@@ -64,6 +65,7 @@ resource "google_monitoring_alert_policy" "iam_change" {
   }
 }
 resource "google_billing_budget" "project" {
+  count           = local.lab ? 0 : 1
   provider        = google.billing
   billing_account = var.billing_account
   display_name    = "GCE demo monthly budget"

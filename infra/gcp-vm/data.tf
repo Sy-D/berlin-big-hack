@@ -1,8 +1,10 @@
 resource "google_service_account" "identity" {
-  for_each   = toset(["app", "migrator", "manager"])
+  for_each   = local.lab ? toset([]) : toset(["app", "migrator", "manager"])
   account_id = "gce-${each.key}"
 }
 locals {
+  lab       = var.iam_mode == "lab"
+  app_email = local.lab ? "${data.google_project.current.number}-compute@developer.gserviceaccount.com" : google_service_account.identity["app"].email
   identity_roles = {
     app      = ["logging.logWriter", "monitoring.metricWriter", "cloudsql.client", "cloudsql.instanceUser"]
     manager  = ["logging.logWriter", "monitoring.metricWriter"]
@@ -11,20 +13,22 @@ locals {
   bindings = merge([for identity, roles in local.identity_roles : { for role in roles : "${identity}-${role}" => { identity = identity, role = role } }]...)
 }
 resource "google_project_iam_member" "runtime" {
-  for_each = local.bindings
+  for_each = local.lab ? {} : local.bindings
   project  = var.project_id
   role     = "roles/${each.value.role}"
   member   = "serviceAccount:${google_service_account.identity[each.value.identity].email}"
 }
 resource "google_project_iam_custom_role" "inference" {
+  count       = local.lab ? 0 : 1
   role_id     = "gceModelInference"
   title       = "Vertex model inference"
   permissions = ["aiplatform.endpoints.predict"]
 }
 resource "google_project_iam_member" "inference" {
+  count   = local.lab ? 0 : 1
   project = var.project_id
-  role    = google_project_iam_custom_role.inference.name
-  member  = "serviceAccount:${google_service_account.identity["app"].email}"
+  role    = google_project_iam_custom_role.inference[0].name
+  member  = "serviceAccount:${local.app_email}"
 }
 resource "google_artifact_registry_repository" "app" {
   location      = var.region
@@ -33,12 +37,14 @@ resource "google_artifact_registry_repository" "app" {
   vulnerability_scanning_config { enablement_config = "INHERITED" }
 }
 resource "google_artifact_registry_repository_iam_member" "reader" {
+  count      = local.lab ? 0 : 1
   location   = var.region
   repository = google_artifact_registry_repository.app.name
   role       = "roles/artifactregistry.reader"
-  member     = "serviceAccount:${google_service_account.identity["app"].email}"
+  member     = "serviceAccount:${local.app_email}"
 }
 resource "google_artifact_registry_repository_iam_member" "publisher" {
+  count      = local.lab ? 0 : 1
   location   = var.region
   repository = google_artifact_registry_repository.app.name
   role       = "roles/artifactregistry.writer"
@@ -57,7 +63,7 @@ resource "google_secret_manager_secret_iam_member" "reader" {
   for_each  = google_secret_manager_secret.app
   secret_id = each.value.id
   role      = "roles/secretmanager.secretAccessor"
-  member    = "serviceAccount:${google_service_account.identity["app"].email}"
+  member    = "serviceAccount:${local.app_email}"
 }
 resource "google_sql_database_instance" "app" {
   name                = "gce-postgres"
@@ -81,7 +87,7 @@ resource "google_sql_database_instance" "app" {
       point_in_time_recovery_enabled = true
     }
     dynamic "database_flags" {
-      for_each = { "cloudsql.iam_authentication" = "on", log_temp_files = "0", log_lock_waits = "on", log_connections = "on", log_disconnections = "on", log_checkpoints = "on", log_min_messages = "warning", log_min_error_statement = "error" }
+      for_each = { "cloudsql.iam_authentication" = local.lab ? "off" : "on", log_temp_files = "0", log_lock_waits = "on", log_connections = "on", log_disconnections = "on", log_checkpoints = "on", log_min_messages = "warning", log_min_error_statement = "error" }
       content {
         name  = database_flags.key
         value = database_flags.value
@@ -96,7 +102,7 @@ resource "google_sql_database" "app" {
 }
 resource "google_sql_user" "iam" {
   deletion_policy = "ABANDON"
-  for_each        = toset(["app", "migrator"])
+  for_each        = local.lab ? toset([]) : toset(["app", "migrator"])
   instance        = google_sql_database_instance.app.name
   name            = trimsuffix(google_service_account.identity[each.key].email, ".gserviceaccount.com")
   type            = "CLOUD_IAM_SERVICE_ACCOUNT"

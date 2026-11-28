@@ -25,18 +25,28 @@ docker pull "$image"
 printf 'APP_IMAGE=%s\n' "$image" >/etc/gce-app.env
 rm -rf "$DOCKER_CONFIG"
 
+%{ if lab ~}
+${lab_sql_setup}
+%{ endif ~}
 cat >/etc/systemd/system/gce-app.service <<'EOF'
 [Unit]
 Description=Guest application
 After=docker.service
 Requires=docker.service
+%{ if lab ~}
+After=gce-sql-proxy.service
+Requires=gce-sql-proxy.service
+%{ endif ~}
 
 [Service]
 EnvironmentFile=/etc/gce-app.env
 Restart=always
 RestartSec=5
+%{ if lab ~}
+ExecStartPre=/usr/local/bin/gce-app-db-env
+%{ endif ~}
 ExecStartPre=-/usr/bin/docker rm -f gce-app
-ExecStart=/usr/bin/docker run --name gce-app --pull=never --user 65532:65532 --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=32m --publish 127.0.0.1:18080:8080 --env PORT=8080 --env INSTANCE_CONNECTION_NAME=${connection} $APP_IMAGE
+ExecStart=/usr/bin/docker run --name gce-app --pull=never --user 65532:65532 --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=32m --publish 127.0.0.1:18080:8080 %{ if lab }--env-file /run/gce-app-db.env --mount type=bind,src=/run/gce-sql,dst=/run/gce-sql,readonly %{ endif }--env PORT=8080 --env INSTANCE_CONNECTION_NAME=${connection} $APP_IMAGE
 ExecStop=/usr/bin/docker stop gce-app
 StandardOutput=append:/var/log/gce-app/events.log
 StandardError=journal
