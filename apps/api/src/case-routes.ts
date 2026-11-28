@@ -4,7 +4,17 @@ import { getCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
-import { and, asc, desc, eq, gt, schema, type Database, type Transaction } from "@spare-key/db";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  schema,
+  type Database,
+  type Transaction,
+} from "@spare-key/db";
 import type { CaseEventWriter } from "@spare-key/integrations";
 import { caseEventSchema } from "@spare-key/playbook";
 import type { GuestAccess } from "./app";
@@ -53,6 +63,8 @@ async function read<T extends z.ZodType>(c: Context, validator: T) {
   return validator.parse(await c.req.json().catch(() => null));
 }
 
+const snapshotOptions = { isolationLevel: "repeatable read", accessMode: "read only" } as const;
+
 async function board(tx: Transaction) {
   const jobs = await tx.select().from(tickets).orderBy(desc(tickets.openedAt), desc(tickets.id));
   const links = await tx
@@ -74,6 +86,17 @@ async function board(tx: Transaction) {
       because: caseEvents.because,
     })
     .from(caseEvents)
+    .where(
+      inArray(caseEvents.kind, [
+        "ticket_linked",
+        "scope_widened",
+        "ticket_updated",
+        "ticket_escalated",
+        "safety_paged",
+        "staff_handover",
+        "action_queued",
+      ]),
+    )
     .orderBy(caseEvents.ticketId, desc(caseEvents.sequence));
   const pending = await tx
     .select({ approval: approvals, because: caseEvents.because, message: cases.message })
@@ -223,7 +246,10 @@ export function caseRoutes({ db, guest, writer, cookie }: Config) {
     return c.json(result);
   });
 
-  app.get("/ops/board", async (c) => c.json(await staff(c, board)));
+  app.get("/ops/board", async (c) => {
+    await staff(c, async () => undefined);
+    return c.json(await db.transaction(board, snapshotOptions));
+  });
 
   app.post("/ops/approvals/:id/decision", async (c) => {
     const id = caseId.parse(c.req.param("id"));
@@ -302,7 +328,7 @@ export function caseRoutes({ db, guest, writer, cookie }: Config) {
           status: "assigned",
           waitingOn: "technician",
           assigneeId,
-          acknowledgedAt: at,
+          acknowledgedAt: job.acknowledgedAt ?? at,
         })
         .where(eq(tickets.id, id))
         .returning();
@@ -375,14 +401,15 @@ export function caseRoutes({ db, guest, writer, cookie }: Config) {
   });
 
   app.get("/ops/stream", async (c) => {
-    const initial = await staff(c, async (tx) => {
+    await staff(c, async () => undefined);
+    const initial = await db.transaction(async (tx) => {
       const [latest] = await tx
         .select({ sequence: caseEvents.sequence })
         .from(caseEvents)
         .orderBy(desc(caseEvents.sequence))
         .limit(1);
       return { cursor: latest?.sequence ?? 0, snapshot: await board(tx) };
-    });
+    }, snapshotOptions);
     return streamSSE(c, async (stream) => {
       let cursor = initial.cursor;
       await stream.writeSSE({ event: "board", data: JSON.stringify(initial.snapshot) });

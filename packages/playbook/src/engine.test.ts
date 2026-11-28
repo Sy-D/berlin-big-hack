@@ -107,6 +107,7 @@ describe("guest intake", () => {
     { kind: "page", team: "ops_lead" },
   ];
   const possibleEffects = [
+    { kind: "guest_message", text: "We received your report and marked it for urgent review." },
     { kind: "handover", team: "operations", priority: "urgent", reason: "Possible hazard mention" },
   ];
   const routineEffects = [{ kind: "guest_message", text: hotWaterExample.guest.ack }];

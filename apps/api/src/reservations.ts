@@ -49,8 +49,7 @@ export function reservationAccess(db: Database, demoKeyBoxCode?: string): GuestA
         columns: { seed: true },
         where: eq(schema.reservations.id, z.uuid().parse(reservationId)),
       });
-      if (row?.seed !== "demo" || !demoKeyBoxCode) throw new HTTPException(404);
-      return demoKeyBoxCode;
+      return row?.seed === "demo" ? (demoKeyBoxCode ?? null) : null;
     },
   };
 }

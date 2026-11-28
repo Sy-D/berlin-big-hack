@@ -16,7 +16,7 @@ export type Turn = {
 export type KnownTurn = Turn & { playbook: Playbook };
 
 const safetyMessage =
-  "Move to a safe place if you can. If anyone is in immediate danger, call local emergency services. We are alerting our on-call team.";
+  "Move to a safe place if you can. If anyone is in immediate danger, call local emergency services. We have marked your report as an emergency for our operations team.";
 
 export function cause({ state, event }: Turn, because: string) {
   return { caseId: state.id, causedByEventId: event.id, because };
@@ -30,6 +30,11 @@ export function safetyEffects(turn: Turn): Effect[] {
   if (level === "possible") {
     const reason = "Possible hazard mention";
     return [
+      {
+        ...cause(turn, reason),
+        kind: "guest_message",
+        text: "We received your report and marked it for urgent review.",
+      },
       { ...cause(turn, reason), kind: "handover", team: "operations", priority: "urgent", reason },
     ];
   }
@@ -128,7 +133,7 @@ export function initialScopeEffects(turn: KnownTurn): Effect[] {
     {
       ...cause(
         turn,
-        `Two units in the same building reported the same category within ${elapsed} minutes.`,
+        `Two units in the same building reported the same category within ${elapsed} ${elapsed === 1 ? "minute" : "minutes"}.`,
       ),
       kind: "scope_approval",
       ticketId: candidate.ticket.id,

@@ -54,7 +54,7 @@ export function matches(predicate: Predicate, { state, at }: PredicateContext): 
         state.ticket !== undefined &&
         isActive(state.ticket) &&
         state.ticket.acknowledgedAt === undefined &&
-        at - state.ticket.openedAt >= predicate.minutes * minuteMs
+        at >= (state.ticket.ackDueAt ?? state.ticket.openedAt + predicate.minutes * minuteMs)
       );
     case "unresolved_for":
       return (

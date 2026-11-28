@@ -17,11 +17,11 @@ export async function seedDemo(db: Database, phones: { a: string; b: string }) {
       .insert(schema.buildings)
       .values({ id: buildingId, name: "Demo building", city: "Berlin", seed });
     await tx.insert(schema.units).values(
-      [2, 3, 4, 5, 6, 7].map((label) => ({
+      [1, 2, 3, 4, 5, 6, 7, 8, 9].map((label) => ({
         id: label === 4 ? unitA : label === 7 ? unitB : randomUUID(),
         buildingId,
         label: String(label),
-        riserId,
+        riserId: (label - 1) % 3 === 0 ? riserId : null,
         uplinkId,
         seed,
       })),

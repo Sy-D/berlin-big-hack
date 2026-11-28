@@ -52,6 +52,7 @@ export function engineTicket(row: TicketRow) {
     status: row.status,
     openedAt: row.openedAt.getTime(),
     acknowledgedAt: row.acknowledgedAt?.getTime(),
+    ackDueAt: row.ackDueAt.getTime(),
     resolveDueAt: row.resolveDueAt.getTime(),
     dueAt: row.dueAt.getTime(),
   };

@@ -1,9 +1,9 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { get } from "node:http";
 import { randomBytes, randomUUID } from "node:crypto";
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
-import { connect, eq, schema } from "@spare-key/db";
+import { connect, eq, schema, sql } from "@spare-key/db";
 import { migrateAuth } from "@spare-key/db/migrate";
 import { caseEventSchema, type CaseEvent } from "@spare-key/integrations";
 import { fakeVoiceAdapter } from "@spare-key/integrations/testing";
@@ -12,7 +12,7 @@ import { createApp } from "./app";
 import { runCaseTimers } from "./case-timer";
 import { reservationAccess } from "./reservations";
 import { seedDemo } from "./seed-demo";
-import { staffAuth } from "./staff";
+import { digest, issue, staffAuth } from "./staff";
 import { voiceServer } from "./voice";
 
 const url = z.url().parse(process.env.AUTH_TEST_DATABASE_URL);
@@ -27,7 +27,7 @@ const demoBox = String(100000 + Math.floor(Math.random() * 900000));
 const sent: { id: string; phone: string }[] = [];
 const verifyCode = "123456";
 const voice = fakeVoiceAdapter({ origins: [origin] });
-const app = createApp({
+const config = {
   voice: voice.adapter,
   db,
   origin,
@@ -58,8 +58,8 @@ const app = createApp({
     },
     async close() {},
   },
-});
-const server = Bun.serve({ hostname: "127.0.0.1", port: 0, ...voiceServer(app) });
+} satisfies Parameters<typeof createApp>[0];
+const server = Bun.serve({ hostname: "127.0.0.1", port: 0, ...voiceServer(createApp(config)) });
 const projection = z.strictObject({
   id: z.uuid(),
   status: z.enum(["open", "awaiting_confirmation", "confirmed"]),
@@ -69,6 +69,10 @@ const projection = z.strictObject({
 const card = z.object({
   id: z.uuid(),
   buildingId: z.uuid(),
+  title: z.string(),
+  because: z.string(),
+  acknowledgedAt: z.iso.datetime().nullable(),
+  ackDueAt: z.iso.datetime(),
   scope: z.enum(["reservation", "unit", "multi_unit"]),
   status: z.string(),
   ownerTeam: z.string(),
@@ -183,6 +187,26 @@ async function waitForWidening(reader: ReadableStreamDefaultReader<Uint8Array>, 
 
 test("two reservations share one widened ticket and confirm independently", async () => {
   const { a, b, buildingId } = await seedDemo(db, phones);
+  const units = await db.query.units.findMany({ where: eq(schema.units.buildingId, buildingId) });
+  expect(units.map(({ label }) => label).toSorted()).toEqual([
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+  ]);
+  const riser = units.find(({ label }) => label === "4")?.riserId;
+  expect(riser).toEqual(expect.any(String));
+  expect(
+    units
+      .filter(({ riserId }) => riserId === riser)
+      .map(({ label }) => label)
+      .toSorted(),
+  ).toEqual(["1", "4", "7"]);
   const alpha = await open(a.token, "No hot water");
   const afterAlpha = await snapshot();
   const unitTicket = card.parse(
@@ -194,7 +218,9 @@ test("two reservations share one widened ticket and confirm independently", asyn
   const afterBeta = await snapshot();
   const proposal = approvalCard.parse(afterBeta.approvals.find(({ caseId }) => caseId === beta.id));
   expect(proposal.ticketId).toBe(unitTicket.id);
-  expect(proposal.because).toContain("Two units");
+  expect(proposal.because).toBe(
+    "Two units in the same building reported the same category within 1 minute.",
+  );
   expect(afterBeta.groups.operations.filter((job) => job.buildingId === buildingId)).toHaveLength(
     1,
   );
@@ -257,7 +283,16 @@ test("two reservations share one widened ticket and confirm independently", asyn
   expect(
     (await request(assignmentPath, { cookie: session, data: { assigneeId: userId } })).status,
   ).toBe(200);
-  expect((await snapshot()).groups.technician.find(({ id }) => id === unitTicket.id)).toBeDefined();
+  const assigned = card.parse(
+    (await snapshot()).groups.technician.find(({ id }) => id === unitTicket.id),
+  );
+  expect(assigned.acknowledgedAt).toEqual(expect.any(String));
+  expect(
+    (await request(assignmentPath, { cookie: session, data: { assigneeId: userId } })).status,
+  ).toBe(200);
+  expect(
+    (await snapshot()).groups.technician.find(({ id }) => id === unitTicket.id)?.acknowledgedAt,
+  ).toBe(assigned.acknowledgedAt);
   expect((await request(jobPath, { cookie: session, data: { status: "blocked" } })).status).toBe(
     200,
   );
@@ -279,20 +314,45 @@ test("two reservations share one widened ticket and confirm independently", asyn
     data: { fixed: false },
   });
   expect(projection.parse(await yes.json()).status).toBe("confirmed");
-  expect(projection.parse(await no.json()).status).toBe("open");
+  const stillCold = projection.parse(await no.json());
+  expect(stillCold.status).toBe("open");
   expect((await tracker(a.token, alpha.id)).status).toBe("confirmed");
-  const reopened = (await snapshot()).groups.operations.find(({ id }) => id === unitTicket.id);
+  const reopened = card.parse(
+    (await snapshot()).groups.operations.find(({ id }) => id === unitTicket.id),
+  );
   expect(reopened).toMatchObject({ ownerTeam: "maintenance", scope: "multi_unit", status: "open" });
+
+  const reopenedAt = Date.parse(z.iso.datetime().parse(stillCold.updates.at(-1)?.at));
+  const due = Date.parse(reopened.ackDueAt);
+  expect(reopened.acknowledgedAt).toBeNull();
+  expect(due).toBe(reopenedAt + 30 * 60_000);
+  await db
+    .update(schema.tickets)
+    .set({ dueAt: new Date(reopenedAt) })
+    .where(eq(schema.tickets.id, unitTicket.id));
+  await runCaseTimers(db, new Date(due - 1));
+  expect(
+    (await snapshot()).groups.operations.find(({ id }) => id === unitTicket.id)?.ownerTeam,
+  ).toBe("maintenance");
+  await runCaseTimers(db, new Date(due + 60_000));
 
   const events = await db.query.caseEvents.findMany({
     where: eq(schema.caseEvents.ticketId, unitTicket.id),
   });
   expect(
-    events.some(
-      ({ because, actorId }) =>
-        because === "The technician reported the work complete." && actorId === userId,
-    ),
-  ).toBe(true);
+    events
+      .filter(
+        ({ kind, because, actorId }) =>
+          kind === "ticket_updated" &&
+          because === "The technician reported the work complete." &&
+          actorId === userId,
+      )
+      .map(({ caseId }) => caseId)
+      .toSorted(),
+  ).toEqual([alpha.id, beta.id].toSorted());
+  expect(events.filter(({ kind }) => kind === "ticket_escalated")).toEqual([
+    expect.objectContaining({ stepId: "hw.no_ack", caseId: beta.id }),
+  ]);
   expect(events.find(({ kind }) => kind === "case_reopened")).toMatchObject({
     caseId: beta.id,
     causedBy: expect.any(String),
@@ -311,15 +371,17 @@ test("two reservations share one widened ticket and confirm independently", asyn
   );
 }, 12_000);
 
-test("an emergency pages operations and skips the hot-water playbook", async () => {
+test("an emergency creates an operations ticket and skips the hot-water playbook", async () => {
   const { a, buildingId } = await seedDemo(db, phones);
   const report = await open(a.token, "No hot water and I smell gas near the heater.");
   expect(report.updates.map(({ text }) => text)).toEqual([
-    expect.stringContaining("immediate danger"),
+    "Move to a safe place if you can. If anyone is in immediate danger, call local emergency services. We have marked your report as an emergency for our operations team.",
   ]);
+  expect(report.updates.some(({ text }) => /on-call|alerting|paged/i.test(text))).toBe(false);
   const jobs = (await snapshot()).groups.operations.filter((job) => job.buildingId === buildingId);
   expect(jobs).toHaveLength(1);
   expect(jobs[0]).toMatchObject({
+    title: "Emergency report",
     priority: "emergency",
     ownerTeam: "ops_lead",
     scope: "reservation",
@@ -327,6 +389,17 @@ test("an emergency pages operations and skips the hot-water playbook", async () 
   expect(
     analytics.filter(({ case_id }) => case_id === report.id).map(({ event_type }) => event_type),
   ).toEqual(["case_opened", "guest_updated", "ticket_linked", "safety_paged"]);
+});
+
+test("a possible hazard gives the guest one update and queues urgent review", async () => {
+  const { a, buildingId } = await seedDemo(db, phones);
+  const report = await open(a.token, "The smoke alarm is beeping");
+  expect(report.updates.map(({ text }) => text)).toEqual([
+    "We received your report and marked it for urgent review.",
+  ]);
+  expect(
+    (await snapshot()).groups.operations.filter((job) => job.buildingId === buildingId),
+  ).toEqual([expect.objectContaining({ ownerTeam: "operations", priority: "urgent" })]);
 });
 
 test("approval decline creates separate work and an action approval assigns follow-up", async () => {
@@ -355,6 +428,9 @@ test("approval decline creates separate work and an action approval assigns foll
     ).status,
   ).toBe(200);
   const jobs = (await snapshot()).groups.operations.filter((job) => job.buildingId === buildingId);
+  expect(jobs.find(({ id }) => id === scopeProposal.ticketId)?.because).toBe(
+    "Playbook step hw.ticket was selected.",
+  );
   expect(jobs.filter(({ scope }) => scope === "unit")).toHaveLength(2);
   expect(jobs.find(({ scope }) => scope === "reservation")?.ownerTeam).toBe("guest_support");
   expect((await tracker(a.token, heater.id)).updates.at(-1)?.text).toContain("temporary heater");
@@ -453,4 +529,163 @@ test("expired reservation tokens cannot open an STT session", async () => {
   const before = voice.wires.length;
   expect(await upgradeGuestVoice(a.token)).toBe(401);
   expect(voice.wires).toHaveLength(before);
+});
+
+test("a missing key-box code consumes the successful verification", async () => {
+  const otherPhones = { ...phones, a: "+4915123456791" };
+  const { a } = await seedDemo(db, otherPhones);
+  using unconfigured = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: createApp({ ...config, guest: reservationAccess(db) }).fetch,
+  });
+  const post = (path: string, data: z.core.util.JSONType) =>
+    fetch(new URL(path, unconfigured.url), {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        Authorization: "Bearer " + a.token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+    });
+  const start = await post("/guest/step-up/start", {});
+  expect(start.status).toBe(200);
+  const { id } = z.object({ id: z.uuid() }).parse(await start.json());
+  expect((await post("/guest/verify/key-box", { id, code: verifyCode })).status).toBe(404);
+  expect(await db.query.challenge.findFirst({ where: eq(schema.challenge.id, id) })).toMatchObject({
+    active: false,
+    busy: false,
+  });
+});
+
+test("timers skip acknowledged work and isolate errors by ticket", async () => {
+  const [broken, acknowledged, healthy] = await Promise.all([
+    seedDemo(db, phones),
+    seedDemo(db, phones),
+    seedDemo(db, phones),
+  ]);
+  const brokenCase = await open(broken.a.token, "No hot water");
+  const acknowledgedCase = await open(acknowledged.a.token, "No hot water");
+  const healthyCase = await open(healthy.a.token, "No hot water");
+  const cards = (await snapshot()).groups.operations;
+  const badJob = card.parse(cards.find(({ buildingId }) => buildingId === broken.buildingId));
+  const acknowledgedJob = card.parse(
+    cards.find(({ buildingId }) => buildingId === acknowledged.buildingId),
+  );
+  expect(
+    (
+      await request("/api/ops/tickets/" + acknowledgedJob.id + "/assignment", {
+        cookie: session,
+        data: { assigneeId: userId },
+      })
+    ).status,
+  ).toBe(200);
+  const log = spyOn(console, "info");
+  try {
+    for (const row of [brokenCase, acknowledgedCase]) {
+      await db
+        .update(schema.cases)
+        .set({ reportedAt: new Date(-1000) })
+        .where(eq(schema.cases.id, row.id));
+    }
+    await runCaseTimers(db, new Date(Date.now() + 31 * 60_000));
+    const events = await db.query.caseEvents.findMany({
+      where: eq(schema.caseEvents.caseId, healthyCase.id),
+    });
+    expect(events).toContainEqual(
+      expect.objectContaining({ kind: "ticket_escalated", stepId: "hw.no_ack" }),
+    );
+    const errors = log.mock.calls
+      .flat()
+      .filter((message) => String(message).includes('"event":"case.timer"'));
+    expect(errors).toEqual([
+      JSON.stringify({ event: "case.timer", ticket_id: badJob.id, status: "error" }),
+    ]);
+  } finally {
+    log.mockRestore();
+    for (const row of [brokenCase, acknowledgedCase]) {
+      await db
+        .update(schema.cases)
+        .set({ reportedAt: new Date() })
+        .where(eq(schema.cases.id, row.id));
+    }
+  }
+});
+
+test.each(["board", "stream"] as const)(
+  "%s sees a consistent snapshot during a concurrent ticket change",
+  async (route) => {
+    const { a, buildingId } = await seedDemo(db, phones);
+    const opened = await open(a.token, "No hot water");
+    const job = card.parse(
+      (await snapshot()).groups.operations.find((ticket) => ticket.buildingId === buildingId),
+    );
+    const signal = AbortSignal.timeout(4000);
+    const response = Promise.withResolvers<Response>();
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`lock table ${schema.caseTickets} in access exclusive mode`);
+      response.resolve(request("/api/ops/" + route, { cookie: session, signal }));
+      const deadline = performance.now() + 2000;
+      while (true) {
+        await tx.execute(sql`select pg_stat_clear_snapshot()`);
+        const { rows } = await tx.execute(sql`
+        select pid from pg_stat_activity
+        where query like '%case_tickets%'
+          and pg_backend_pid() = any(pg_blocking_pids(pid))
+      `);
+        if (rows.length) break;
+        if (performance.now() >= deadline)
+          throw new Error("Snapshot did not reach the blocked join");
+        await Bun.sleep(5);
+      }
+      await tx
+        .update(schema.tickets)
+        .set({ title: "Updated ticket" })
+        .where(eq(schema.tickets.id, job.id));
+      await tx.insert(schema.caseEvents).values({
+        caseId: opened.id,
+        ticketId: job.id,
+        kind: "ticket_updated",
+        because: "The ticket changed during the snapshot.",
+        occurredAt: new Date(),
+      });
+    });
+    const reply = await response.promise;
+    expect(reply.status).toBe(200);
+    const reader = route === "stream" ? reply.body?.getReader() : undefined;
+    try {
+      const payload = reader
+        ? JSON.parse(
+            z
+              .string()
+              .parse(
+                new TextDecoder().decode((await reader.read()).value).match(/^data: (.+)$/m)?.[1],
+              ),
+          )
+        : await reply.json();
+      expect(board.parse(payload).groups.operations.find(({ id }) => id === job.id)).toEqual(job);
+    } finally {
+      await reader?.cancel();
+    }
+  },
+);
+
+test("an open board stream ends when its staff session is revoked", async () => {
+  const token = await db.transaction((tx) => issue(tx, userId, "full"));
+  const stream = await request("/api/ops/stream", {
+    cookie: "__Host-sparekey=" + token,
+    signal: AbortSignal.timeout(4000),
+  });
+  expect(stream.status).toBe(200);
+  const reader = stream.body?.getReader();
+  if (!reader) throw new Error("Missing board stream");
+  try {
+    const first = await reader.read();
+    expect(new TextDecoder().decode(first.value)).toContain("event: board");
+    await db.delete(schema.staffSession).where(eq(schema.staffSession.id, digest(token)));
+    expect((await reader.read()).done).toBe(true);
+  } finally {
+    await reader.cancel();
+  }
 });

@@ -34,7 +34,7 @@ A provider check error consumes one PIN attempt. A failed start counts against t
 
 ## Case API and demo data
 
-After running the migrations, set `DEMO_GUEST_A_PHONE` and `DEMO_GUEST_B_PHONE` to consented E.164 demo numbers if using Vonage. Run `bun run --filter @spare-key/api seed:demo` with `DATABASE_URL`. Each run creates a labelled demo building with six units on one riser and two reservations in units 4 and 7. The command returns two 24-hour bearer tokens. Share them privately with the demo participants.
+After running the migrations, set `DEMO_GUEST_A_PHONE` and `DEMO_GUEST_B_PHONE` to consented E.164 demo numbers if using Vonage. Run `bun run --filter @spare-key/api seed:demo` with `DATABASE_URL`. Each run creates a labelled demo building with three floors and three units per floor, numbered 1–9 floor by floor. Units 1, 4, and 7 share a hot-water riser. The two reservations are in units 4 and 7. The command returns two 24-hour bearer tokens. Share them privately with the demo participants.
 
 | Method and path                          | Input and result                                                                                                                                                       |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -48,7 +48,7 @@ After running the migrations, set `DEMO_GUEST_A_PHONE` and `DEMO_GUEST_B_PHONE` 
 | `POST /api/tech/tickets/:id/report`      | The assignee sends `{ status: "done" }` or `{ status: "blocked" }`.                                                                                                    |
 | `POST /api/vitals`                       | Accept a web-vitals beacon with `{ name, value, route, release }`.                                                                                                     |
 
-Guest and staff routes use a reservation token and a full 2FA session respectively. Report hot water in both reservations to exercise scope widening. Report a smell of gas to create an emergency page on the ops board and stream. Report a request for a temporary heater to exercise action approval and queue a guest-support follow-up. The API evaluates overdue ticket rules every 30 seconds.
+Guest and staff routes use a reservation token and a full 2FA session respectively. Report hot water in both reservations to exercise scope widening. Report a smell of gas to create an emergency ticket on the ops board and stream. The API sends no external notification. Report a request for a temporary heater to exercise action approval and queue a guest-support follow-up. The API evaluates overdue ticket rules every 30 seconds.
 
 Postgres stores case history. When configured, the ClickHouse writer receives committed event metadata without report text, guest updates, or phone numbers. Apply the [ClickHouse schema instructions](../../packages/integrations/README.md#clickhouse-case-events) before enabling the writer. The Arbio reservation importer is a follow-up once the mock data format is available.
 

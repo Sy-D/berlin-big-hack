@@ -30,7 +30,7 @@ const idInput = z.strictObject({ id: z.uuid() });
 const enrollment = z.strictObject({ phone: z.e164(), channel: z.enum(["sms", "whatsapp"]) });
 export interface GuestAccess {
   resolve(token: string): Promise<z.infer<typeof guestReservation> | null>;
-  keyBox(reservationId: string, tx: Transaction): Promise<string>;
+  keyBox(reservationId: string, tx: Transaction): Promise<string | null>;
 }
 export type ApiEnvironment = VoiceEnvironment & RouteEnv;
 interface Config {
@@ -309,9 +309,11 @@ export function createApp(config: Config) {
     const finish = await verify.check(id, b, code);
     if (!finish) return c.json({ error: "invalid_factor" }, 401);
     const key = await db.transaction(async (tx) =>
-      (await finish(tx, b)) ? config.guest.keyBox(b.subject, tx) : null,
+      (await finish(tx, b)) ? config.guest.keyBox(b.subject, tx) : undefined,
     );
-    return key === null ? c.json({ error: "invalid_factor" }, 401) : c.json({ keyBoxCode: key });
+    if (key === undefined) return c.json({ error: "invalid_factor" }, 401);
+    if (key === null) throw new HTTPException(404);
+    return c.json({ keyBoxCode: key });
   });
   app.post("/api/vitals", async (c) => {
     const { name, value, route, release } = await input(

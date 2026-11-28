@@ -131,10 +131,21 @@ async function applyPatch(change: Change, patch: TicketPatch, because: string, c
       causedBy,
     );
   }
+  const ackRule = demoPlaybook(change.row.caseType, change.row.playbookVersion)?.escalate.find(
+    ({ when }) => when.name === "no_ack",
+  );
   const updates =
     patch.kind === "status"
       ? ((patch.status === "open"
-          ? { status: patch.status, waitingOn: "operations", assigneeId: null }
+          ? {
+              status: patch.status,
+              waitingOn: "operations",
+              assigneeId: null,
+              acknowledgedAt: null,
+              ...(ackRule?.when.name === "no_ack" && {
+                ackDueAt: new Date(change.at.getTime() + ackRule.when.minutes * 60_000),
+              }),
+            }
           : { status: patch.status, waitingOn: "guest" }) satisfies Partial<
           typeof tickets.$inferInsert
         >)
@@ -158,7 +169,7 @@ async function applyPatch(change: Change, patch: TicketPatch, because: string, c
       });
     }
   }
-  if (patch.kind === "deadline" || patch.kind === "status") {
+  if (patch.kind === "deadline" || (patch.kind === "status" && patch.status === "open")) {
     await append(change, "ticket_updated", because, { ticket, causedBy });
   }
   return ticket;
@@ -176,7 +187,7 @@ async function queueWork(
           priority: "normal",
         } satisfies Partial<TicketRow>)
       : ({
-          title: effect.kind === "page" ? "Safety page" : "Needs staff triage",
+          title: effect.kind === "page" ? "Emergency report" : "Needs staff triage",
           ownerTeam: effect.team,
           priority: effect.kind === "page" ? "emergency" : (effect.priority ?? "normal"),
         } satisfies Partial<TicketRow>);

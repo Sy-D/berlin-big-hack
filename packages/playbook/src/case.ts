@@ -44,6 +44,7 @@ const ticketSchema = z
     ]),
     openedAt: instantSchema,
     acknowledgedAt: instantSchema.optional(),
+    ackDueAt: instantSchema.optional(),
     resolveDueAt: instantSchema,
     dueAt: instantSchema.optional(),
   })
