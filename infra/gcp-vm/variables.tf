@@ -10,7 +10,7 @@ variable "image" {
 }
 variable "release_email" { type = string }
 variable "billing_account" { type = string }
-variable "monthly_budget_usd" { default = 250 }
+variable "monthly_budget" { default = 250 }
 variable "notification_channels" {
   type = list(string)
   validation {
