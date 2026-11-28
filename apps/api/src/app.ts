@@ -17,7 +17,7 @@ import {
   staffTransaction,
   type StaffSession,
 } from "./staff";
-import { challenges, ipBucket, type Binding, type Limits, type Provider } from "./verify";
+import { challenges, expired, ipBucket, type Binding, type Limits, type Provider } from "./verify";
 import { upgradeVoice, voiceRoute, type VoiceEnvironment } from "./voice";
 const cookie = "__Host-sparekey";
 const options = { secure: true, httpOnly: true, sameSite: "Strict" as const, path: "/" };
@@ -221,13 +221,9 @@ export function createApp(config: Config) {
   });
   app.post("/auth/verify/phone", async (c) => {
     const { id, code } = await input(c, verifyInput);
-    const finish = await verify.check(id, await withStaff(c, staffBinding), code);
-    if (finish === "expired") return c.json({ error: "expired" }, 401);
-    return rotate(
-      c,
-      await withStaff(c, async (tx, s) => {
+    const result = await verify.check(id, await withStaff(c, staffBinding), code, (finish) =>
+      withStaff(c, async (tx, s) => {
         const b = await staffBinding(tx, s);
-        if (!finish) return null;
         if (!(await finish(tx, b))) {
           await staff.recordFailure(tx, s.userId);
           return null;
@@ -240,6 +236,8 @@ export function createApp(config: Config) {
         return issue(tx, s.userId, "full");
       }),
     );
+    if (result === expired) return c.json({ error: "expired" }, 401);
+    return rotate(c, result);
   });
   app.post("/auth/enroll/phone", async (c) => {
     const data = await input(c, enrollment);
@@ -255,21 +253,21 @@ export function createApp(config: Config) {
       (await staff.oldFactor(tx, s, oldCode)) ? enrollBinding(s, data) : null,
     );
     if (!binding) return c.body(null, 401);
-    const finish = await verify.check(id, binding, code);
-    if (finish === "expired") return c.json({ error: "expired" }, 401);
-    if (!finish) return c.json({ error: "invalid_factor" }, 401);
-    const ok = await withStaff(c, async (tx, s) => {
-      if (!(await finish(tx, enrollBinding(s, data)))) return false;
-      await tx
-        .insert(schema.phoneFactor)
-        .values({ userId: s.userId, ...data })
-        .onConflictDoUpdate({ target: schema.phoneFactor.userId, set: data });
-      await tx
-        .delete(schema.staffSession)
-        .where(and(eq(schema.staffSession.userId, s.userId), ne(schema.staffSession.id, s.id)));
-      return true;
-    });
-    return c.body(null, ok ? 204 : 401);
+    const ok = await verify.check(id, binding, code, (finish) =>
+      withStaff(c, async (tx, s) => {
+        if (!(await finish(tx, enrollBinding(s, data)))) return false;
+        await tx
+          .insert(schema.phoneFactor)
+          .values({ userId: s.userId, ...data })
+          .onConflictDoUpdate({ target: schema.phoneFactor.userId, set: data });
+        await tx
+          .delete(schema.staffSession)
+          .where(and(eq(schema.staffSession.userId, s.userId), ne(schema.staffSession.id, s.id)));
+        return true;
+      }),
+    );
+    if (ok === expired) return c.json({ error: "expired" }, 401);
+    return ok ? c.body(null, 204) : c.json({ error: "invalid_factor" }, 401);
   });
   async function resolveGuest(token: string | undefined) {
     if (!token) throw new HTTPException(401);
@@ -314,12 +312,12 @@ export function createApp(config: Config) {
   app.post("/guest/verify/key-box", async (c) => {
     const { id, code } = await input(c, verifyInput),
       b = await guest(c);
-    const finish = await verify.check(id, b, code);
-    if (finish === "expired") return c.json({ error: "expired" }, 401);
-    if (!finish) return c.json({ error: "invalid_factor" }, 401);
-    const key = await db.transaction(async (tx) =>
-      (await finish(tx, b)) ? config.guest.keyBox(b.subject, tx) : null,
+    const key = await verify.check(id, b, code, (finish) =>
+      db.transaction(async (tx) =>
+        (await finish(tx, b)) ? config.guest.keyBox(b.subject, tx) : null,
+      ),
     );
+    if (key === expired) return c.json({ error: "expired" }, 401);
     return key === null ? c.json({ error: "invalid_factor" }, 401) : c.json({ keyBoxCode: key });
   });
   return app;
