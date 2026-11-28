@@ -30,3 +30,9 @@ variable "state_passphrase" {
 }
 variable "project_id" { type = string }
 provider "google" { project = var.project_id }
+provider "google" {
+  alias                 = "billing"
+  project               = var.project_id
+  billing_project       = var.project_id
+  user_project_override = true
+}

@@ -64,6 +64,7 @@ resource "google_monitoring_alert_policy" "iam_change" {
   }
 }
 resource "google_billing_budget" "project" {
+  provider        = google.billing
   billing_account = var.billing_account
   display_name    = "GCE demo monthly budget"
   budget_filter {
