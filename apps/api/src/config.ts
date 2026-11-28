@@ -1,5 +1,6 @@
 import { z } from "zod";
 export const configSchema = z.object({
+  API_HOST: z.union([z.ipv4(), z.ipv6(), z.hostname()]).default("0.0.0.0"),
   DATABASE_URL: z.url(),
   AUTH_ORIGIN: z.url({ protocol: /^https$/ }).refine((s) => new URL(s).origin === s),
   AUTH_SECRET: z.string().min(32),

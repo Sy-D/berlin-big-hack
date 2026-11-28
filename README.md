@@ -16,9 +16,9 @@ bun run db:seed
 
 Compose starts PostgreSQL 17, Mailpit and ClickHouse on loopback. PostgreSQL listens on host port 15432 and creates
 `spare_key` for the app and `spare_key_test` for auth tests. ClickHouse applies
-`packages/integrations/case_events.sql` when its volume is initialized. Its local HTTP
-endpoint at `http://127.0.0.1:8123` is for querying the schema. The app's ClickHouse writer
-requires an HTTPS endpoint.
+`packages/integrations/case_events.sql` when its volume is initialized. Use
+`CLICKHOUSE_LOCAL_URL` (`http://127.0.0.1:8123`) to query the local schema. The app's
+ClickHouse writer reads `CLICKHOUSE_URL`, which requires an HTTPS endpoint.
 
 The seed command creates the demo staff account and writes its authenticator URI and
 recovery codes to the gitignored enrollment file named by `ENROLLMENT_FILE`.
@@ -30,13 +30,14 @@ bun apps/api/src/index.ts
 bun run --cwd apps/web vite --host 127.0.0.1
 ```
 
-The API listens on port 3000. Send the configured `AUTH_ORIGIN` in the Origin header on
-API POST requests. Browser auth requires an HTTPS origin for secure cookies. Phone
-verification needs Vonage credentials, while the auth tests use a fake provider.
+The example environment binds the API to `127.0.0.1:3000`. Send the configured
+`AUTH_ORIGIN` in the Origin header on API POST requests. Browser auth requires an HTTPS
+origin for secure cookies. Phone verification needs Vonage credentials, while the auth tests
+use a fake provider.
 Vite prints the web app's local URL.
 
 Mailpit captures SMTP on port 1025. View messages at [Mailpit](http://127.0.0.1:8025).
-The SMTP transport is ready for the future on-call email page.
+Local SMTP transport is available. Production relay settings are not wired yet.
 
 - Run `bun test` with Compose running. Auth tests use `AUTH_TEST_DATABASE_URL` and migrate
   the dedicated test database themselves.

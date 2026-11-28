@@ -24,6 +24,7 @@ export function createSmtpMailTransport(env = process.env): MailTransport {
     port,
     secure: port === 465,
     requireTLS: host !== "127.0.0.1" && host !== "localhost",
+    tls: { minVersion: "TLSv1.2", rejectUnauthorized: true },
     connectionTimeout: 5000,
     greetingTimeout: 5000,
     socketTimeout: 5000,
