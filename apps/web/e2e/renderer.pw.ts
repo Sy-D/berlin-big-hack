@@ -103,8 +103,10 @@ async function sample(browser: Browser, renderer: (typeof renderers)[number]) {
     const link = page.getByRole("link", { name: "Browse units" });
     await page.waitForFunction(() => window.timings.ready > 0 && window.timings.lcp > 0);
     await link.hover();
-    expect((await route).ok()).toBe(true);
-    expect((await fixtures).ok()).toBe(true);
+    const [routeResponse, fixturesResponse] = await Promise.all([route, fixtures]);
+    expect(routeResponse.ok()).toBe(true);
+    expect(fixturesResponse.ok()).toBe(true);
+    await Promise.all([routeResponse.finished(), fixturesResponse.finished()]);
     await link.click();
     await page.waitForFunction(() => window.timings.navigation > 0);
     return page.evaluate(() => window.timings);
