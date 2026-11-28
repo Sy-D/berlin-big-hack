@@ -1,6 +1,6 @@
 # Web scaffold gate evidence
 
-Each negative control was run locally with Bun 1.4.5 and removed before the passing build.
+The original negative controls ran locally with Bun 1.4.5. The inline CSP probes ran with Bun 1.4.4. Temporary changes were removed after each run.
 
 | Gate                  | Temporary change                                                                                    | Result                                                                                                                                               |
 | --------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -8,6 +8,8 @@ Each negative control was run locally with Bun 1.4.5 and removed before the pass
 | Environment allowlist | Temporarily widened Vite's prefix from `VITE_PUBLIC_` to `VITE_`.                                   | `bun run test:env` exited 1 and identified the private marker in the emitted entry JS. The paired public marker checks that the build transform ran. |
 | CSP                   | Added a temporary inline stylesheet to the built HTML and opened it under the production CSP.       | Chromium emitted a `securitypolicyviolation`. The Playwright test exited 1 and wrote a trace.                                                        |
 | Accessibility         | Removed the decorative overview image's empty alt attribute and rebuilt.                            | The WCAG-tagged axe check found `image-alt`. The Playwright test exited 1 and wrote a trace.                                                         |
+
+With `'unsafe-inline'` temporarily added to both `script-src` and `style-src`, `bun run test -g 'CSP blocks'` exited 1. Both probes failed because the inline tag was accepted instead of rejected. Both passed with the strict policy restored.
 
 Set `RENDERER` to `redact` or `react-dom` before running the checks from `apps/web`.
 
