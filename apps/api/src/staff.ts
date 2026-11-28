@@ -146,7 +146,15 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
           .find((v) => v?.startsWith("__Host-sparekey.two_factor="));
         if (!cookie) await discardInternalSession(tx, result);
         const state = cookie ? "mfa_pending" : "enroll_required";
-        return { token: await issue(tx, existing.id, state, cookie), state };
+        const methods = cookie ? ["totp", "backup"] : [];
+        const enrolled =
+          cookie &&
+          (await tx.query.phoneFactor.findFirst({
+            columns: { channel: true },
+            where: eq(schema.phoneFactor.userId, existing.id),
+          }));
+        if (enrolled) methods.push(enrolled.channel);
+        return { token: await issue(tx, existing.id, state, cookie), state, methods };
       });
     },
     async verify(tx: Transaction, s: StaffSession, method: "totp" | "backup", code: string) {

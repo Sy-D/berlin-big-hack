@@ -111,7 +111,7 @@ export function createApp(config: Config) {
   app.post("/auth/login", async (c) => {
     const result = await staff.login(await input(c, credentials));
     setCookie(c, cookie, result.token, options);
-    return c.json({ state: result.state });
+    return c.json({ state: result.state, methods: result.methods });
   });
   app.get("/auth/session", async (c) =>
     c.json(await withStaff(c, async (_tx, s) => ({ state: s.state }))),

@@ -125,7 +125,10 @@ export function challenges(
       });
       // Commit the spend before contacting Vonage. An ambiguous timeout still counts.
       const providerId = await provider.start(phone, b.channel);
-      await db.update(challenge).set({ providerId }).where(eq(challenge.id, id));
+      await db
+        .update(challenge)
+        .set({ providerId, createdAt: sql`clock_timestamp()` })
+        .where(eq(challenge.id, id));
       return id;
     },
     async check(tx: Transaction, id: string, b: Binding, code: string) {

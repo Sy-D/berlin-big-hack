@@ -113,7 +113,7 @@ const check = (id: string, code = "123456", token = "a") =>
   post("/guest/verify/key-box", { id, code }, "", token);
 test("pending password session can only finish MFA, full session replaces it", async () => {
   const res = await post("/auth/login", { email, password });
-  expect(await res.json()).toEqual({ state: "mfa_pending" });
+  expect(await res.json()).toEqual({ state: "mfa_pending", methods: ["totp", "backup"] });
   const pending = sessionCookie(res);
   expect(res.headers.get("set-cookie")).toContain("HttpOnly");
   expect((await protectedRoute(pending)).status).toBe(403);
