@@ -37,7 +37,7 @@ try {
     const chunk = await output.read();
     assert(!chunk.done, "The built API exited before it started listening");
     startup += decoder.decode(chunk.value, { stream: true });
-    port = /http:\/\/localhost:(\d+)\r?\n/.exec(startup)?.[1];
+    port = /http:\/\/[^\s/]+:(\d+)\/?\r?\n/.exec(startup)?.[1];
   }
 
   const seed = Bun.spawn([process.execPath, "run", "seed:demo"], {
