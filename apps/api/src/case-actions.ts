@@ -165,7 +165,7 @@ async function applyPatch(change: Change, patch: TicketPatch, because: string, c
       await append({ ...change, row }, "guest_updated", because, {
         ticket,
         causedBy,
-        guestText: "The maintenance team has updated its plan and is working on your report.",
+        guestText: "We linked your report to a known issue in your building.",
       });
     }
   }

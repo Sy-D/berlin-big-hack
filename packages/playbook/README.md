@@ -29,4 +29,6 @@ The rules check English text on both `reported` and `guest_message` events befor
 
 The API records the emergency ticket on the operations board. It sends no external notification.
 
+The safety messages use 112 and assume units are in the EU. Guest copy is currently English-only. German copy will follow once a locale field is available.
+
 On either message event, the caller can pass an optional `modelHazard` value on the turn. Parse it with `modelHazardSchema` before forwarding it. The engine uses the higher severity of the English rules and the model value, in the order `none`, `possible`, `emergency`. Apply safety effects immediately and leave further triage of the case to operations.

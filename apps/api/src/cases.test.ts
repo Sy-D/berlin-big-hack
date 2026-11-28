@@ -270,11 +270,11 @@ test("two reservations share one widened ticket and confirm independently", asyn
   );
   expect((await tracker(a.token, alpha.id)).updates.map(({ text }) => text)).toEqual([
     "We received your report.",
-    "The maintenance team has updated its plan and is working on your report.",
+    "We linked your report to a known issue in your building.",
   ]);
   expect((await tracker(b.token, beta.id)).updates.map(({ text }) => text)).toEqual([
     "We received your report.",
-    "The maintenance team is looking into your report.",
+    "Your report is with our maintenance team.",
   ]);
 
   const jobPath = "/api/tech/tickets/" + unitTicket.id + "/report";
@@ -375,7 +375,7 @@ test("an emergency creates an operations ticket and skips the hot-water playbook
   const { a, buildingId } = await seedDemo(db, phones);
   const report = await open(a.token, "No hot water and I smell gas near the heater.");
   expect(report.updates.map(({ text }) => text)).toEqual([
-    "Move to a safe place if you can. If anyone is in immediate danger, call local emergency services. We have marked your report as an emergency for our operations team.",
+    "Move to a safe place if you can. If anyone is in danger, call 112 now and do not wait for our reply. Your report is marked as an emergency for our team.",
   ]);
   expect(report.updates.some(({ text }) => /on-call|alerting|paged/i.test(text))).toBe(false);
   const jobs = (await snapshot()).groups.operations.filter((job) => job.buildingId === buildingId);
@@ -395,7 +395,7 @@ test("a possible hazard gives the guest one update and queues urgent review", as
   const { a, buildingId } = await seedDemo(db, phones);
   const report = await open(a.token, "The smoke alarm is beeping");
   expect(report.updates.map(({ text }) => text)).toEqual([
-    "We received your report and marked it for urgent review.",
+    "We received your report and marked it as urgent for our team. If anyone is in danger, move to a safe place and call 112.",
   ]);
   expect(
     (await snapshot()).groups.operations.filter((job) => job.buildingId === buildingId),

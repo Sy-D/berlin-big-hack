@@ -16,7 +16,7 @@ const hotWater = live({
   steps: [hotWaterTicket],
   guest: {
     ...hotWaterExample.guest,
-    progress: "The maintenance team is looking into your report.",
+    progress: "Your report is with our maintenance team.",
   },
   tests: hotWaterExample.tests.map((example) => {
     switch (example.id) {
@@ -56,7 +56,7 @@ const hotWater = live({
             ...example.expect,
             effects: example.expect.effects.map((effect) =>
               effect.kind === "guest_message"
-                ? { ...effect, text: "The maintenance team is looking into your report." }
+                ? { ...effect, text: "Your report is with our maintenance team." }
                 : effect,
             ),
           },

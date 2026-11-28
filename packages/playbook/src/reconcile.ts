@@ -16,7 +16,7 @@ export type Turn = {
 export type KnownTurn = Turn & { playbook: Playbook };
 
 const safetyMessage =
-  "Move to a safe place if you can. If anyone is in immediate danger, call local emergency services. We have marked your report as an emergency for our operations team.";
+  "Move to a safe place if you can. If anyone is in danger, call 112 now and do not wait for our reply. Your report is marked as an emergency for our team.";
 
 export function cause({ state, event }: Turn, because: string) {
   return { caseId: state.id, causedByEventId: event.id, because };
@@ -33,7 +33,7 @@ export function safetyEffects(turn: Turn): Effect[] {
       {
         ...cause(turn, reason),
         kind: "guest_message",
-        text: "We received your report and marked it for urgent review.",
+        text: "We received your report and marked it as urgent for our team. If anyone is in danger, move to a safe place and call 112.",
       },
       { ...cause(turn, reason), kind: "handover", team: "operations", priority: "urgent", reason },
     ];
