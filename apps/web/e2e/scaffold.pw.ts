@@ -1,6 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test as base } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { csp } from "../scripts/serve";
 
 async function checkAccessibility(page: Page) {
@@ -8,6 +8,13 @@ async function checkAccessibility(page: Page) {
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(results.violations).toEqual([]);
+}
+
+async function expectInViewport(target: Locator, viewportHeight: number) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error("The element must be visible");
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewportHeight);
 }
 
 const test = base.extend<{ browserChecks: void }>({
@@ -215,6 +222,27 @@ test.describe("phone", () => {
     });
     await page.getByRole("button", { name: "Preview a note" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-dialog-animation", "none none");
+  });
+});
+
+test.describe("phone landscape", () => {
+  test.use({ hasTouch: true, viewport: { width: 667, height: 320 } });
+
+  test("a long note scrolls inside a dialog that fits the viewport", async ({ page }) => {
+    await page.goto("/units/unit-1999");
+    await page.getByRole("button", { name: "Preview a note" }).tap();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("textbox", { name: "Note" }).fill("W".repeat(200));
+    const submit = dialog.getByRole("button", { name: "Preview note" });
+    await submit.tap();
+    const status = dialog.getByRole("status");
+    await expect(status).toHaveText(`Preview: ${"W".repeat(200)}`);
+
+    await expectInViewport(page.locator("[data-slot=dialog-content]"), 320);
+    for (const target of [status, submit, dialog.getByRole("button", { name: "Close" })]) {
+      await target.scrollIntoViewIfNeeded();
+      await expectInViewport(target, 320);
+    }
   });
 });
 
