@@ -25,6 +25,8 @@ The UI components come from shadcn/ui on React Aria Components. The policy block
 | ---------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
 | iOS scroll lock  | Changed the first hash character in the Caddyfile.     | The iOS test exited 1: `overscroll-behavior` stayed `auto`, and the fixture recorded one `style-src-elem` violation (2026-11-28). |
 | Style attributes | Set `style-src-attr 'unsafe-inline'` in the Caddyfile. | `CSP blocks inline style attributes` exited 1: the probe's `style` attribute applied `rgb(255, 0, 0)` (2026-11-28).               |
+| Long note        | Ran the new test before adding `wrap-anywhere`.        | On a 390 px viewport the status box ended at 2,859 px, past the modal edge at 374 px. The test exited 1.                          |
+| Reduced motion   | Ran the new test before `motion-reduce` utilities.     | The dialog content and overlay animated with `enter` under `prefers-reduced-motion: reduce`. The test exited 1.                   |
 
 WebKit (Playwright `webkit-2388`, run locally with `bun run test --browser=webkit`) passes every scaffold test except the buffered CLS test. WebKit has no `layout-shift` entry type, so that test cannot pass there. CI runs Chromium.
 

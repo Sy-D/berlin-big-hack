@@ -180,6 +180,44 @@ test.describe("iOS WebKit", () => {
   });
 });
 
+test.describe("phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("a long unbroken note stays inside the dialog", async ({ page }) => {
+    await page.goto("/units/unit-1999");
+    await page.getByRole("button", { name: "Preview a note" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("textbox", { name: "Note" }).fill("W".repeat(200));
+    await dialog.getByRole("button", { name: "Preview note" }).click();
+    const status = dialog.getByRole("status");
+    await expect(status).toHaveText(`Preview: ${"W".repeat(200)}`);
+    const modal = await page.locator("[data-slot=dialog-content]").boundingBox();
+    const box = await status.boundingBox();
+    if (!modal || !box) throw new Error("The dialog and its status must be visible");
+    expect(modal.x + modal.width).toBeLessThanOrEqual(390);
+    expect(box.x + box.width).toBeLessThanOrEqual(modal.x + modal.width);
+  });
+
+  test("the dialog skips its animation when motion is reduced", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/units/unit-1999");
+    // The entering animation ends quickly, so record it when the overlay mounts.
+    await page.evaluate(() => {
+      new MutationObserver((_, observer) => {
+        const content = document.querySelector("[data-slot=dialog-content]");
+        const overlay = document.querySelector("[data-slot=dialog-overlay]");
+        if (!content || !overlay) return;
+        observer.disconnect();
+        document.documentElement.dataset.dialogAnimation = [content, overlay]
+          .map((element) => getComputedStyle(element).animationName)
+          .join(" ");
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await page.getByRole("button", { name: "Preview a note" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-dialog-animation", "none none");
+  });
+});
+
 test.describe("touch", () => {
   test.use({ hasTouch: true });
 
