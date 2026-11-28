@@ -23,7 +23,7 @@ const patchSchema = z.discriminatedUnion("kind", [
     kind: z.literal("widen"),
     ticketId: idSchema,
     scope: z.literal("multi_unit"),
-    unitIds: z.tuple([idSchema, idSchema]),
+    unitIds: z.array(idSchema).min(2),
   }),
   z.strictObject({ kind: z.literal("deadline"), ticketId: idSchema, dueAt: instantSchema }),
   z.strictObject({
@@ -58,7 +58,7 @@ export const effectSchema = z.discriminatedUnion("kind", [
     ...cause,
     kind: z.literal("scope_approval"),
     ticketId: idSchema,
-    unitIds: z.tuple([idSchema, idSchema]),
+    unitIds: z.array(idSchema).min(2),
   }),
   z.strictObject({
     ...cause,

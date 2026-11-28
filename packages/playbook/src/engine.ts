@@ -79,7 +79,7 @@ function decideKnown(turn: KnownTurn): Decision {
       ) {
         return { steps: [], effects: [] };
       }
-      const scope = playbook.defaultScope === "unit" ? initialScopeEffects(turn) : [];
+      const scope = playbook.defaultScope === "reservation" ? [] : initialScopeEffects(turn);
       return scope.length > 0
         ? { steps: [], effects: scope }
         : {
@@ -95,12 +95,12 @@ function decideKnown(turn: KnownTurn): Decision {
       ) {
         return { steps: [], effects: [] };
       }
-      return event.decision === "decline"
-        ? {
-            steps: allowed(turn, playbook.start),
-            effects: guestMessage(turn, playbook.guest.ack, "An operator kept this case separate."),
-          }
-        : { steps: [], effects: scopeDecisionEffects(turn) };
+      const scope = scopeDecisionEffects(turn);
+      if (scope.length > 0) return { steps: [], effects: scope };
+      return {
+        steps: allowed(turn, playbook.start),
+        effects: guestMessage(turn, playbook.guest.ack, "This case will be handled separately."),
+      };
     }
     case "step_result": {
       if (

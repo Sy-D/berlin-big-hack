@@ -80,9 +80,16 @@ function crossUnitCandidate(turn: KnownTurn, reports: RelatedReport[]): RelatedR
   return reports.find(
     (report) =>
       report.unitId !== state.unitId &&
-      report.ticket.scope === "unit" &&
+      report.ticket.scope !== "reservation" &&
       withinWindow({ earlier: report.reportedAt, later: state.reportedAt, minutes: windowMinutes }),
   );
+}
+
+function widenedUnits(state: CaseState, candidate: RelatedReport): string[] {
+  const linkedUnits = state.relatedReports
+    .filter(({ ticket }) => ticket.id === candidate.ticket.id)
+    .map(({ unitId }) => unitId);
+  return [...new Set([...linkedUnits, state.unitId])].toSorted();
 }
 
 export function initialScopeEffects(turn: KnownTurn): Effect[] {
@@ -109,7 +116,7 @@ export function initialScopeEffects(turn: KnownTurn): Effect[] {
       ),
       kind: "scope_approval",
       ticketId: candidate.ticket.id,
-      unitIds: [candidate.unitId, turn.state.unitId],
+      unitIds: widenedUnits(turn.state, candidate),
     },
   ];
 }
@@ -123,7 +130,7 @@ export function scopeDecisionEffects(turn: KnownTurn): Effect[] {
   );
   if (candidate === undefined) return [];
 
-  const because = "An operator approved linking the second case and widening the existing ticket.";
+  const because = "An operator approved linking the case and widening the existing ticket.";
   return [
     ticketPatch(
       turn,
@@ -131,7 +138,7 @@ export function scopeDecisionEffects(turn: KnownTurn): Effect[] {
         kind: "widen",
         ticketId: candidate.ticket.id,
         scope: "multi_unit",
-        unitIds: [candidate.unitId, state.unitId],
+        unitIds: widenedUnits(state, candidate),
       },
       because,
     ),

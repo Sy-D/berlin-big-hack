@@ -256,9 +256,34 @@ describe("guest intake", () => {
 
 describe("ticket reconciliation", () => {
   const { turn, firstReport } = twoUnits();
+  const approval: Turn = {
+    ...turn,
+    state: { ...turn.state, pendingScopeTicketId: firstReport.ticket.id },
+    event: {
+      kind: "scope_decision",
+      decision: "approve",
+      ticketId: firstReport.ticket.id,
+      id: "approved",
+      at: 90 * minuteMs,
+    },
+  };
+  const widened: CaseState["relatedReports"] = [
+    { ...firstReport, ticket: { ...firstReport.ticket, scope: "multi_unit" } },
+    {
+      ...firstReport,
+      caseId: "case-6",
+      unitId: "unit-6",
+      reportedAt: 45 * minuteMs,
+      ticket: { ...firstReport.ticket, scope: "multi_unit" },
+    },
+  ];
 
   test("links an active ticket for the same unit and delivers a case-specific update", () => {
-    const sameUnit = { ...turn, state: { ...turn.state, unitId: firstReport.unitId } };
+    const sameUnit = {
+      ...turn,
+      playbook: { ...turn.playbook, defaultScope: "multi_unit" } satisfies Playbook,
+      state: { ...turn.state, unitId: firstReport.unitId },
+    };
     expect(evaluate(sameUnit)).toMatchObject({
       allowedStepIds: [],
       effects: [
@@ -281,22 +306,8 @@ describe("ticket reconciliation", () => {
     expect(proposal.effects).toMatchObject([
       { kind: "scope_approval", ticketId: firstReport.ticket.id },
     ]);
-    const approval: Turn = {
-      ...turn,
-      event: {
-        kind: "scope_decision",
-        decision: "approve",
-        ticketId: firstReport.ticket.id,
-        id: "approved",
-        at: 90 * minuteMs,
-      },
-    };
-    expect(evaluate(approval).effects).toEqual([]);
-    const recorded = {
-      ...approval,
-      state: { ...approval.state, pendingScopeTicketId: firstReport.ticket.id },
-    };
-    expect(evaluate(recorded).effects).toMatchObject([
+    expect(evaluate({ ...approval, state: turn.state }).effects).toEqual([]);
+    expect(evaluate(approval).effects).toMatchObject([
       {
         kind: "ticket_patch",
         causedByEventId: "approved",
@@ -309,9 +320,56 @@ describe("ticket reconciliation", () => {
       },
       { kind: "guest_message", caseId: turn.state.id, text: "We will update you at 14:00." },
     ]);
-    expect(
-      evaluate({ ...recorded, state: { ...recorded.state, relatedReports: [] } }).effects,
-    ).toEqual([]);
+  });
+
+  test("asks to link a third unit to the active multi-unit ticket", () => {
+    const at = 55 * minuteMs;
+    const third = {
+      ...turn,
+      state: { ...turn.state, reportedAt: at, relatedReports: widened },
+      event: { ...turn.event, at },
+    };
+    const decision = evaluate(third);
+    expect(decision.allowedStepIds).toEqual([]);
+    expect(decision.effects).toContainEqual(
+      expect.objectContaining({
+        kind: "scope_approval",
+        ticketId: firstReport.ticket.id,
+        unitIds: ["unit-4", "unit-6", "unit-7"],
+      }),
+    );
+  });
+
+  test("applies a second pending approval without dropping the first linked unit", () => {
+    const decision = evaluate({
+      ...approval,
+      state: { ...approval.state, relatedReports: [...widened, ...widened] },
+    });
+    expect(decision.allowedStepIds).toEqual([]);
+    expect(decision.effects).toMatchObject([
+      {
+        kind: "ticket_patch",
+        patch: {
+          kind: "widen",
+          ticketId: firstReport.ticket.id,
+          scope: "multi_unit",
+          unitIds: ["unit-4", "unit-6", "unit-7"],
+        },
+      },
+      { kind: "guest_message" },
+    ]);
+  });
+
+  test.each(["closed", "missing"])("starts triage when the pending target is %s", (target) => {
+    const relatedReports: CaseState["relatedReports"] =
+      target === "closed"
+        ? [{ ...firstReport, ticket: { ...firstReport.ticket, status: "done" } }]
+        : [];
+    const decision = evaluate({ ...approval, state: { ...approval.state, relatedReports } });
+    expect(decision.allowedStepIds).toEqual(["hw.ask"]);
+    expect(decision.effects).toMatchObject([
+      { kind: "guest_message", text: turn.playbook.guest.ack },
+    ]);
   });
 
   test("keeps reports of another category and buildings separate", () => {
