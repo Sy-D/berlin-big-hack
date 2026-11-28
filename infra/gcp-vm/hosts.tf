@@ -1,5 +1,6 @@
 resource "google_compute_instance" "host" {
   for_each                  = { app = { type = "e2-small", ip = local.app_ip, size = 20 }, manager = { type = "e2-custom-4-8192", ip = local.manager_ip, size = 60 } }
+  tags                      = local.lab ? ["gce-${each.key}"] : null
   name                      = "gce-${each.key}"
   machine_type              = each.value.type
   zone                      = var.zone
@@ -21,8 +22,8 @@ resource "google_compute_instance" "host" {
     enable_integrity_monitoring = true
   }
   service_account {
-    email  = google_service_account.identity[each.key].email
-    scopes = ["cloud-platform"]
+    email  = local.lab ? local.app_email : google_service_account.identity[each.key].email
+    scopes = local.lab && each.key == "manager" ? ["logging-write", "monitoring-write"] : ["cloud-platform"]
   }
   metadata = merge({
     enable-oslogin         = "TRUE"
@@ -32,9 +33,14 @@ resource "google_compute_instance" "host" {
     startup-script = join("\n", [file("${path.module}/host/common.sh"), templatefile("${path.module}/host/${each.key}.sh.tftpl", {
       app_ip     = local.app_ip
       manager_ip = local.manager_ip
+      lab        = local.lab
+      lab_sql_setup = local.lab && each.key == "app" ? templatefile("${path.module}/host/lab-sql.sh.tftpl", {
+        project    = var.project_id
+        connection = google_sql_database_instance.app.connection_name
+      }) : ""
       caddy      = file("${path.module}/host/Caddyfile")
       connection = google_sql_database_instance.app.connection_name
     })])
   }, each.key == "app" ? { app-image = var.image } : {})
-  depends_on = [google_compute_router_nat.nat, google_compute_firewall.ingress, google_project_iam_member.runtime, google_artifact_registry_repository_iam_member.reader, google_secret_manager_secret_iam_member.reader, google_project_iam_member.inference]
+  depends_on = [google_compute_router_nat.nat, google_compute_firewall.ingress, google_project_iam_member.runtime, google_artifact_registry_repository_iam_member.reader, google_secret_manager_secret_iam_member.reader, google_project_iam_member.inference, google_secret_manager_secret_version.sql, google_secret_manager_secret_iam_member.sql_app]
 }

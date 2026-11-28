@@ -46,7 +46,8 @@ resource "google_compute_firewall" "ingress" {
   name                    = "gce-${each.key}"
   network                 = google_compute_network.private.id
   source_ranges           = each.value.sources
-  target_service_accounts = [for target in each.value.targets : google_service_account.identity[target].email]
+  target_tags             = local.lab ? [for target in each.value.targets : "gce-${target}"] : null
+  target_service_accounts = local.lab ? null : [for target in each.value.targets : google_service_account.identity[target].email]
   allow {
     protocol = "tcp"
     ports    = each.value.ports
