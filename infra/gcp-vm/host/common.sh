@@ -58,6 +58,12 @@ ufw default deny incoming
 ufw allow from 35.235.240.0/20 to any port 22 proto tcp
 ufw --force enable
 
+# Run in a separate shell so errexit stays active inside each install.
+run_telemetry() {
+  "$@" &
+  wait "$!" || logger -p auth.err -t gce-boot "$1 failed"
+}
+install_ops_agent() {
 if ! dpkg-query -W google-cloud-ops-agent >/dev/null 2>&1; then
   download https://dl.google.com/cloudagents/add-google-cloud-ops-agent-repo.sh /run/ops-repo.sh d8c492ff1a37036694ae3cd57ac31d241209a0b31c42ec6c6c713b4a97bcfd35
   bash /run/ops-repo.sh --also-install
@@ -88,3 +94,4 @@ logging:
         processors: [parse_event]
 EOF
 systemctl restart google-cloud-ops-agent
+}

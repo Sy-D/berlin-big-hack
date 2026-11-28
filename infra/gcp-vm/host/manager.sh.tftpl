@@ -1,3 +1,4 @@
+run_telemetry install_ops_agent
 ufw allow from 35.235.240.0/20 to any port 443 proto tcp
 ufw allow from ${app_ip} to any port 1514:1515 proto tcp
 install -d -m 0700 /var/lib/gce-wazuh

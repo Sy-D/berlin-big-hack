@@ -48,6 +48,8 @@ printf '/var/log/gce-app/events.log {\n daily\n rotate 7\n size 10M\n copytrunca
 systemctl daemon-reload
 systemctl enable gce-app
 systemctl restart gce-app
+run_telemetry install_ops_agent
+install_wazuh_agent() {
 if ! dpkg-query -W wazuh-agent >/dev/null 2>&1; then
   download https://packages.wazuh.com/key/GPG-KEY-WAZUH /run/wazuh.asc a378ca8dfa6b72122df288f64a0cde54f1cbfa3db9b43e6865cb73def35b5b17
   gpg --batch --yes --dearmor -o /usr/share/keyrings/wazuh.gpg /run/wazuh.asc
@@ -72,3 +74,5 @@ config.write_text(contents)
 PYTHON
 systemctl enable wazuh-agent
 systemctl restart wazuh-agent
+}
+run_telemetry install_wazuh_agent

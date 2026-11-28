@@ -34,7 +34,7 @@ Use a dedicated, billing-enabled project with Application Default Credentials, O
 
 ### Deployment acceptance
 
-Check both startup-script journals and systemd unit status before routing traffic. Reboot each host once for the kernel audit flag, confirm `audit=1` in `/proc/cmdline`, inspect `auditctl -l` and `sshd -T`, and sign in using IAP with a second enrolled operator. ML-KEM is preferred when the packaged SSH supports it. On older Noble packages the allowlist falls back to the packaged hybrid sntrup key exchange when available plus Curve25519. Validate actual negotiation if ML-KEM is a deployment requirement.
+On deploy day, verify the SHA-256 pins for the Ops Agent installer, Wazuh installer and Wazuh signing key against fresh downloads. Check both startup-script journals and systemd unit status before routing traffic. Reboot each host once for the kernel audit flag, confirm `audit=1` in `/proc/cmdline`, inspect `auditctl -l` and `sshd -T`, and sign in using IAP with a second enrolled operator. ML-KEM is preferred when the packaged SSH supports it. On older Noble packages the allowlist falls back to the packaged hybrid sntrup key exchange when available plus Curve25519. Validate actual negotiation if ML-KEM is a deployment requirement.
 
 Confirm HTTP redirects, the HTTPS certificate, response headers, the method limit, blocked direct access, and one denied Cloud Armor request in the load balancer logs. Confirm Wazuh shows an active agent and receives a sudo event. Trigger a single `auth.sms_cap_reached` and five `auth.mfa_failed` events in five minutes and check notification delivery. Exercise a backup restore before onboarding real users.
 
