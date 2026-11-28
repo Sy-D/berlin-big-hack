@@ -420,3 +420,12 @@ test("only the assignee with a full session can release, and only for a unit on 
   ).toBe(404);
   expect((await request(job.path, { data: { unitId: job.unitId, code } })).status).toBe(401);
 });
+
+const beacon = (route: string) =>
+  request("/api/vitals", { data: { name: "LCP", value: 1200, route, release: "local" } });
+test("vitals accept the planned route templates and reject concrete paths", async () => {
+  for (const route of ["/ops", "/sign-in", "/g/$token", "/tech", "/tech/$ticketId"])
+    expect((await beacon(route)).status).toBe(204);
+  for (const route of ["/g/" + randomBytes(32).toString("base64url"), "/tech/" + randomUUID()])
+    expect((await beacon(route)).status).toBe(422);
+});

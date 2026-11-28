@@ -359,7 +359,17 @@ export function createApp(config: Config) {
       z.strictObject({
         name: z.enum(["CLS", "INP", "LCP", "revisit-navigation"]),
         value: z.number().min(0).max(3_600_000),
-        route: z.enum(["/", "/units", "/units/", "/units/$unitId"]),
+        route: z.enum([
+          "/",
+          "/units",
+          "/units/",
+          "/units/$unitId",
+          "/ops",
+          "/sign-in",
+          "/g/$token",
+          "/tech",
+          "/tech/$ticketId",
+        ]),
         release: z.string().regex(/^(?:local|[0-9a-f]{7,40})$/),
       }),
     );
