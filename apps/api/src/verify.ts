@@ -11,7 +11,7 @@ export interface Provider {
   cancel(id: string): Promise<boolean>;
 }
 export function vonage(applicationId: string, privateKey: string): Provider {
-  const client = new Verify2({ applicationId, privateKey });
+  const client = new Verify2({ applicationId, privateKey }, { timeout: 5000 });
   return {
     async start(number, channel) {
       const to = number.slice(1);
@@ -77,7 +77,7 @@ export function challenges(
       eq(challenge.sessionId, b.sessionId),
       eq(challenge.purpose, b.purpose),
       eq(challenge.destination, digest(number(b))),
-      gt(challenge.expiresAt, sql`now()`),
+      gt(challenge.expiresAt, sql`clock_timestamp()`),
     );
   }
   return {
@@ -124,31 +124,64 @@ export function challenges(
         if (!added.length) throw new HTTPException(409);
       });
       // Commit the spend before contacting Vonage. An ambiguous timeout still counts.
-      const providerId = await provider.start(phone, b.channel);
+      const providerId = await provider.start(phone, b.channel).catch(async (error: Error) => {
+        await db.update(challenge).set({ active: false }).where(eq(challenge.id, id));
+        throw error;
+      });
       await db
         .update(challenge)
         .set({ providerId, createdAt: sql`clock_timestamp()` })
         .where(eq(challenge.id, id));
       return id;
     },
-    async check(tx: Transaction, id: string, b: Binding, code: string) {
-      const [row] = await tx.select().from(challenge).where(matches(id, b)).for("update");
-      if (!row?.providerId) return false;
-      const ok = await provider.check(row.providerId, code).catch(() => false);
-      await tx
+    async check(id: string, b: Binding, code: string) {
+      const [row] = await db
         .update(challenge)
-        .set({ attempts: row.attempts + 1, active: !ok && row.attempts + 1 < 3 })
-        .where(eq(challenge.id, id));
-      return ok && row.expiresAt.getTime() > Date.now();
+        .set({ busy: true, attempts: sql`${challenge.attempts}+1` })
+        .where(
+          and(matches(id, b), eq(challenge.busy, false), sql`${challenge.providerId} is not null`),
+        )
+        .returning();
+      if (!row?.providerId) return null;
+      const ok = await provider.check(row.providerId, code).catch(() => false);
+      return async (tx: Transaction, current: Binding) => {
+        const updated = await tx
+          .update(challenge)
+          .set({ busy: false, active: !ok && row.attempts < 3 })
+          .where(
+            and(
+              matches(id, current),
+              eq(challenge.busy, true),
+              eq(challenge.attempts, row.attempts),
+            ),
+          )
+          .returning({ id: challenge.id });
+        return ok && updated.length === 1;
+      };
     },
     async cancel(id: string, b: Binding) {
-      return db.transaction(async (tx) => {
-        const [row] = await tx.select().from(challenge).where(matches(id, b)).for("update");
-        if (!row?.providerId || Date.now() - row.createdAt.getTime() < 30000) return false;
-        if (!(await provider.cancel(row.providerId))) return false;
-        await tx.update(challenge).set({ active: false }).where(eq(challenge.id, id));
-        return true;
-      });
+      const [row] = await db
+        .update(challenge)
+        .set({ busy: true })
+        .where(
+          and(
+            matches(id, b),
+            eq(challenge.busy, false),
+            sql`${challenge.providerId} is not null and ${challenge.createdAt} <= clock_timestamp()-interval '30 seconds'`,
+          ),
+        )
+        .returning();
+      if (!row?.providerId) return false;
+      let cancelled = false;
+      try {
+        cancelled = await provider.cancel(row.providerId);
+        return cancelled;
+      } finally {
+        await db
+          .update(challenge)
+          .set({ busy: false, active: !cancelled })
+          .where(and(eq(challenge.id, id), eq(challenge.active, true)));
+      }
     },
   };
 }

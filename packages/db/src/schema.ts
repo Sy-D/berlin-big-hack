@@ -63,6 +63,8 @@ export const twoFactor = pgTable("staff_totp", {
   userId: owner().unique(),
   secret: text().notNull(),
   backupCodes: text().notNull(),
+  pendingSecret: text(),
+  lastTotpStep: integer("last_totp_step"),
   verified: boolean().default(true),
   failedVerificationCount: integer().default(0),
   lockedUntil: time(),
@@ -90,6 +92,7 @@ export const challenge = pgTable(
     providerId: text(),
     createdAt: time().defaultNow().notNull(),
     expiresAt: time().notNull(),
+    busy: boolean().default(false).notNull(),
     attempts: integer().default(0).notNull(),
     active: boolean().default(true).notNull(),
   },
@@ -104,3 +107,9 @@ export const spend = pgTable(
   { day: date().notNull(), bucket: text().notNull(), count: integer().default(0).notNull() },
   (t) => [primaryKey({ columns: [t.day, t.bucket] })],
 );
+
+export const loginQuota = pgTable("login_quota", {
+  bucket: text().primaryKey(),
+  expiresAt: time().notNull(),
+  count: integer().notNull(),
+});

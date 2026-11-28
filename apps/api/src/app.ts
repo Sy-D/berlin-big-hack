@@ -7,6 +7,7 @@ import { z } from "zod";
 import { and, eq, ne, schema, type Database, type Transaction } from "@spare-key/db";
 import {
   credentials,
+  loginPassword,
   digest,
   issue,
   passwordRule,
@@ -52,6 +53,8 @@ const rotate = (c: Context, token: string | null) => {
 };
 async function staffBinding(tx: Transaction, s: StaffSession): Promise<Binding> {
   if (s.state !== "mfa_pending") throw new HTTPException(403);
+  const f = await tx.query.twoFactor.findFirst({ where: eq(schema.twoFactor.userId, s.userId) });
+  if (!f || (f.lockedUntil && f.lockedUntil.getTime() > Date.now())) throw new HTTPException(403);
   const phone = await tx.query.phoneFactor.findFirst({
     where: eq(schema.phoneFactor.userId, s.userId),
   });
@@ -77,7 +80,7 @@ export function createApp(config: Config) {
   const { db, origin } = config,
     staff = staffAuth(db, origin, config.secret, config.screen);
   const verify = challenges(db, config.provider, config.secret, config.countries, config.limits);
-  const app = new Hono();
+  const app = new Hono<{ Variables: { userId: string; errorName: string } }>();
   app.use("*", async (c, next) => {
     const start = performance.now();
     c.header("Cache-Control", "no-store");
@@ -88,28 +91,45 @@ export function createApp(config: Config) {
       status = c.res.status;
     const event =
       status === 429
-        ? "auth.sms_cap_reached"
+        ? route === "/auth/login"
+          ? "auth.login_rate_limited"
+          : "auth.sms_cap_reached"
         : route === "/auth/login" && status === 401
           ? "auth.login_failed"
-          : status === 401 && route.includes("/verify")
+          : status === 401 &&
+              (route.includes("/verify") ||
+                route.includes("/change/") ||
+                route.endsWith("/confirm"))
             ? "auth.mfa_failed"
             : "auth.request";
     console.info(
-      JSON.stringify({ event, route, status, duration_ms: Math.round(performance.now() - start) }),
+      JSON.stringify({
+        userId: c.get("userId"),
+        error_name: status === 500 ? c.get("errorName") : undefined,
+        event,
+        route,
+        status,
+        duration_ms: Math.round(performance.now() - start),
+      }),
     );
   });
   app.use("*", bodyLimit({ maxSize: 4096 }));
-  app.onError((e, c) =>
-    c.json(
+  app.onError((e, c) => {
+    c.set("errorName", e.name);
+    return c.json(
       { error: "request_failed" },
       e instanceof HTTPException ? e.status : e instanceof z.ZodError ? 422 : 500,
-    ),
-  );
+    );
+  });
   const withStaff = <T>(c: Context, work: (tx: Transaction, s: StaffSession) => Promise<T>) =>
-    staffTransaction(db, getCookie(c, cookie) ?? "", work);
+    staffTransaction(db, getCookie(c, cookie) ?? "", (tx, s) => {
+      c.set("userId", s.userId);
+      return work(tx, s);
+    });
   const ip = (c: Context) => ipBucket(c.req.header(config.edgeHeader) ?? null);
   app.post("/auth/login", async (c) => {
-    const result = await staff.login(await input(c, credentials));
+    const result = await staff.login(await input(c, credentials), ip(c));
+    c.set("userId", result.userId);
     setCookie(c, cookie, result.token, options);
     return c.json({ state: result.state, methods: result.methods });
   });
@@ -140,25 +160,32 @@ export function createApp(config: Config) {
       return rotate(c, await withStaff(c, (tx, s) => staff.verify(tx, s, method, body.code)));
     });
   }
-  for (const kind of ["totp", "password"] as const) {
-    app.post("/auth/change/" + kind, async (c) => {
-      const body = await input(
-        c,
-        kind === "totp"
-          ? z.strictObject({ oldCode: pin })
-          : z.strictObject({ oldCode: pin, password: passwordRule }),
-      );
-      const result = await withStaff(c, (tx, s) =>
-        staff.replace(
-          tx,
-          s,
-          body.oldCode,
-          "password" in body ? passwordRule.parse(body.password) : undefined,
-        ),
-      );
-      return result ? c.json(result) : c.json({ error: "invalid_factor" }, 401);
-    });
-  }
+  app.post("/auth/change/password", async (c) => {
+    const body = await input(
+      c,
+      z.strictObject({
+        oldCode: pin,
+        currentPassword: loginPassword,
+        password: passwordRule,
+      }),
+    );
+    const ok = await withStaff(c, (tx, s) =>
+      staff.changePassword(tx, s, body.oldCode, body.currentPassword, body.password),
+    );
+    return ok ? c.json({ updated: true }) : c.json({ error: "invalid_factor" }, 401);
+  });
+  app.post("/auth/change/totp", async (c) => {
+    const { oldCode } = await input(c, z.strictObject({ oldCode: pin }));
+    const result = await withStaff(c, (tx, s) => staff.stageTotp(tx, s, oldCode));
+    return result ? c.json(result) : c.json({ error: "invalid_factor" }, 401);
+  });
+  app.post("/auth/change/totp/confirm", async (c) => {
+    const { code } = await input(c, z.strictObject({ code: pin }));
+    const result = await withStaff(c, (tx, s) => staff.confirmTotp(tx, s, code));
+    if (!result) return c.json({ error: "invalid_factor" }, 401);
+    setCookie(c, cookie, result.token, options);
+    return c.json({ state: "full", backupCodes: result.backupCodes });
+  });
   app.post("/auth/phone/start", async (c) => {
     await input(c, z.strictObject({}));
     const b = await withStaff(c, staffBinding);
@@ -171,10 +198,20 @@ export function createApp(config: Config) {
   });
   app.post("/auth/verify/phone", async (c) => {
     const { id, code } = await input(c, verifyInput);
+    const finish = await verify.check(id, await withStaff(c, staffBinding), code);
     return rotate(
       c,
       await withStaff(c, async (tx, s) => {
-        if (!(await verify.check(tx, id, await staffBinding(tx, s), code))) return null;
+        const b = await staffBinding(tx, s);
+        if (!finish) return null;
+        if (!(await finish(tx, b))) {
+          await staff.recordFailure(tx, s.userId);
+          return null;
+        }
+        await tx
+          .update(schema.twoFactor)
+          .set({ lockedUntil: null, failedVerificationCount: 0 })
+          .where(eq(schema.twoFactor.userId, s.userId));
         await tx.delete(schema.staffSession).where(eq(schema.staffSession.id, s.id));
         return issue(tx, s.userId, "full");
       }),
@@ -190,10 +227,14 @@ export function createApp(config: Config) {
       c,
       enrollment.extend({ id: z.uuid(), code: pin, oldCode: pin }),
     );
+    const binding = await withStaff(c, async (tx, s) =>
+      (await staff.oldFactor(tx, s, oldCode)) ? enrollBinding(s, data) : null,
+    );
+    if (!binding) return c.body(null, 401);
+    const finish = await verify.check(id, binding, code);
+    if (!finish) return c.body(null, 401);
     const ok = await withStaff(c, async (tx, s) => {
-      const b = enrollBinding(s, data);
-      if (!(await staff.oldFactor(tx, s, oldCode))) return false;
-      if (!(await verify.check(tx, id, b, code))) return false;
+      if (!(await finish(tx, enrollBinding(s, data)))) return false;
       await tx
         .insert(schema.phoneFactor)
         .values({ userId: s.userId, ...data })
@@ -229,8 +270,10 @@ export function createApp(config: Config) {
   app.post("/guest/verify/key-box", async (c) => {
     const { id, code } = await input(c, verifyInput),
       b = await guest(c);
+    const finish = await verify.check(id, b, code);
+    if (!finish) return c.json({ error: "invalid_factor" }, 401);
     const key = await db.transaction(async (tx) =>
-      (await verify.check(tx, id, b, code)) ? config.guest.keyBox(b.subject, tx) : null,
+      (await finish(tx, b)) ? config.guest.keyBox(b.subject, tx) : null,
     );
     return key === null ? c.json({ error: "invalid_factor" }, 401) : c.json({ keyBoxCode: key });
   });

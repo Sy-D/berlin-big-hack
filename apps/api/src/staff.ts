@@ -1,16 +1,22 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual, randomBytes, randomUUID } from "node:crypto";
 import { and, eq, gt, schema, sql, type Database, type Transaction } from "@spare-key/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { twoFactor } from "better-auth/plugins/two-factor";
-import { hashPassword, symmetricEncrypt, symmetricDecrypt } from "better-auth/crypto";
+import {
+  hashPassword,
+  verifyPassword,
+  symmetricEncrypt,
+  symmetricDecrypt,
+} from "better-auth/crypto";
 import { createOTP } from "@better-auth/utils/otp";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { compromised } from "./password";
+export const loginPassword = z.string().min(1).max(128);
 export const credentials = z.strictObject({
   email: z.email().transform((s) => s.toLowerCase()),
-  password: z.string().min(1).max(128),
+  password: loginPassword,
 });
 export const passwordRule = z.string().min(12).max(128);
 const { user, staffSession, account } = schema;
@@ -58,6 +64,24 @@ async function discardInternalSession(tx: Transaction, response: Response) {
   const { token } = z.object({ token: z.string().min(1) }).parse(await response.json());
   await tx.delete(schema.session).where(eq(schema.session.token, token));
 }
+const owner = (id: string) => eq(schema.twoFactor.userId, id);
+const factor = (tx: Transaction, id: string) => tx.query.twoFactor.findFirst({ where: owner(id) });
+async function revoke(tx: Transaction, userId: string) {
+  await tx.delete(staffSession).where(eq(staffSession.userId, userId));
+  await tx.delete(schema.session).where(eq(schema.session.userId, userId));
+}
+async function recordFailure(tx: Transaction, userId: string) {
+  const f = await factor(tx, userId);
+  if (!f || (f.lockedUntil && f.lockedUntil.getTime() > Date.now())) return;
+  const misses = (f.lockedUntil ? 0 : (f.failedVerificationCount ?? 0)) + 1;
+  await tx
+    .update(schema.twoFactor)
+    .set({
+      failedVerificationCount: misses,
+      lockedUntil: misses >= 10 ? new Date(Date.now() + 900000) : null,
+    })
+    .where(owner(userId));
+}
 export function staffAuth(db: Database, origin: string, secret: string, screen = compromised) {
   const authFor = (tx: Transaction) =>
     betterAuth({
@@ -100,24 +124,33 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
     if (await screen(password)) throw new HTTPException(422);
     return hashPassword(password);
   }
+  async function matchedStep(encrypted: string, code: string) {
+    const otp = createOTP(await symmetricDecrypt({ key: secret, data: encrypted }));
+    const now = Math.floor(Date.now() / 30000);
+    let matched: number | null = null;
+    for (const step of [now - 1, now, now + 1]) {
+      if (timingSafeEqual(Buffer.from(code), Buffer.from(await otp.hotp(step)))) matched = step;
+    }
+    return matched;
+  }
   async function oldFactor(tx: Transaction, s: StaffSession, code: string) {
     if (s.state !== "full") throw new HTTPException(403);
-    const f = await tx.query.twoFactor.findFirst({ where: eq(schema.twoFactor.userId, s.userId) });
+    const f = await factor(tx, s.userId);
     if (!f || (f.lockedUntil && f.lockedUntil.getTime() > Date.now())) return false;
-    const raw = await symmetricDecrypt({ key: secret, data: f.secret });
-    const ok = await createOTP(raw).verify(code);
-    const misses = ok ? 0 : (f.lockedUntil ? 0 : (f.failedVerificationCount ?? 0)) + 1;
+    const step = await matchedStep(f.secret, code);
+    if (step === null || step <= (f.lastTotpStep ?? -1)) {
+      await recordFailure(tx, s.userId);
+      return false;
+    }
     await tx
       .update(schema.twoFactor)
-      .set({
-        failedVerificationCount: misses,
-        lockedUntil: misses >= 10 ? new Date(Date.now() + 900000) : null,
-      })
-      .where(eq(schema.twoFactor.id, f.id));
-    return ok;
+      .set({ lastTotpStep: step, failedVerificationCount: 0, lockedUntil: null })
+      .where(owner(s.userId));
+    return true;
   }
   return {
     oldFactor,
+    recordFailure,
     async seed(email: string, password: string) {
       const body = credentials.parse({ email, password }),
         hash = await newHash(body.password);
@@ -134,7 +167,31 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
         return setFactor(tx, id, body.email);
       });
     },
-    async login(body: z.infer<typeof credentials>) {
+    async login(body: z.infer<typeof credentials>, ip: string) {
+      const { loginQuota } = schema;
+      await db.transaction(async (tx) => {
+        for (const [value, cap] of [
+          ["account:" + body.email, 10],
+          ["ip:" + ip, 50],
+        ] as const) {
+          const bucket = createHmac("sha256", secret).update(value).digest("hex");
+          const expired = sql`${loginQuota.expiresAt}<=now()`;
+          const expiry = sql`now()+interval '5 minutes'`;
+          const reserved = await tx
+            .insert(loginQuota)
+            .values({ bucket, count: 1, expiresAt: expiry })
+            .onConflictDoUpdate({
+              target: loginQuota.bucket,
+              set: {
+                count: sql`case when ${expired} then 1 else ${loginQuota.count}+1 end`,
+                expiresAt: sql`case when ${expired} then ${expiry} else ${loginQuota.expiresAt} end`,
+              },
+              setWhere: sql`${expired} or ${loginQuota.count}<${cap}`,
+            })
+            .returning({ count: loginQuota.count });
+          if (!reserved.length) throw new HTTPException(429);
+        }
+      });
       return db.transaction(async (tx) => {
         const existing = await tx.query.user.findFirst({ where: eq(user.email, body.email) });
         if (existing) await lock(tx, existing.id);
@@ -154,7 +211,12 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
             where: eq(schema.phoneFactor.userId, existing.id),
           }));
         if (enrolled) methods.push(enrolled.channel);
-        return { token: await issue(tx, existing.id, state, cookie), state, methods };
+        return {
+          userId: existing.id,
+          token: await issue(tx, existing.id, state, cookie),
+          state,
+          methods,
+        };
       });
     },
     async verify(tx: Transaction, s: StaffSession, method: "totp" | "backup", code: string) {
@@ -164,30 +226,89 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
         body: { code },
         asResponse: true as const,
       };
+      let step: number | null = null;
+      if (method === "totp") {
+        const f = await factor(tx, s.userId);
+        if (!f) return null;
+        step = await matchedStep(f.secret, code);
+        if (step !== null && step <= (f.lastTotpStep ?? -1)) {
+          await recordFailure(tx, s.userId);
+          return null;
+        }
+      }
       const auth = authFor(tx);
       const response =
         method === "totp"
           ? await auth.api.verifyTOTP(input)
           : await auth.api.verifyBackupCode(input);
       if (!response.ok) return null;
+      if (method === "totp") {
+        if (step === null) throw new HTTPException(401);
+        await tx.update(schema.twoFactor).set({ lastTotpStep: step }).where(owner(s.userId));
+      }
       await discardInternalSession(tx, response);
       await tx.delete(staffSession).where(eq(staffSession.id, s.id));
       return issue(tx, s.userId, "full");
     },
-    async replace(tx: Transaction, s: StaffSession, code: string, password?: string) {
+    async changePassword(
+      tx: Transaction,
+      s: StaffSession,
+      code: string,
+      currentPassword: string,
+      password: string,
+    ) {
+      if (s.state !== "full") throw new HTTPException(403);
+      const credential = and(eq(account.userId, s.userId), eq(account.providerId, "credential"));
+      const a = await tx.query.account.findFirst({ where: credential });
+      if (
+        !a?.password ||
+        !(await verifyPassword({ hash: a.password, password: currentPassword }))
+      ) {
+        await recordFailure(tx, s.userId);
+        return false;
+      }
+      if (!(await oldFactor(tx, s, code))) return false;
+      await tx
+        .update(account)
+        .set({ password: await newHash(password) })
+        .where(credential);
+      await revoke(tx, s.userId);
+      return true;
+    },
+    async stageTotp(tx: Transaction, s: StaffSession, code: string) {
       if (!(await oldFactor(tx, s, code))) return null;
       const u = await tx.query.user.findFirst({ where: eq(user.id, s.userId) });
       if (!u) throw new HTTPException(401);
-      await tx.delete(staffSession).where(eq(staffSession.userId, s.userId));
-      await tx.delete(schema.session).where(eq(schema.session.userId, s.userId));
-      if (password) {
-        await tx
-          .update(account)
-          .set({ password: await newHash(password) })
-          .where(and(eq(account.userId, s.userId), eq(account.providerId, "credential")));
-        return { updated: true };
+      const raw = randomBytes(32).toString("base64url");
+      await tx
+        .update(schema.twoFactor)
+        .set({ pendingSecret: await symmetricEncrypt({ key: secret, data: raw }) })
+        .where(owner(s.userId));
+      return { totpURI: createOTP(raw).url("Spare Key", u.email) };
+    },
+    async confirmTotp(tx: Transaction, s: StaffSession, code: string) {
+      if (s.state !== "full") throw new HTTPException(403);
+      const f = await factor(tx, s.userId);
+      if (!f?.pendingSecret || (f.lockedUntil && f.lockedUntil.getTime() > Date.now())) return null;
+      const step = await matchedStep(f.pendingSecret, code);
+      if (step === null) {
+        await recordFailure(tx, s.userId);
+        return null;
       }
-      return setFactor(tx, s.userId, u.email);
+      const backupCodes = Array.from({ length: 10 }, () => randomBytes(12).toString("base64url"));
+      await tx
+        .update(schema.twoFactor)
+        .set({
+          secret: f.pendingSecret,
+          pendingSecret: null,
+          lastTotpStep: step,
+          lockedUntil: null,
+          failedVerificationCount: 0,
+          backupCodes: await symmetricEncrypt({ key: secret, data: JSON.stringify(backupCodes) }),
+        })
+        .where(owner(s.userId));
+      await revoke(tx, s.userId);
+      return { token: await issue(tx, s.userId, "full"), backupCodes };
     },
   };
 }
