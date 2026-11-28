@@ -1,0 +1,74 @@
+# Release build for one reviewed commit on main. Submit only with
+# `cloudbuild/submit.sh release <sha>`. Runs as the cb-release service account, whose only
+# write grant is object creation in the release bucket. It never touches VM metadata, SQL,
+# OpenTofu state or runtime secrets; promotion is a reviewed OpenTofu change.
+substitutions:
+  _COMMIT_SHA: ""
+  _RELEASE_BUCKET: ""
+options:
+  logging: GCS_ONLY
+  automapSubstitutions: true
+  substitutionOption: ALLOW_LOOSE
+timeout: 3600s
+steps:
+  - id: verify-source
+    name: gcr.io/cloud-builders/git@sha256:6a0a2590fb113c03b83eba86148f651f1a3788529ffa9cea4edd08be2db1f01a
+    volumes:
+      - { name: history, path: /history }
+    script: |
+      #!/usr/bin/env bash
+      exec bash cloudbuild/verify-source.sh release
+
+  - id: image
+    waitFor: [verify-source]
+    name: gcr.io/cloud-builders/docker@sha256:9204cf318cf3f461092572b5d92b0f9876cfcf681046352f8c086652836e3482
+    script: |
+      #!/usr/bin/env bash
+      set -Eeuo pipefail
+      tag="spare-key:$_COMMIT_SHA"
+      docker build --platform linux/amd64 --build-arg VITE_PUBLIC_RELEASE="$_COMMIT_SHA" --tag "$tag" .
+      mkdir -p /workspace/release
+      docker save --output /workspace/release/image.tar "$tag"
+      docker image inspect --format '{{.Id}}' "$tag" >/workspace/release/image-id
+
+  - id: scan-image
+    waitFor: [image]
+    name: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+    script: |
+      #!/bin/sh
+      set -eu
+      exec trivy image --input /workspace/release/image.tar --scanners vuln,secret \
+        --severity HIGH,CRITICAL --exit-code 1
+
+  # Create-only uploads (ifGenerationMatch=0). The upload response carries the generation, so
+  # the publisher needs no read access to the bucket.
+  - id: publish
+    waitFor: [scan-image]
+    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:594.0.0-slim@sha256:6795669175125b3556f19ebd3ba4ff2d1ae01d51b72af920c4573c372a52ef2d
+    script: |
+      #!/usr/bin/env bash
+      set -Eeuo pipefail
+      [[ $_RELEASE_BUCKET =~ ^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$ ]]
+      cd /workspace/release
+      image=$(cat image-id)
+      [[ $image =~ ^sha256:[0-9a-f]{64}$ ]]
+      digest=$(sha256sum image.tar | cut -d' ' -f1)
+      prefix="releases/$_COMMIT_SHA/$BUILD_ID"
+      token=$(gcloud auth print-access-token)
+      upload() {
+        curl --fail-with-body --silent --show-error --retry 3 --request POST --upload-file "$1" \
+          --header @- --header "Content-Type: $2" \
+          "https://storage.googleapis.com/upload/storage/v1/b/$_RELEASE_BUCKET/o?uploadType=media&ifGenerationMatch=0&fields=generation&name=${3//\//%2F}" \
+          <<<"Authorization: Bearer $token" | python3 -c 'import json, sys; print(json.load(sys.stdin)["generation"])'
+      }
+      generation=$(upload image.tar application/x-tar "$prefix/image.tar")
+      python3 - "$prefix/image.tar" "$generation" "$digest" "$image" >release.json <<'PYTHON'
+      import json, os, sys
+      object, generation, digest, image = sys.argv[1:]
+      release = {"object": object, "generation": generation, "sha256": digest, "image": image}
+      print(json.dumps({"commit": os.environ["_COMMIT_SHA"], "build": os.environ["BUILD_ID"], "release": release}))
+      PYTHON
+      upload release.json application/json "$prefix/release.json" >/dev/null
+      printf '{"event":"release.published",%s\n' "$(cut -c2- release.json)"
+      printf 'Promote with: release = { object = "%s", generation = "%s", sha256 = "%s", image = "%s" }\n' \
+        "$prefix/image.tar" "$generation" "$digest" "$image"
