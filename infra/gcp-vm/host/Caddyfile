@@ -25,7 +25,9 @@
 		request_body {
 			max_size 8MB
 		}
-		reverse_proxy 127.0.0.1:18080
+		reverse_proxy 127.0.0.1:18080 {
+			trusted_proxies 130.211.0.0/22 35.191.0.0/16
+		}
 	}
 	handle_errors {
 		respond "Request could not be served ({err.status_code})." {err.status_code}
