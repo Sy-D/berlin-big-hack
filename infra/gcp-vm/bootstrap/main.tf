@@ -1,3 +1,11 @@
+variable "iam_mode" {
+  type    = string
+  default = "full"
+  validation {
+    condition     = contains(["full", "lab"], var.iam_mode)
+    error_message = "Choose full or lab."
+  }
+}
 variable "bucket" { type = string }
 variable "region" { default = "europe-west3" }
 resource "google_storage_bucket" "state" {
@@ -27,7 +35,7 @@ resource "google_storage_bucket_iam_member" "access_logs_writer" {
   member = "group:cloud-storage-analytics@google.com"
 }
 resource "google_project_service" "api" {
-  for_each           = toset(["cloudresourcemanager", "compute", "servicenetworking", "sqladmin", "artifactregistry", "containerscanning", "containeranalysis", "secretmanager", "logging", "monitoring", "iam", "iamcredentials", "sts", "iap", "aiplatform", "billingbudgets", "oslogin", "securitycenter"])
+  for_each           = setsubtract(toset(["cloudresourcemanager", "compute", "servicenetworking", "sqladmin", "artifactregistry", "containerscanning", "containeranalysis", "secretmanager", "logging", "monitoring", "iam", "iamcredentials", "sts", "iap", "aiplatform", "billingbudgets", "oslogin", "securitycenter"]), var.iam_mode == "lab" ? toset(["billingbudgets", "securitycenter", "sts", "iamcredentials"]) : toset([]))
   service            = "${each.key}.googleapis.com"
   disable_on_destroy = false
 }
