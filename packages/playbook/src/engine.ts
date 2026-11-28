@@ -113,13 +113,7 @@ function decideKnown(turn: KnownTurn): Decision {
       }
       const scope = scopeDecisionEffects(turn);
       if (scope.length > 0) return { steps: [], effects: scope };
-      return continueWith(
-        turn,
-        playbook.start,
-        event.decision === "approve"
-          ? guestMessage(turn, playbook.guest.ack, "This case will be handled separately.")
-          : [],
-      );
+      return continueWith(turn, playbook.start);
     }
     case "step_result": {
       if (

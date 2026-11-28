@@ -45,6 +45,7 @@ const ticketSchema = z
     openedAt: instantSchema,
     acknowledgedAt: instantSchema.optional(),
     resolveDueAt: instantSchema,
+    dueAt: instantSchema.optional(),
   })
   .refine((ticket) => ticket.status !== "acknowledged" || ticket.acknowledgedAt !== undefined, {
     path: ["acknowledgedAt"],

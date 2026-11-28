@@ -102,9 +102,6 @@ describe("guest intake", () => {
   const reported: Turn = { ...turn, state: { ...turn.state, relatedReports: [] } };
 
   test.each([
-    "Water is pouring through the ceiling",
-    "Water is leaking through the ceiling",
-    "Water from upstairs keeps gushing through the ceiling",
     "The bathroom is flooded",
     "A pipe burst",
     "The pipe has burst",
@@ -126,6 +123,63 @@ describe("guest intake", () => {
     );
     expect(result.allowedStepIds).toEqual([]);
     expect(executeStep(hazard, { stepId: "hw.ask" })).toEqual({ kind: "rejected" });
+  });
+
+  test.each([
+    "There's water coming through the light fitting",
+    "Water is pouring through the ceiling",
+    "Water from upstairs keeps gushing through the ceiling",
+    "I can see water dripping from a crack in the wall",
+    "The floor above us is leaking water",
+    "Rain is seeping in where the window meets the wall",
+    "Water is running down the bedroom wall",
+    "The ceiling has water leaking through a seam",
+    "A brown liquid is dripping from the ceiling",
+    "Dirty water keeps coming out of the socket",
+    "Water all around the power outlet",
+    "The outlet is wet",
+    "The light fitting is dripping",
+    "There's water inside the bedside lamp",
+    "Drips of water below the ceiling lamp",
+    "Water is flooding the floor above our flat",
+    "From the ceiling, water is dripping onto the bed",
+    "There is water next to the light switch",
+  ])("pages and blocks triage for water intrusion or electrical contact: %s", (message) => {
+    for (const kind of ["reported", "guest_message"] as const) {
+      const hazard: Turn = { ...reported, event: { ...turn.event, kind, message } };
+      expect(evaluate(hazard)).toMatchObject({
+        allowedStepIds: [],
+        effects: [{ kind: "guest_message" }, { kind: "page", team: "ops_lead" }],
+      });
+      expect(executeStep(hazard, { stepId: "hw.ask" })).toEqual({ kind: "rejected" });
+    }
+  });
+
+  test.each([
+    "The shower water is too cold",
+    "Water pressure is low",
+    "Is tap water drinkable?",
+    "The kitchen tap keeps dripping water into the sink",
+    "Water is leaking from my bottle onto the table",
+    "Water is coming through the shower head as normal",
+    "The shower water isn't getting hot. The ceiling light is also out.",
+    "Where is the hot water heater's pilot light?",
+    "Can I get water and a reading lamp?",
+    "There's no hot water and the wall thermostat is blank",
+    "I poured water into the kettle",
+    "Is the bottled water by the door complimentary?",
+    "I spilled water on the tablecloth",
+    "The shower drain is slow and the wall tiles are loose",
+    "The sink is gushing water after I opened the tap",
+    "Is there a ceiling light above the water dispenser?",
+    "Is this socket far enough from the water cooler?",
+  ])("continues regular triage for %s", (message) => {
+    expect(evaluate({ ...reported, event: { ...turn.event, kind: "reported", message } })).toEqual({
+      allowedStepIds: ["hw.ask"],
+      effects: [
+        expect.objectContaining({ kind: "guest_message", text: hotWaterExample.guest.ack }),
+      ],
+    });
   });
 
   test.each([
@@ -392,7 +446,11 @@ describe("ticket reconciliation", () => {
       effects: [
         {
           kind: "ticket_patch",
-          patch: { kind: "link", ticketId: firstReport.ticket.id },
+          patch: {
+            kind: "link",
+            ticketId: firstReport.ticket.id,
+            dueAt: firstReport.ticket.resolveDueAt,
+          },
           causedByEventId: turn.event.id,
         },
         { kind: "guest_message", caseId: turn.state.id, text: "We will update you at 14:00." },
@@ -420,10 +478,42 @@ describe("ticket reconciliation", () => {
           ticketId: firstReport.ticket.id,
           scope: "multi_unit",
           unitIds: ["unit-4", "unit-7"],
+          dueAt: firstReport.ticket.resolveDueAt,
         },
       },
       { kind: "guest_message", caseId: turn.state.id, text: "We will update you at 14:00." },
     ]);
+  });
+
+  test.each([
+    { label: "an earlier check-in", minutes: 90, dueMinutes: 90 },
+    { label: "a later check-in", minutes: 180, dueMinutes: 120 },
+    { label: "no check-in", minutes: undefined, dueMinutes: 120 },
+  ])("sets the deadline on both link and widen with $label", ({ minutes, dueMinutes }) => {
+    const ticket = { ...firstReport.ticket, dueAt: 120 * minuteMs };
+    const state = caseStateSchema.parse({
+      ...turn.state,
+      nextCheckInAt: minutes === undefined ? undefined : minutes * minuteMs,
+      relatedReports: [{ ...firstReport, ticket }],
+    });
+    const sameUnit = { ...turn, state: { ...state, unitId: firstReport.unitId } };
+    const widen = { ...approval, state: { ...state, pendingScopeTicketId: ticket.id } };
+    for (const [kind, input] of [
+      ["link", sameUnit],
+      ["widen", widen],
+    ] as const) {
+      const effects = effectSchema.array().parse(evaluate(input).effects);
+      expect(effects).toContainEqual(
+        expect.objectContaining({
+          kind: "ticket_patch",
+          patch: expect.objectContaining({
+            kind,
+            ticketId: ticket.id,
+            dueAt: dueMinutes * minuteMs,
+          }),
+        }),
+      );
+    }
   });
 
   test("continues triage without a second acknowledgment when widening is declined", () => {
@@ -480,17 +570,17 @@ describe("ticket reconciliation", () => {
     expect(effectSchema.array().safeParse(decision.effects).success).toBe(true);
   });
 
-  test.each(["closed", "missing"])("starts triage when the pending target is %s", (target) => {
-    const relatedReports: CaseState["relatedReports"] =
-      target === "closed"
-        ? [{ ...firstReport, ticket: { ...firstReport.ticket, status: "done" } }]
-        : [];
-    const decision = evaluate({ ...approval, state: { ...approval.state, relatedReports } });
-    expect(decision.allowedStepIds).toEqual(["hw.ask"]);
-    expect(decision.effects).toMatchObject([
-      { kind: "guest_message", text: turn.playbook.guest.ack },
-    ]);
-  });
+  test.each(["done", "confirmed", "cancelled", "merged", "missing"] as const)(
+    "resumes triage without another acknowledgment when the pending target is %s",
+    (target) => {
+      const relatedReports: CaseState["relatedReports"] =
+        target === "missing"
+          ? []
+          : [{ ...firstReport, ticket: { ...firstReport.ticket, status: target } }];
+      const decision = evaluate({ ...approval, state: { ...approval.state, relatedReports } });
+      expect(decision).toEqual({ allowedStepIds: ["hw.ask"], effects: [] });
+    },
+  );
 
   test("keeps reports of another category and buildings separate", () => {
     const unrelated: CaseState["relatedReports"] = [

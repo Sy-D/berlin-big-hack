@@ -18,12 +18,13 @@ const patchSchema = z.discriminatedUnion("kind", [
     resolveDueAt: instantSchema,
     dueAt: instantSchema,
   }),
-  z.strictObject({ kind: z.literal("link"), ticketId: idSchema }),
+  z.strictObject({ kind: z.literal("link"), ticketId: idSchema, dueAt: instantSchema }),
   z.strictObject({
     kind: z.literal("widen"),
     ticketId: idSchema,
     scope: z.literal("multi_unit"),
     unitIds: z.array(idSchema).min(2),
+    dueAt: instantSchema,
   }),
   z.strictObject({ kind: z.literal("deadline"), ticketId: idSchema, dueAt: instantSchema }),
   z.strictObject({
