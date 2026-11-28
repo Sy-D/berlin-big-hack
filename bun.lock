@@ -18,6 +18,7 @@
         "@better-auth/drizzle-adapter": "1.7.28",
         "@better-auth/utils": "0.5.1",
         "@spare-key/db": "workspace:*",
+        "@spare-key/integrations": "workspace:*",
         "@vonage/verify2": "1.23.1",
         "better-auth": "1.7.28",
         "hono": "4.13.22",
@@ -57,6 +58,12 @@
         "react-doctor": "0.9.23",
         "unplugin": "2.3.11",
         "vite": "8.3.8",
+      },
+    },
+    "packages/building": {
+      "name": "@spare-key/building",
+      "dependencies": {
+        "zod": "4.6.7",
       },
     },
     "packages/db": {
@@ -525,6 +532,8 @@
     "@shaderfrog/glsl-parser": ["@shaderfrog/glsl-parser@7.0.1", "", {}, "sha512-8mpfsoPeRhesY3pOrzNZBL8uG6N5GVX1EHLBYbd4gzKs+c7vaEIqpTNK5VrffU33qQN4cwpP2v3u4aPPBU32sw=="],
 
     "@spare-key/api": ["@spare-key/api@workspace:apps/api"],
+
+    "@spare-key/building": ["@spare-key/building@workspace:packages/building"],
 
     "@spare-key/db": ["@spare-key/db@workspace:packages/db"],
 

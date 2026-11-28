@@ -1,11 +1,16 @@
 import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { randomBytes, randomUUID } from "node:crypto";
+import { get } from "node:http";
+import type { Duplex } from "node:stream";
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import { connect, eq, schema, sql } from "@spare-key/db";
+import { fakeVoiceAdapter } from "@spare-key/integrations/testing";
+import { voiceMaxFrameBytes } from "@spare-key/integrations";
 import { migrateAuth } from "@spare-key/db/migrate";
 import { z } from "zod";
 import { createApp } from "./app";
+import { voiceServer } from "./voice";
 import { staffAuth } from "./staff";
 import { ipBucket, type Channel } from "./verify";
 const testDatabaseUrl = process.env.AUTH_TEST_DATABASE_URL;
@@ -27,6 +32,7 @@ let phone = "+4915123456789",
   cancels = 0,
   channel: Channel = "sms";
 let failStart = false;
+let failGuestResolve = false;
 let inspectLocks = false;
 async function assertUnlocked(id: string) {
   if (!inspectLocks) return;
@@ -45,7 +51,9 @@ async function assertUnlocked(id: string) {
 }
 const codes = new Map<string, string>();
 const limits = { account: 100, destination: 100, ip: 100, global: 100 };
+const voice = fakeVoiceAdapter({ origins: [origin, "https://app.example"], ttlMs: 1000 });
 const app = createApp({
+  voice: voice.adapter,
   origin,
   db,
   secret,
@@ -75,6 +83,7 @@ const app = createApp({
   },
   guest: {
     async resolve(token) {
+      if (failGuestResolve) throw new Error("Reservation lookup failed");
       return ["a", "b"].includes(token)
         ? { reservationId: "reservation", phone, channel: "sms" }
         : null;
@@ -84,7 +93,7 @@ const app = createApp({
     },
   },
 });
-const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: app.fetch });
+const server = Bun.serve({ hostname: "127.0.0.1", port: 0, ...voiceServer(app) });
 let otp: ReturnType<typeof createOTP>, backup: string;
 beforeAll(async () => {
   await migrateAuth(db);
@@ -408,6 +417,289 @@ test("wide events identify staff and name factor failures, throttles and provide
       expect.objectContaining({ event: "auth.login_rate_limited", status: 429 }),
     );
     expect(events).toContainEqual(expect.objectContaining({ error_name: "Error", status: 500 }));
+  } finally {
+    log.mockRestore();
+  }
+});
+
+// SAFETY: Bun provides the options overload, which the DOM WebSocket type hides.
+const BunWebSocket = WebSocket as typeof WebSocket &
+  (new (url: URL, options: Bun.WebSocketOptions) => WebSocket);
+const voiceProtocol = "spare-key.voice.v1";
+const guestProtocols = [voiceProtocol, "reservation.a"];
+
+function voiceUpgrade(
+  mode: string,
+  headers?: HeadersInit,
+  requestOrigin: string | null = voice.origin,
+) {
+  const requestHeaders = new Headers({
+    Connection: "Upgrade",
+    Upgrade: "websocket",
+    "Sec-WebSocket-Version": "13",
+    "Sec-WebSocket-Key": randomBytes(16).toString("base64"),
+  });
+  if (requestOrigin !== null) requestHeaders.set("Origin", requestOrigin);
+  new Headers(headers).forEach((value, name) => requestHeaders.set(name, value));
+  return fetch(new URL("/api/voice/" + mode, server.url), { headers: requestHeaders });
+}
+
+async function connectVoice(mode: "stt" | "tts", protocols: string[], cookie?: string) {
+  const url = new URL("/api/voice/" + mode, server.url);
+  url.protocol = "ws:";
+  const headers = new Headers({ Origin: cookie ? origin : voice.origin });
+  if (cookie) headers.set("Cookie", cookie);
+  const socket = new BunWebSocket(url, { protocols, headers: Object.fromEntries(headers) });
+  const opened = Promise.withResolvers<void>();
+  const closed = Promise.withResolvers<CloseEvent>();
+  socket.addEventListener("open", () => opened.resolve(), { once: true });
+  socket.addEventListener("error", () => opened.reject(new Error("Voice upgrade failed")), {
+    once: true,
+  });
+  socket.addEventListener("close", (event) => closed.resolve(event), { once: true });
+  await opened.promise;
+  const wire = voice.wires.at(-1);
+  if (!wire) throw new Error("Missing fake upstream");
+  return { socket, closed: closed.promise, wire };
+}
+
+async function receiveVoice(socket: WebSocket, produce: () => void) {
+  const result = Promise.withResolvers<string>();
+  socket.addEventListener("message", (event) => result.resolve(z.string().parse(event.data)), {
+    once: true,
+  });
+  produce();
+  return JSON.parse(await result.promise);
+}
+
+const ready = { type: "ready", sample_rate: 16000, frame_size: 1280 };
+
+async function waitForVoice(condition: () => boolean) {
+  const deadline = performance.now() + 500;
+  while (!condition() && performance.now() < deadline) await Bun.sleep(5);
+  expect(condition()).toBe(true);
+}
+
+test("voice keeps a slow client connected while audio fits in the send buffer", async () => {
+  const handlers = voiceServer(app);
+  const opened = Promise.withResolvers<() => number>();
+  using slowServer = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    ...handlers,
+    websocket: {
+      ...handlers.websocket,
+      open(socket) {
+        handlers.websocket.open?.(socket);
+        opened.resolve(() => socket.getBufferedAmount());
+      },
+    },
+  });
+  const upgraded = Promise.withResolvers<Duplex>();
+  const request = get(new URL("/api/voice/tts", slowServer.url), {
+    headers: {
+      Origin: voice.origin,
+      Connection: "Upgrade",
+      Upgrade: "websocket",
+      "Sec-WebSocket-Version": "13",
+      "Sec-WebSocket-Key": randomBytes(16).toString("base64"),
+      "Sec-WebSocket-Protocol": guestProtocols.join(", "),
+    },
+  });
+  request.once("upgrade", (_response, socket) => {
+    socket.pause();
+    upgraded.resolve(socket);
+  });
+  request.once("error", upgraded.reject);
+  request.once("response", (response) => {
+    response.resume();
+    upgraded.reject(new Error(`Voice upgrade returned ${response.statusCode}`));
+  });
+  const socket = await upgraded.promise;
+  try {
+    const bufferedAmount = await opened.promise;
+    const wire = voice.wires.at(-1);
+    if (!wire) throw new Error("Missing fake upstream");
+    wire.hooks.opened();
+    wire.hooks.message(JSON.stringify({ ...ready, sample_rate: 24000 }));
+    const audio = JSON.stringify({
+      type: "audio",
+      audio: "AAAA".repeat(3000),
+      start_s: 0,
+      stop_s: 0.08,
+    });
+    for (let sent = 0; sent < 1024 && !wire.terminated && bufferedAmount() === 0; sent++) {
+      wire.hooks.message(audio);
+    }
+    expect(bufferedAmount()).toBeGreaterThan(0);
+    expect(wire.terminated).toBe(false);
+    for (let sent = 0; sent < 1024 && !wire.terminated; sent++) {
+      wire.hooks.message(audio);
+    }
+    expect(wire.terminated).toBe(true);
+  } finally {
+    socket.destroy();
+  }
+});
+
+test("voice rejects unauthenticated guests, pending staff and unsupported protocols", async () => {
+  const pending = await login();
+  const before = voice.wires.length;
+  expect((await voiceUpgrade("stt")).status).toBe(401);
+  expect((await voiceUpgrade("tts", { Cookie: pending }, origin)).status).toBe(401);
+  expect(
+    (
+      await voiceUpgrade("stt", {
+        "Sec-WebSocket-Protocol": "unsupported",
+      })
+    ).status,
+  ).toBe(400);
+  expect((await voiceUpgrade("invalid")).status).toBe(404);
+  expect(voice.wires.length).toBe(before);
+});
+
+test("staff voice rejects foreign and omitted origins even with a full session", async () => {
+  const verified = await post("/auth/verify/totp", { code: await otp.totp() }, await login());
+  const headers = { Cookie: sessionCookie(verified) };
+  const before = voice.wires.length;
+  expect((await voiceUpgrade("stt", headers, "https://foreign.example")).status).toBe(403);
+  expect((await voiceUpgrade("stt", headers, null)).status).toBe(403);
+  expect((await voiceUpgrade("stt", headers, voice.origin)).status).toBe(403);
+  expect(voice.wires.length).toBe(before);
+});
+
+test("voice rejects an invalid reservation token even with a full staff session", async () => {
+  const verified = await post("/auth/verify/totp", { code: await otp.totp() }, await login());
+  const before = voice.wires.length;
+  const response = await voiceUpgrade(
+    "stt",
+    {
+      Cookie: sessionCookie(verified),
+      "Sec-WebSocket-Protocol": voiceProtocol + ", reservation.invalid",
+    },
+    origin,
+  );
+  expect(response.status).toBe(401);
+  expect(voice.wires.length).toBe(before);
+});
+
+test("voice logs the mode and error name for a failed upgrade", async () => {
+  const log = spyOn(console, "info");
+  failGuestResolve = true;
+  try {
+    const response = await voiceUpgrade("tts", {
+      "Sec-WebSocket-Protocol": guestProtocols.join(", "),
+    });
+    expect(response.status).toBe(500);
+    expect(log.mock.calls).toHaveLength(1);
+    expect(JSON.parse(z.string().parse(log.mock.calls[0]?.[0]))).toEqual({
+      event: "voice.upgrade_rejected",
+      route: "/api/voice/:mode",
+      mode: "tts",
+      status: 500,
+      error_name: "Error",
+      duration_ms: expect.any(Number),
+    });
+  } finally {
+    failGuestResolve = false;
+    log.mockRestore();
+  }
+});
+
+test("guest voice streams audio and transcript and reserves one slot across modes and tokens", async () => {
+  const { socket, wire, closed } = await connectVoice("stt", guestProtocols);
+  expect(socket.protocol).toBe(voiceProtocol);
+  const competing = await voiceUpgrade("tts", {
+    "Sec-WebSocket-Protocol": voiceProtocol + ", reservation.b",
+  });
+  expect(competing.status).toBe(429);
+  wire.hooks.opened();
+  expect(wire.mode).toBe("stt");
+  expect(await receiveVoice(socket, () => wire.hooks.message(JSON.stringify(ready)))).toEqual(
+    ready,
+  );
+  const audio = JSON.stringify({ type: "audio", audio: "AAAAAA==" });
+  socket.send(audio);
+  socket.send(JSON.stringify({ type: "end_of_stream" }));
+  await waitForVoice(() => wire.frames.length === 3);
+  expect(wire.frames.slice(1)).toEqual([audio, JSON.stringify({ type: "end_of_stream" })]);
+  const transcript = { type: "text", text: "The shower is cold.", start_s: 0 };
+  expect(await receiveVoice(socket, () => wire.hooks.message(JSON.stringify(transcript)))).toEqual(
+    transcript,
+  );
+  const end = { type: "end_of_stream" };
+  expect(await receiveVoice(socket, () => wire.hooks.message(JSON.stringify(end)))).toEqual(end);
+  expect(await closed).toMatchObject({ code: 1000, reason: "ok" });
+  expect(wire.terminated).toBe(true);
+
+  const next = await connectVoice("tts", guestProtocols);
+  next.socket.close(1000, "client_done");
+  await next.closed;
+  await waitForVoice(() => next.wire.terminated);
+});
+
+test("full staff can synthesize audio and malformed client data closes the session", async () => {
+  const verified = await post("/auth/verify/totp", { code: await otp.totp() }, await login());
+  const { socket, wire, closed } = await connectVoice("tts", [], sessionCookie(verified));
+  wire.hooks.opened();
+  await receiveVoice(socket, () =>
+    wire.hooks.message(JSON.stringify({ ...ready, sample_rate: 24000 })),
+  );
+  const text = JSON.stringify({ type: "text", text: "Let me check the heater." });
+  socket.send(text);
+  await waitForVoice(() => wire.frames[1] === text);
+  const audio = { type: "audio", audio: "AAAAAA==", start_s: 0, stop_s: 0.08 };
+  expect(await receiveVoice(socket, () => wire.hooks.message(JSON.stringify(audio)))).toEqual(
+    audio,
+  );
+  socket.send(new Uint8Array([1, 2]));
+  expect(await closed).toMatchObject({ code: 1008, reason: "invalid_frame" });
+  expect(wire.terminated).toBe(true);
+});
+
+test("voice enforces the transport message size limit and returns the slot", async () => {
+  const log = spyOn(console, "info");
+  try {
+    const { socket, wire, closed } = await connectVoice("stt", guestProtocols);
+    socket.send("x".repeat(voiceMaxFrameBytes + 1));
+    expect((await closed).code).toBe(1009);
+    await waitForVoice(() => wire.terminated);
+    expect(log.mock.calls).toHaveLength(1);
+    expect(JSON.parse(z.string().parse(log.mock.calls[0]?.[0]))).toMatchObject({
+      event: "voice.session",
+      close_reason: "frame_too_large",
+    });
+  } finally {
+    log.mockRestore();
+  }
+  const next = await connectVoice("stt", guestProtocols);
+  next.socket.close();
+  await next.closed;
+  await waitForVoice(() => next.wire.terminated);
+});
+
+test("voice closes expired sessions and sanitizes upstream failures", async () => {
+  const expiring = await connectVoice("stt", guestProtocols);
+  expiring.wire.hooks.opened();
+  await receiveVoice(expiring.socket, () => expiring.wire.hooks.message(JSON.stringify(ready)));
+  expect(await expiring.closed).toMatchObject({ code: 1008, reason: "expired" });
+  expect(expiring.wire.terminated).toBe(true);
+
+  const log = spyOn(console, "info");
+  try {
+    const failing = await connectVoice("stt", guestProtocols);
+    failing.wire.hooks.message(JSON.stringify({ type: "error", message: "provider detail" }));
+    expect(await failing.closed).toMatchObject({ code: 1011, reason: "upstream_failure" });
+    expect(failing.wire.terminated).toBe(true);
+    expect(log.mock.calls).toHaveLength(1);
+    expect(JSON.parse(z.string().parse(log.mock.calls[0]?.[0]))).toEqual({
+      event: "voice.session",
+      route: "/api/voice/:mode",
+      mode: "stt",
+      user_id_hash: expect.stringMatching(/^[a-f0-9]{64}$/u),
+      duration_ms: expect.any(Number),
+      close_reason: "upstream_failure",
+    });
   } finally {
     log.mockRestore();
   }
