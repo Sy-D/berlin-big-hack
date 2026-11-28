@@ -248,6 +248,20 @@ test("a staff session that ends during the provider check frees the destination"
   const next = await signIn(z.string().parse(kit.backupCodes[1]));
   expect(await challengeId(await post("/auth/enroll/phone", data, next))).not.toBe(id);
 });
+test("a challenge replaced while its check is in flight stays retired", async () => {
+  const id = await challengeId(await start());
+  duringCheck = async () => {
+    duringCheck = undefined;
+    await db
+      .update(schema.challenge)
+      .set({ expiresAt: new Date(0) })
+      .where(eq(schema.challenge.id, id));
+    await challengeId(await start());
+  };
+  const res = await check(id, "000000");
+  expect(res.status).toBe(401);
+  expect(await res.json()).toEqual({ error: "invalid_factor" });
+});
 test("one active destination and minimum cancel age", async () => {
   const id = await challengeId(await start());
   expect((await start()).status).toBe(409);

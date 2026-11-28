@@ -177,7 +177,11 @@ export function challenges(
         });
       } finally {
         // A rolled-back or skipped finish would otherwise hold the destination until expiry.
-        await db.update(challenge).set(outcome).where(held);
+        // A row that start() retired meanwhile stays retired so it cannot clash with its replacement.
+        await db
+          .update(challenge)
+          .set(outcome)
+          .where(and(held, eq(challenge.active, true)));
       }
     },
     async cancel(id: string, b: Binding) {
