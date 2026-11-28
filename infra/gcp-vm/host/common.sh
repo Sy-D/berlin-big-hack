@@ -71,20 +71,21 @@ if ! dpkg-query -W google-cloud-ops-agent >/dev/null 2>&1; then
   download https://dl.google.com/cloudagents/add-google-cloud-ops-agent-repo.sh /run/ops-repo.sh d8c492ff1a37036694ae3cd57ac31d241209a0b31c42ec6c6c713b4a97bcfd35
   bash /run/ops-repo.sh --also-install
 fi
+# /var/log/gce-remote holds lines a lab app VM forwards to the manager (manager.sh.tftpl).
 cat >/etc/google-cloud-ops-agent/config.yaml <<'EOF'
 logging:
   receivers:
     auth:
       type: files
-      include_paths: [/var/log/auth.log]
+      include_paths: [/var/log/auth.log, /var/log/gce-remote/auth.log]
     audit:
       type: files
-      include_paths: [/var/log/audit/audit.log]
+      include_paths: [/var/log/audit/audit.log, /var/log/gce-remote/audit.log]
     journal:
       type: systemd_journald
     application:
       type: files
-      include_paths: [/var/log/gce-app/events.log]
+      include_paths: [/var/log/gce-app/events.log, /var/log/gce-remote/app-events.log]
   processors:
     parse_event:
       type: parse_json

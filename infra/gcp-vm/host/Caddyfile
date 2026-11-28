@@ -12,6 +12,13 @@
 }
 :8080 {
 	@unsupported not method GET HEAD POST PUT PATCH DELETE OPTIONS
+%{ if lab ~}
+	@app path /api/* /auth/* /guest/*
+	@spa {
+		not path /assets/*
+		not file
+	}
+%{ endif ~}
 	header {
 		-Server
 		Strict-Transport-Security "max-age=31536000"
@@ -25,9 +32,20 @@
 		request_body {
 			max_size 8MB
 		}
+%{ if lab ~}
+		# Lab releases: Caddy serves the release's static files and the SPA fallback; only API,
+		# auth and guest routes reach the app container.
+		reverse_proxy @app 127.0.0.1:18080 {
+			trusted_proxies 130.211.0.0/22 35.191.0.0/16
+		}
+		root * /var/lib/gce-app/current/web
+		rewrite @spa /index.html
+		file_server
+%{ else ~}
 		reverse_proxy 127.0.0.1:18080 {
 			trusted_proxies 130.211.0.0/22 35.191.0.0/16
 		}
+%{ endif ~}
 	}
 	handle_errors {
 		respond "Request could not be served ({err.status_code})." {err.status_code}

@@ -54,6 +54,9 @@ resource "google_compute_health_check" "app" {
     request_path = "/"
   }
 }
+locals {
+  edge_header = "x-edge-client"
+}
 resource "google_compute_backend_service" "app" {
   name                  = "gce-app"
   load_balancing_scheme = "EXTERNAL_MANAGED"
@@ -61,6 +64,9 @@ resource "google_compute_backend_service" "app" {
   port_name             = "http"
   health_checks         = [google_compute_health_check.app.id]
   security_policy       = google_compute_security_policy.edge.id
+  # The load balancer overwrites a client-sent header of the same name, so the app can trust it
+  # as the client address (EDGE_IP_HEADER).
+  custom_request_headers = ["${local.edge_header}: {client_ip_address}"]
   backend { group = google_compute_instance_group.app.self_link }
   log_config {
     enable      = true

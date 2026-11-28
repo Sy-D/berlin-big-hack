@@ -1,0 +1,162 @@
+# CI for one reviewed commit, the Cloud Build twin of .github/workflows/{ci,security}.yml.
+# Submit only with `cloudbuild/submit.sh ci <sha>`: it uploads a clean `git archive` of that
+# commit plus a full-history bundle, never a working tree. Any failing step fails the build.
+substitutions:
+  _COMMIT_SHA: ""
+options:
+  logging: GCS_ONLY
+  automapSubstitutions: true
+  substitutionOption: ALLOW_LOOSE
+timeout: 3600s
+steps:
+  - id: verify-source
+    name: gcr.io/cloud-builders/git@sha256:6a0a2590fb113c03b83eba86148f651f1a3788529ffa9cea4edd08be2db1f01a
+    volumes:
+      - { name: history, path: /history }
+      - { name: clean, path: /clean }
+    script: |
+      #!/usr/bin/env bash
+      exec bash cloudbuild/verify-source.sh ci
+
+  # Scanners read the staged copy, so the dependency install below cannot race them.
+  - id: gitleaks
+    waitFor: [verify-source]
+    name: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+    volumes:
+      - { name: history, path: /history }
+      - { name: clean, path: /clean }
+    env:
+      - GIT_CONFIG_COUNT=1
+      - GIT_CONFIG_KEY_0=safe.directory
+      - GIT_CONFIG_VALUE_0=*
+    script: |
+      #!/bin/sh
+      set -eu
+      exec gitleaks git --redact --config /clean/.gitleaks.toml --log-opts=--all /history
+
+  - id: semgrep
+    waitFor: [verify-source]
+    name: semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
+    volumes:
+      - { name: clean, path: /clean }
+    env: [SEMGREP_SEND_METRICS=off]
+    script: |
+      #!/bin/sh
+      set -eu
+      cd /clean
+      exec semgrep scan --error --config p/owasp-top-ten --config p/typescript --config p/secrets
+
+  - id: trivy
+    waitFor: [verify-source]
+    name: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+    volumes:
+      - { name: clean, path: /clean }
+    script: |
+      #!/bin/sh
+      set -eu
+      cd /clean
+      trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 .
+      trivy config --misconfig-scanners yaml \
+        --config-check tools/compose/local-services.rego --check-namespaces user \
+        --severity HIGH,CRITICAL --exit-code 1 --include-non-failures compose.yaml
+
+  - id: install
+    waitFor: [verify-source]
+    name: oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18
+    script: |
+      #!/bin/sh
+      set -eu
+      bun install --frozen-lockfile
+      # The Playwright image below brings browsers but no Bun.
+      install -D -m 0755 "$(command -v bun)" /workspace/.tools/bun
+
+  - id: format
+    waitFor: [install]
+    name: oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18
+    script: |
+      #!/bin/sh
+      exec bun run fmt:check
+
+  - id: lint
+    waitFor: [install]
+    name: oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18
+    script: |
+      #!/bin/sh
+      exec bun run lint
+
+  - id: typecheck
+    waitFor: [install]
+    name: oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18
+    script: |
+      #!/bin/sh
+      exec bun run check
+
+  - id: audit
+    waitFor: [install]
+    name: oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18
+    script: |
+      #!/bin/sh
+      exec bun run audit
+
+  # Disposable database on the build's own Docker network; no live database or vendor secrets.
+  - id: postgres
+    waitFor: [verify-source]
+    name: gcr.io/cloud-builders/docker@sha256:9204cf318cf3f461092572b5d92b0f9876cfcf681046352f8c086652836e3482
+    script: |
+      #!/usr/bin/env bash
+      set -Eeuo pipefail
+      docker run --detach --name ci-postgres --network cloudbuild \
+        --env POSTGRES_DB=spare_key_test --env POSTGRES_HOST_AUTH_METHOD=trust \
+        postgres:17.12-alpine3.24@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+      for _ in $(seq 60); do
+        if docker exec ci-postgres pg_isready --quiet --username postgres --dbname spare_key_test; then
+          exit 0
+        fi
+        sleep 1
+      done
+      docker logs ci-postgres >&2
+      exit 1
+
+  - id: test
+    waitFor: [install, postgres]
+    name: oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18
+    env: [AUTH_TEST_DATABASE_URL=postgresql://postgres@ci-postgres:5432/spare_key_test]
+    script: |
+      #!/bin/sh
+      set -eu
+      bun test
+      # Builds the API, runs the integration tests against the bundle and boots the entry point.
+      bun run --filter @spare-key/api test:built
+      # Boots the self-contained bundle that the release image ships.
+      bun run --filter @spare-key/api test:release
+
+  # Both renderers share apps/web/dist, so they run one after the other.
+  - id: web-redact
+    waitFor: [install, typecheck]
+    name: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+    dir: apps/web
+    env: [RENDERER=redact]
+    script: |
+      #!/usr/bin/env bash
+      set -Eeuo pipefail
+      export PATH="/workspace/.tools:$PATH" VITE_PUBLIC_RELEASE="$_COMMIT_SHA"
+      rm -rf dist test-results
+      bun run test:env
+      bun run build
+      bun run budget
+      bun run test
+
+  - id: web-react-dom
+    waitFor: [web-redact]
+    name: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+    dir: apps/web
+    env: [RENDERER=react-dom]
+    script: |
+      #!/usr/bin/env bash
+      set -Eeuo pipefail
+      export PATH="/workspace/.tools:$PATH" VITE_PUBLIC_RELEASE="$_COMMIT_SHA"
+      rm -rf dist test-results
+      bun run test:env
+      bun run build
+      bun run budget
+      bun run test

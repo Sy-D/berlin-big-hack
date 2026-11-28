@@ -1,10 +1,15 @@
+# Lab mode creates only the app identity and grants it no project roles: just the release
+# bucket and named secrets below. The manager keeps the Compute default account in lab, limited
+# by its OAuth scopes to log and metric writes (see hosts.tf).
 resource "google_service_account" "identity" {
-  for_each   = local.lab ? toset([]) : toset(["app", "migrator", "manager"])
+  for_each   = local.lab ? toset(["app"]) : toset(["app", "migrator", "manager"])
   account_id = "gce-${each.key}"
 }
 locals {
-  lab       = var.iam_mode == "lab"
-  app_email = local.lab ? "${data.google_project.current.number}-compute@developer.gserviceaccount.com" : google_service_account.identity["app"].email
+  lab            = var.iam_mode == "lab"
+  app_email      = google_service_account.identity["app"].email
+  default_email  = "${data.google_project.current.number}-compute@developer.gserviceaccount.com"
+  release_bucket = "${var.project_id}-gce-releases" # created by bootstrap/ in lab mode
   identity_roles = {
     app      = ["logging.logWriter", "monitoring.metricWriter", "cloudsql.client", "cloudsql.instanceUser"]
     manager  = ["logging.logWriter", "monitoring.metricWriter"]
@@ -106,4 +111,10 @@ resource "google_sql_user" "iam" {
   instance        = google_sql_database_instance.app.name
   name            = trimsuffix(google_service_account.identity[each.key].email, ".gserviceaccount.com")
   type            = "CLOUD_IAM_SERVICE_ACCOUNT"
+}
+resource "google_storage_bucket_iam_member" "release_reader" {
+  count  = local.lab ? 1 : 0
+  bucket = local.release_bucket
+  role   = "roles/storage.objectViewer"
+  member = "serviceAccount:${local.app_email}"
 }

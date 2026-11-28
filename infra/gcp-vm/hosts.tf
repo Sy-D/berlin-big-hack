@@ -21,8 +21,11 @@ resource "google_compute_instance" "host" {
     enable_vtpm                 = true
     enable_integrity_monitoring = true
   }
+  # Lab: the app runs as gce-app, which holds no project roles. The manager keeps the Compute
+  # default account (Editor in the lab project), so its scopes cap its tokens to log and metric
+  # writes; it ships the app VM's forwarded logs. A zero-role manager could not write logs at all.
   service_account {
-    email  = local.lab ? local.app_email : google_service_account.identity[each.key].email
+    email  = local.lab && each.key == "manager" ? local.default_email : google_service_account.identity[each.key].email
     scopes = local.lab && each.key == "manager" ? ["logging-write", "monitoring-write"] : ["cloud-platform"]
   }
   metadata = merge({
@@ -34,13 +37,25 @@ resource "google_compute_instance" "host" {
       app_ip     = local.app_ip
       manager_ip = local.manager_ip
       lab        = local.lab
-      lab_sql_setup = local.lab && each.key == "app" ? templatefile("${path.module}/host/lab-sql.sh.tftpl", {
-        project    = var.project_id
-        connection = google_sql_database_instance.app.connection_name
+      lab_setup = local.lab && each.key == "app" ? templatefile("${path.module}/host/lab-app.sh.tftpl", {
+        manager_ip = local.manager_ip
+        tool       = file("${path.module}/host/gce_app.py")
+        config = jsonencode({
+          project     = var.project_id
+          bucket      = local.release_bucket
+          sql_host    = google_sql_database_instance.app.private_ip_address
+          origin      = "https://${var.domain}"
+          edge_header = local.edge_header
+          env_secrets = var.secrets
+        })
       }) : ""
-      caddy      = file("${path.module}/host/Caddyfile")
+      caddy      = templatefile("${path.module}/host/Caddyfile", { lab = local.lab })
       connection = google_sql_database_instance.app.connection_name
     })])
-  }, each.key == "app" ? { app-image = var.image } : {})
-  depends_on = [google_compute_router_nat.nat, google_compute_firewall.ingress, google_project_iam_member.runtime, google_artifact_registry_repository_iam_member.reader, google_secret_manager_secret_iam_member.reader, google_project_iam_member.inference, google_secret_manager_secret_version.sql, google_secret_manager_secret_iam_member.sql_app]
+    }, each.key != "app" ? {} : local.lab ? {
+    # Promotion and rollback are reviewed changes to these two values (README "Lab releases").
+    app-release          = jsonencode(var.release)
+    app-release-previous = var.previous_release == null ? "" : jsonencode(var.previous_release)
+  } : { app-image = var.image })
+  depends_on = [google_compute_router_nat.nat, google_compute_firewall.ingress, google_project_iam_member.runtime, google_artifact_registry_repository_iam_member.reader, google_secret_manager_secret_iam_member.reader, google_project_iam_member.inference, google_secret_manager_secret_version.sql, google_secret_manager_secret_iam_member.sql_app, google_secret_manager_secret_version.lab, google_secret_manager_secret_version.auth, google_secret_manager_secret_iam_member.lab_app, google_storage_bucket_iam_member.release_reader]
 }
