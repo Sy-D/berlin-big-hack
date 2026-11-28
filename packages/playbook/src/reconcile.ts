@@ -1,36 +1,20 @@
 import type { CaseEvent, CaseState, RelatedReport, Ticket } from "./case.js";
 import { isActive } from "./case.js";
 import type { Effect, TicketPatch } from "./effects.js";
+import { hazardLevel } from "./hazards.js";
+import type { HazardLevel } from "./hazards.js";
 import type { Playbook } from "./playbook.js";
 import { buildingReports, matches, minuteMs, withinWindow } from "./predicates.js";
 import { renderGuestText } from "./templates.js";
 
-export type Turn = { playbook?: Playbook; state: CaseState; event: CaseEvent };
+export type Turn = {
+  playbook?: Playbook;
+  state: CaseState;
+  event: CaseEvent;
+  modelHazard?: HazardLevel;
+};
 export type KnownTurn = Turn & { playbook: Playbook };
 
-const strongHazards = [
-  /\b(?:flood(?:ed|ing)?|burst pipe|pipe (?:has )?burst|carbon monoxide|co alarm|burning smell|sparks?)\b/iu,
-  /\b(?:ceilings?|walls?) (?:is |are )?(?:dripping|leaking)\b/iu,
-  /\b(?:smell(?:s|ing)? (?:like |of )?gas|gas (?:leak|smell|odou?r|fumes)|on fire)\b/iu,
-  /\bthere(?:['’]s| is) (?:smoke|a fire)\b/iu,
-  /^\s*(?:gas|smoke|fire)[.!?\s]*$/iu,
-];
-const liquid = /\b(?:water|rain(?:water)?|liquid)\b/iu;
-const intrusion =
-  /\b(?:com(?:es?|ing)\s+(?:through|out(?:\s+of)?|from)|drip(?:s|ping)?|leak(?:s|ing)?|pour(?:s|ing)?|gush(?:es|ing)?|run(?:s|ning)?\s+down|seep(?:s|ing)?|flood(?:s|ing)?)\b/giu;
-const buildingElement =
-  /\b(?:ceilings?|lights?|lamps?|walls?|sockets?|outlets?|floors?\s+above)\b/iu;
-const electricalFixture = /\b(?:lights?|lamps?|sockets?|outlets?)\b/iu;
-const proximity = /\b(?:in(?:side)?|on|at|around|near|above|below|under|by|next\s+to)\b/iu;
-const electricalWater = new RegExp(
-  [
-    String.raw`${liquid.source}\s+(?:(?:is|all)\s+)*${proximity.source}(?:\s+[\w-]+){0,3}\s+${electricalFixture.source}`,
-    String.raw`${electricalFixture.source}\s+(?:(?:is|are|sitting|standing)\s+)*${proximity.source}\s+(?:the\s+)?${liquid.source}(?!\s+(?:cooler|dispenser|heater)\b)`,
-    String.raw`${electricalFixture.source}(?:\s+fittings?)?\s+(?:is|are)\s+(?:wet|soaked|submerged|dripping|leaking)\b`,
-  ].join("|"),
-  "iu",
-);
-const hazardMention = /\b(?:gas|smoke|fire)\b/iu;
 const safetyMessage =
   "Move to a safe place if you can. If anyone is in immediate danger, call local emergency services. We are alerting our on-call team.";
 
@@ -38,32 +22,16 @@ export function cause({ state, event }: Turn, because: string) {
   return { caseId: state.id, causedByEventId: event.id, because };
 }
 
-function hasWaterHazard(message: string): boolean {
-  const nearbyWords = 7;
-  return message.split(/[.!?;\r\n]+/u).some((clause) => {
-    if (electricalWater.test(clause)) return true;
-    for (const match of clause.matchAll(intrusion)) {
-      const before = clause.slice(0, match.index).trim().split(/\s+/u).slice(-nearbyWords);
-      const after = clause
-        .slice(match.index + match[0].length)
-        .trim()
-        .split(/\s+/u)
-        .slice(0, nearbyWords);
-      const context = [...before, ...after].join(" ");
-      if (liquid.test(context) && buildingElement.test(context)) return true;
-    }
-    return false;
-  });
-}
-
 export function safetyEffects(turn: Turn): Effect[] {
   const { event } = turn;
   if (event.kind !== "reported" && event.kind !== "guest_message") return [];
-  const message = event.message.normalize("NFKC");
-  if (!strongHazards.some((pattern) => pattern.test(message)) && !hasWaterHazard(message)) {
-    if (!hazardMention.test(message)) return [];
+  const level = hazardLevel(event.message, turn.modelHazard);
+  if (level === "none") return [];
+  if (level === "possible") {
     const reason = "Possible hazard mention";
-    return [{ ...cause(turn, reason), kind: "handover", team: "operations", reason }];
+    return [
+      { ...cause(turn, reason), kind: "handover", team: "operations", priority: "urgent", reason },
+    ];
   }
 
   const reason = "Guest reported a possible immediate safety hazard.";

@@ -46,7 +46,13 @@ const step = { ...cause, stepId: ruleIdSchema };
 
 export const effectSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...cause, kind: z.literal("guest_message"), text: z.string() }),
-  z.strictObject({ ...cause, kind: z.literal("handover"), team: teamSchema, reason: z.string() }),
+  z.strictObject({
+    ...cause,
+    kind: z.literal("handover"),
+    team: teamSchema,
+    priority: z.literal("urgent").optional(),
+    reason: z.string(),
+  }),
   z.strictObject({ ...cause, kind: z.literal("page"), team: teamSchema, reason: z.string() }),
   z.strictObject({
     ...cause,

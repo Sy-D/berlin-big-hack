@@ -19,4 +19,12 @@ Record a scope proposal's ticket ID as `pendingScopeTicketId`. Approval rechecks
 
 Guest effects belong to their `caseId`. Evaluate `ticket_progress` for other linked cases using each case's own snapshot if they need an update. Template placeholders accept only the case's trusted `appointmentTime` and `nextUpdateTime` display values. A template with missing or forbidden output is skipped. The safety message and page use fixed text.
 
-Hazard detection covers English phrases. Route reports in other languages to operations for human review if the intake channel accepts them.
+## Hazard routing
+
+The rules check English text on both `reported` and `guest_message` events before automated triage runs. Route reports in other languages to operations for human review if the intake channel accepts them.
+
+- **Level 1, emergency.** A strong hazard pattern such as smoke filling a room, an active CO alarm, or water gushing into a room triggers a safety message and a page to the on-call operations lead. The engine returns no playbook steps.
+- **Level 2, possible hazard.** Broader hazard vocabulary triggers an immediate operations handover with `priority: "urgent"`. The engine returns no page or playbook steps. This includes informational or maintenance mentions that warrant a human check.
+- **Level 0, no hazard.** Intake follows the normal playbook.
+
+On either message event, the caller can pass an optional `modelHazard` value on the turn. Parse it with `modelHazardSchema` before forwarding it. The engine uses the higher severity of the English rules and the model value, in the order `none`, `possible`, `emergency`. Apply safety effects immediately and leave further triage of the case to operations.

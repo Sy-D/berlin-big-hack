@@ -5,6 +5,7 @@ import {
   effectSchema,
   evaluate,
   executeStep,
+  modelHazardSchema,
   playbookSchema,
   predicateSchema,
   publish,
@@ -101,6 +102,15 @@ describe("guest intake", () => {
   const { turn } = twoUnits();
   const reported: Turn = { ...turn, state: { ...turn.state, relatedReports: [] } };
 
+  const emergencyEffects = [
+    { kind: "guest_message", text: expect.stringContaining("Move to a safe place") },
+    { kind: "page", team: "ops_lead" },
+  ];
+  const possibleEffects = [
+    { kind: "handover", team: "operations", priority: "urgent", reason: "Possible hazard mention" },
+  ];
+  const routineEffects = [{ kind: "guest_message", text: hotWaterExample.guest.ack }];
+
   test.each([
     "The bathroom is flooded",
     "A pipe burst",
@@ -112,20 +122,6 @@ describe("guest intake", () => {
     "sparks from the outlet",
     "It smells like gas",
     "Fire!",
-  ])("pages and blocks steps for %s", (message) => {
-    const hazard = {
-      ...reported,
-      event: { ...turn.event, kind: "reported", message },
-    } satisfies Turn;
-    const result = evaluate(hazard);
-    expect(result.effects).toContainEqual(
-      expect.objectContaining({ kind: "page", team: "ops_lead" }),
-    );
-    expect(result.allowedStepIds).toEqual([]);
-    expect(executeStep(hazard, { stepId: "hw.ask" })).toEqual({ kind: "rejected" });
-  });
-
-  test.each([
     "There's water coming through the light fitting",
     "Water is pouring through the ceiling",
     "Water from upstairs keeps gushing through the ceiling",
@@ -144,13 +140,60 @@ describe("guest intake", () => {
     "Water is flooding the floor above our flat",
     "From the ceiling, water is dripping onto the bed",
     "There is water next to the light switch",
-  ])("pages and blocks triage for water intrusion or electrical contact: %s", (message) => {
+    "Smoke is filling the upstairs corridor",
+    "There's smoke behind the fridge",
+    "Our CO alarm woke everyone up",
+    "The CO detector is sounding continuously",
+    "The hallway smells of gas",
+    "Gas fumes are making me dizzy",
+    "The extension cord is throwing sparks",
+    "Water keeps seeping through the kitchen ceiling",
+    "Water is running from the pendant light",
+    "The sockets are submerged",
+    "Water is gushing into our bedroom",
+    "Smoke is filling the room",
+  ])("pages and blocks triage for %s", (message) => {
     for (const kind of ["reported", "guest_message"] as const) {
       const hazard: Turn = { ...reported, event: { ...turn.event, kind, message } };
-      expect(evaluate(hazard)).toMatchObject({
-        allowedStepIds: [],
-        effects: [{ kind: "guest_message" }, { kind: "page", team: "ops_lead" }],
-      });
+      expect(evaluate(hazard)).toMatchObject({ allowedStepIds: [], effects: emergencyEffects });
+      expect(executeStep(hazard, { stepId: "hw.ask" })).toEqual({ kind: "rejected" });
+    }
+  });
+
+  test.each([
+    "The kitchen tap keeps dripping water into the sink",
+    "Water is leaking from my bottle onto the table",
+    "Water is coming through the shower head as normal",
+    "The shower water isn't getting hot. The ceiling light is also out.",
+    "Where is the hot water heater's pilot light?",
+    "Can I get water and a reading lamp?",
+    "There's no hot water and the wall thermostat is blank",
+    "The sink is gushing water after I opened the tap",
+    "Is there a ceiling light above the water dispenser?",
+    "Is this socket far enough from the water cooler?",
+    "The gas boiler stopped heating water",
+    "Can I smoke on the balcony?",
+    "Where is the fire extinguisher?",
+    "No smoke or fire, just cold water",
+    "The smoke detector beeps, low battery",
+    "Is the courtyard a smoke-free area?",
+    "Where do I find the fire escape map?",
+    "Is the gas hob available to guests?",
+    "The CO alarm needs a replacement battery",
+    "Where is the carbon monoxide leaflet?",
+    "Can I leave bottled water near the reading lamp?",
+    "The kettle drips water onto its tray",
+    "There is a burnt smell in the foyer",
+    "Is the flame on the hob adjustable?",
+    "I think I felt an electrical shock",
+    "An alarm keeps beeping",
+    "Something is seeping through the window",
+  ])("hands over urgently and blocks triage for %s", (message) => {
+    for (const kind of ["reported", "guest_message"] as const) {
+      const hazard: Turn = { ...reported, event: { ...turn.event, kind, message } };
+      const result = evaluate(hazard);
+      expect(result).toMatchObject({ allowedStepIds: [], effects: possibleEffects });
+      expect(effectSchema.safeParse(result.effects[0]).success).toBe(true);
       expect(executeStep(hazard, { stepId: "hw.ask" })).toEqual({ kind: "rejected" });
     }
   });
@@ -159,46 +202,57 @@ describe("guest intake", () => {
     "The shower water is too cold",
     "Water pressure is low",
     "Is tap water drinkable?",
-    "The kitchen tap keeps dripping water into the sink",
-    "Water is leaking from my bottle onto the table",
-    "Water is coming through the shower head as normal",
-    "The shower water isn't getting hot. The ceiling light is also out.",
-    "Where is the hot water heater's pilot light?",
-    "Can I get water and a reading lamp?",
-    "There's no hot water and the wall thermostat is blank",
     "I poured water into the kettle",
     "Is the bottled water by the door complimentary?",
     "I spilled water on the tablecloth",
     "The shower drain is slow and the wall tiles are loose",
-    "The sink is gushing water after I opened the tap",
-    "Is there a ceiling light above the water dispenser?",
-    "Is this socket far enough from the water cooler?",
+    "The hot water takes ages to warm up",
+    "The bedside light flickers when dimmed",
+    "The socket beside the desk has a USB port",
   ])("continues regular triage for %s", (message) => {
-    expect(evaluate({ ...reported, event: { ...turn.event, kind: "reported", message } })).toEqual({
-      allowedStepIds: ["hw.ask"],
-      effects: [
-        expect.objectContaining({ kind: "guest_message", text: hotWaterExample.guest.ack }),
-      ],
+    const intake: Turn = { ...reported, event: { ...turn.event, kind: "reported", message } };
+    expect(evaluate(intake)).toMatchObject({ allowedStepIds: ["hw.ask"], effects: routineEffects });
+    expect(executeStep(intake, { stepId: "hw.ask" })).toMatchObject({
+      kind: "applied",
+      effects: [...routineEffects, { kind: "ask", stepId: "hw.ask" }],
     });
   });
 
   test.each([
-    "The gas boiler stopped heating water",
-    "Can I smoke on the balcony?",
-    "Where is the fire extinguisher?",
-    "No smoke or fire, just cold water",
-    "The smoke detector beeps, low battery",
-  ])("hands over and continues for %s", (message) => {
-    const result = evaluate({
-      ...reported,
-      event: { ...turn.event, kind: "reported", message },
-    });
-    expect(result.effects).toMatchObject([
-      { kind: "handover", team: "operations", reason: "Possible hazard mention" },
-      { kind: "guest_message", text: hotWaterExample.guest.ack },
-    ]);
-    expect(result.allowedStepIds).toEqual(["hw.ask"]);
-  });
+    {
+      message: "The shower water is too cold",
+      outcomes: { none: "none", possible: "possible", emergency: "emergency" },
+    },
+    {
+      message: "The fire escape map is missing",
+      outcomes: { none: "possible", possible: "possible", emergency: "emergency" },
+    },
+    {
+      message: "Smoke is filling the room",
+      outcomes: { none: "emergency", possible: "emergency", emergency: "emergency" },
+    },
+  ] as const)(
+    "uses the higher rule and model hazard level for $message",
+    ({ message, outcomes }) => {
+      const effectsByLevel = {
+        none: routineEffects,
+        possible: possibleEffects,
+        emergency: emergencyEffects,
+      };
+      for (const modelHazard of modelHazardSchema.options) {
+        const level = outcomes[modelHazard];
+        const intake: Turn = {
+          ...reported,
+          event: { ...turn.event, kind: "reported", message },
+          modelHazard,
+        };
+        expect(evaluate(intake)).toMatchObject({
+          allowedStepIds: level === "none" ? ["hw.ask"] : [],
+          effects: effectsByLevel[level],
+        });
+      }
+    },
+  );
 
   test("runs the ask, self-help, and maintenance ticket flow", () => {
     expect(evaluate(reported).allowedStepIds).toEqual(["hw.ask"]);
