@@ -1,0 +1,16 @@
+.git
+**/.env
+**/.env.*
+!.env.example
+**/node_modules
+**/dist
+**/test-results
+**/playwright-report
+**/.terraform
+**/*.tfstate*
+**/*.tfvars
+**/*.tfplan
+history.bundle
+.claude
+assets3d
+infra
