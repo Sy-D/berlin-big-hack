@@ -21,7 +21,18 @@ function analytics() {
   }
 }
 const caseEventWriter = analytics();
-if (import.meta.main) startCaseTimers(db, caseEventWriter);
+if (import.meta.main) {
+  startCaseTimers(db, caseEventWriter);
+  process.once("SIGTERM", async () => {
+    try {
+      await caseEventWriter?.close();
+    } catch {
+      console.info(JSON.stringify({ event: "clickhouse.close", status: "error" }));
+      process.exitCode = 1;
+    }
+    process.exit();
+  });
+}
 
 const voice =
   process.env.GRADIUM_API_KEY === undefined
