@@ -1,0 +1,581 @@
+/* The zoom explorer. All styling lives here: the production CSP allows no inline styles, so positions that change at
+   runtime move through CSSOM (MapLibre markers, the pointer card). */
+
+.page {
+  /* Arbio tokens from base.css only: lime marks where the guest is, as on the rest of the stage UI. */
+  --ink: var(--foreground);
+  --ink-2: var(--muted-foreground);
+  --surface: var(--background);
+  --grey-1: var(--muted);
+  --grey-2: var(--border);
+  --line: var(--border);
+  --here: var(--color-lime);
+  --here-ink: var(--color-ink);
+  --alert: var(--color-broken);
+  --focus: var(--color-ink);
+  --ease: var(--ease-out-brand);
+  --shadow:
+    0 1px 2px color-mix(in oklch, var(--foreground) 8%, transparent),
+    0 8px 24px -8px color-mix(in oklch, var(--foreground) 18%, transparent);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100svh;
+  overflow: hidden;
+  background: var(--grey-1);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+.page :is(button, a, [role="button"]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Top bar: brand and the breadcrumb of zoom levels */
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.brand {
+  flex: none;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.crumbs {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.crumbs ol {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.crumbs li {
+  display: flex;
+  align-items: center;
+}
+
+.crumbs li + li::before {
+  content: "/";
+  padding: 0 0.25rem;
+  color: var(--ink-2);
+}
+
+.crumb,
+.crumbHere {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+}
+
+.crumb {
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .crumb:hover {
+    background: var(--grey-1);
+    color: var(--ink);
+  }
+
+  .choice:hover {
+    border-color: var(--ink);
+  }
+
+  .zoomButton:enabled:hover {
+    background: var(--grey-1);
+  }
+
+  .close:hover {
+    background: var(--grey-1);
+    color: var(--ink);
+  }
+
+  .enter:hover {
+    box-shadow: var(--overlay-hover-on-ink);
+  }
+}
+
+.crumbHere {
+  background: var(--here);
+  color: var(--here-ink);
+  font-weight: 600;
+}
+
+/* The stage: three layers stacked, crossfaded with a scale so each change reads as one camera move */
+
+.stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  transition:
+    opacity 0.5s var(--ease),
+    transform 0.9s var(--ease),
+    visibility 0s;
+}
+
+.layer[data-shown="false"] {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.45s var(--ease),
+    transform 0.9s var(--ease),
+    visibility 0s 0.9s;
+}
+
+/* A layer we zoomed out of shrinks into the distance; one we zoomed past grows past the camera. */
+.layer[data-away="deeper"] {
+  transform: scale(0.55);
+}
+
+.layer[data-away="shallower"] {
+  transform: scale(1.5);
+}
+
+.stage[data-level="building"] .scene[data-shown="true"] {
+  transition-delay: 0.35s, 0s, 0s;
+}
+
+.scene {
+  touch-action: none;
+  background: linear-gradient(180deg, var(--surface) 0%, var(--grey-1) 100%);
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.map {
+  background: var(--grey-1);
+}
+
+/* maplibre-gl.css makes the container position: relative, so size it rather than pin its edges. */
+.mapCanvas {
+  width: 100%;
+  height: 100%;
+}
+
+.attribution {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0.75rem;
+  z-index: 2;
+  margin: 0;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  background: color-mix(in oklch, var(--surface) 85%, transparent);
+  color: var(--ink-2);
+  font-size: 0.6875rem;
+}
+
+.attribution a {
+  color: inherit;
+}
+
+/* Dots on the map. MapLibre centres the marker element on the place; the button inside is the dot. No text on the
+   map: the name and counts are on the hover card. The ring shows the worst open ticket, lime shows the pick. */
+
+.dot {
+  position: relative;
+  display: block;
+  width: 0.875rem;
+  height: 0.875rem;
+  padding: 0;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 1px 3px color-mix(in oklch, var(--ink) 35%, transparent);
+  cursor: pointer;
+  transition:
+    transform 0.15s var(--ease),
+    box-shadow 0.15s var(--ease);
+}
+
+.dot[data-status="open"] {
+  border-color: var(--color-attention);
+}
+
+.dot[data-status="urgent"] {
+  border-color: var(--color-broken);
+}
+
+/* A city dot grows with its buildings. */
+.dot[data-size="2"] {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.dot[data-size="3"] {
+  width: 1.375rem;
+  height: 1.375rem;
+  border-width: 3px;
+}
+
+/* The pick: a lime ring with an ink hairline, so it reads on the light map. */
+.dot[data-selected] {
+  box-shadow:
+    0 0 0 4px var(--here),
+    0 0 0 5px var(--ink);
+}
+
+.page .dot:focus-visible {
+  outline-offset: 6px;
+}
+
+.dot:active,
+.dot[data-pressed] {
+  transform: scale(0.92);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dot:hover {
+    transform: scale(1.2);
+  }
+}
+
+/* A 44 px target on touch only: on a desktop globe, close cities would take each other's hover. */
+@media (pointer: coarse) {
+  .dot::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Open tickets, after a dot in the colour of the worst status */
+
+.tickets {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.tickets::before {
+  content: "";
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-done);
+}
+
+.tickets[data-status="open"]::before {
+  background: var(--color-attention);
+}
+
+.tickets[data-status="urgent"]::before {
+  background: var(--color-broken);
+}
+
+/* Hover cards */
+
+.card {
+  display: grid;
+  gap: 0.125rem;
+  width: 14rem;
+}
+
+.card p {
+  margin: 0;
+}
+
+.cardTitle {
+  font-weight: 600;
+}
+
+.cardMeta {
+  color: var(--ink-2);
+}
+
+/* The card that follows the mouse over the building */
+
+.pointerCard {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  display: grid;
+  margin: 0;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.5rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 0.8125rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.pointerCard[data-visible] {
+  opacity: 1;
+}
+
+.pointerCard span {
+  color: var(--ink-2);
+}
+
+/* Tray with the level's choices, and the zoom buttons */
+
+.tray {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  z-index: 4;
+  max-width: min(21rem, calc(100% - 6.5rem));
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.75rem;
+  background: color-mix(in oklch, var(--surface) 94%, transparent);
+  box-shadow: var(--shadow);
+}
+
+.trayTitle {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.trayKind {
+  margin-left: 0.375rem;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.hint,
+.about {
+  margin: 0.125rem 0 0;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  text-wrap: pretty;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0.625rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choice {
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--grey-2);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.choice[data-selected] {
+  border-color: var(--ink);
+  background: var(--here);
+  color: var(--here-ink);
+  font-weight: 600;
+}
+
+/* The panel of a building picked on the city map */
+
+.panelHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin: -0.375rem -0.5rem 0 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--ink-2);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.tray .tickets {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+}
+
+.units {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0.625rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.units li {
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--radius-md);
+  background: var(--grey-1);
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.enter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: 0.75rem;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 0.15s var(--ease);
+}
+
+.enter:active {
+  transform: scale(0.97);
+}
+
+.zoom {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 4;
+  display: grid;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.stage:is([data-level="globe"], [data-level="city"]) .zoom {
+  bottom: 2.25rem;
+}
+
+.zoomButton {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.zoomButton + .zoomButton {
+  border-top: 1px solid var(--grey-2);
+}
+
+.zoomButton:disabled {
+  color: color-mix(in oklch, var(--ink-2) 55%, transparent);
+  cursor: default;
+}
+
+@media (max-width: 40rem) {
+  .bar {
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  /* The trail scrolls to its end; a soft edge shows there is more on the left. */
+  .crumbs {
+    mask-image: linear-gradient(to right, transparent, #000 1rem);
+  }
+
+  .tray {
+    top: auto;
+    right: 4.5rem;
+    bottom: 0.75rem;
+    left: 0.75rem;
+    max-width: none;
+  }
+
+  .stage:is([data-level="globe"], [data-level="city"]) .tray {
+    bottom: 2.25rem;
+  }
+
+  .zoom {
+    right: 0.75rem;
+    bottom: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer,
+  .layer[data-shown="false"],
+  .stage[data-level="building"] .scene[data-shown="true"],
+  .dot,
+  .enter,
+  .pointerCard {
+    transition: none;
+  }
+
+  .dot:hover,
+  .dot:active,
+  .dot[data-pressed],
+  .enter:active {
+    transform: none;
+  }
+
+  .layer[data-away] {
+    transform: none;
+  }
+}

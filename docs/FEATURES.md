@@ -4,8 +4,8 @@ Arbio track "From Guest Problem to Fixed". A guest reports a problem by chat, vo
 opens or continues one case, decides the next steps from a playbook, acts (books a technician, alerts a team,
 offers a call-back), tells the guest only what they need, and keeps the ticket board current while things change.
 
-How to run it: [`DEMO.md`](DEMO.md). Every endpoint: [`ENDPOINTS.md`](ENDPOINTS.md). Hausmeister tickets and the
-3D view: [`HAUSMEISTER.md`](HAUSMEISTER.md). Brain internals:
+How to run it: [`DEMO.md`](DEMO.md). Every endpoint: [`ENDPOINTS.md`](ENDPOINTS.md). Caretaker tickets and the
+3D view: [`CARETAKER.md`](CARETAKER.md). Brain internals:
 [`backend/case-brain/docs/ARCHITECTURE.md`](../backend/case-brain/docs/ARCHITECTURE.md). Voice and channels:
 [`backend/case-brain/docs/CHANNELS.md`](../backend/case-brain/docs/CHANNELS.md).
 
@@ -14,7 +14,7 @@ How to run it: [`DEMO.md`](DEMO.md). Every endpoint: [`ENDPOINTS.md`](ENDPOINTS.
 - **Poppy** (by Arbio): the AI call and chat assistant guests talk to, in the guest app, on calls and in voice
   messages. Guest-facing text says Poppy.
 - **SpareKey**: the suite provided to Arbio behind Poppy: the agentic case brain, the dashboards for property
-  managers and Hausmeister, the 3D building view, and the office and worker apps. Code, packages and staff pages keep
+  managers and caretakers, the 3D building view, and the office and worker apps. Code, packages and staff pages keep
   the SpareKey name.
 
 ## Components
@@ -73,13 +73,14 @@ How to run it: [`DEMO.md`](DEMO.md). Every endpoint: [`ENDPOINTS.md`](ENDPOINTS.
   thing), owner team, job teams, priority and the next guest update time.
 - **Tickets change themselves.** A vendor who cancels, falls sick, does not show up or is late triggers a
   replacement and an updated guest message (`POST /api/jobs/{id}/disruption`).
-- **Hausmeister tickets.** Each building has a Hausmeister. Work the brain books in a building opens a ticket for
+- **Caretaker tickets.** Each building has a caretaker (Hausmeister). Work the brain books in a building opens a ticket for
   them; a vendor drop-out blocks it, a replacement unblocks it, a resolved case closes it. People change status,
   update, reassign, remove and archive, and every change carries its argument, evidence and reasoning chain, so a
-  ticket can be traced back to the guest message (`docs/HAUSMEISTER.md`, page `/hausmeister`).
-- **Hausmeister 3D view.** The web app's `/hausmeister` draws each of the Hausmeister's buildings with the landing
+  ticket can be traced back to the guest message (`docs/CARETAKER.md`, brain page `/hausmeister`).
+- **Caretaker 3D view.** The web app's `/caretaker` draws each of the caretaker's buildings with the landing
   page's 3D scene, every flat lit red or amber by its live tickets, with the ticket list, trace and traced status
-  changes beside it (`frontend/web/src/hausmeister/`).
+  changes beside it, and a search with building, status, problem and urgency filters above it
+  (`frontend/web/src/caretaker/`).
 - **Alternatives from the web.** When a ticket's job changes (vendor cancelled, sick, no-show, late, or the ticket
   is marked blocked) the desk searches Tavily for technicians and help near the property (postcode and city only)
   and shows the leads as untrusted, never booked or called automatically.
@@ -127,16 +128,16 @@ the graph above.
 
 ## Alignment with the brief
 
-| The brief asks for                                                          | Status                                                                                                                                 |
-| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| L1: voice or chat that handles the case end to end                          | Done: chat, voice calls, photos, actions with guards, call-backs                                                                       |
-| L2: live helper for the person who takes over                               | Partly: decision trace, operator questions, approvals. No live listening widget                                                        |
-| L3: tickets that know who still has work, change themselves, show ownership | Done: board with scope and owners, vendor disruption handling, field app                                                               |
-| Knowledge of what to do (ontology, rule set, playbook)                      | Done: playbook, guardrails, graph with precedents, bootstrap data ontology                                                             |
-| Tickets of different scope, changing while open                             | Done: reservation, unit and building scope; scope widening; replacements                                                               |
-| Guest knows what is going on without hearing too much                       | Done: leak filter, next-update times, call-backs and voice messages                                                                    |
-| UX counts as much as function                                               | 3D building view for the Hausmeister (`frontend/web`); brain pages and operations apps are plain HTML; not unified with `frontend/web` |
-| Would Arbio use it on Monday                                                | Runs on their data shape and team names; phone channels need provider keys                                                             |
+| The brief asks for                                                          | Status                                                                                                                               |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| L1: voice or chat that handles the case end to end                          | Done: chat, voice calls, photos, actions with guards, call-backs                                                                     |
+| L2: live helper for the person who takes over                               | Partly: decision trace, operator questions, approvals. No live listening widget                                                      |
+| L3: tickets that know who still has work, change themselves, show ownership | Done: board with scope and owners, vendor disruption handling, field app                                                             |
+| Knowledge of what to do (ontology, rule set, playbook)                      | Done: playbook, guardrails, graph with precedents, bootstrap data ontology                                                           |
+| Tickets of different scope, changing while open                             | Done: reservation, unit and building scope; scope widening; replacements                                                             |
+| Guest knows what is going on without hearing too much                       | Done: leak filter, next-update times, call-backs and voice messages                                                                  |
+| UX counts as much as function                                               | 3D building view for the caretaker (`frontend/web`); brain pages and operations apps are plain HTML; not unified with `frontend/web` |
+| Would Arbio use it on Monday                                                | Runs on their data shape and team names; phone channels need provider keys                                                           |
 
 Hackathon rules: partner technologies used are Google DeepMind (Gemini), Gradium, Tavily, Vonage (Verify 2FA in
 `backend/api`, voice channel adapter) and ClickHouse (case events in `backend/api`). Still to do for the submission: an

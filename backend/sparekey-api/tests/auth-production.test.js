@@ -78,3 +78,91 @@ test('the dev sign-in opt-in refuses to start on a non-loopback host or in produ
     await assert.rejects(createApp({ DB_PATH: ':memory:', ALLOW_INSECURE_DEV_AUTH: '1' }, { serverless: true, openDatabase }), /serverless/);
   } finally { db.close(); }
 });
+
+async function jsonRequest(base, path, { method = 'POST', body, cookie } = {}) {
+  const headers = {};
+  if (body) headers['content-type'] = 'application/json';
+  if (cookie) headers.cookie = cookie;
+  const res = await fetch(base + path, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.status, data: await res.json(), cookie: res.headers.get('set-cookie')?.split(';')[0] };
+}
+
+test('production startup revokes passwordless staff sessions and unused invites while preserving guest sessions', async () => {
+  const db = openDatabase({ DB_PATH: ':memory:' });
+  let server;
+  try {
+    const devAuth = await createAuth(db, {
+      ALLOW_INSECURE_DEV_AUTH: '1',
+      HOST: '127.0.0.1',
+      SPAREKEY_OFFICE_EMAIL: 'office@sparekey.test',
+    });
+    const devApp = express();
+    devApp.use(express.json());
+    devApp.use('/api/auth', devAuth.router);
+    const devServer = devApp.listen(0, '127.0.0.1');
+    await new Promise((resolve) => devServer.once('listening', resolve));
+    const devBase = `http://127.0.0.1:${devServer.address().port}`;
+    let oldOfficeCookie;
+    let oldInviteCode;
+    let guestCookie;
+    try {
+      const started = await jsonRequest(devBase, '/api/auth/email/start', { body: { email: 'office@sparekey.test' } });
+      const verified = await jsonRequest(devBase, '/api/auth/email/verify', {
+        body: { email: 'office@sparekey.test', code: started.data.devCode, handle: 'oldoffice' },
+      });
+      assert.equal(verified.status, 200);
+      oldOfficeCookie = verified.cookie;
+      const invite = await jsonRequest(devBase, '/api/auth/invites', { body: {}, cookie: oldOfficeCookie });
+      assert.equal(invite.status, 200);
+      oldInviteCode = invite.data.code;
+      const guestStart = await jsonRequest(devBase, '/api/auth/email/start', { body: { email: 'guest1@guest.sparekey.invalid' } });
+      const guestVerify = await jsonRequest(devBase, '/api/auth/email/verify', {
+        body: { email: 'guest1@guest.sparekey.invalid', code: guestStart.data.devCode, handle: 'guest_one' },
+      });
+      assert.equal(guestVerify.status, 200);
+      guestCookie = guestVerify.cookie;
+    } finally {
+      await new Promise((resolve) => devServer.close(resolve));
+    }
+
+    const prodAuth = await createAuth(db, {
+      NODE_ENV: 'production',
+      SPAREKEY_OFFICE_EMAIL: 'office@sparekey.test',
+      SPAREKEY_SETUP_TOKEN: 'a'.repeat(48),
+    });
+    const prodApp = express();
+    prodApp.use(express.json());
+    prodApp.use('/api/auth', prodAuth.router);
+    server = prodApp.listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    const base = `http://127.0.0.1:${server.address().port}`;
+
+    const config = await jsonRequest(base, '/api/auth/config', { method: 'GET' });
+    assert.deepEqual(config.data, { production: true, officeReady: false });
+
+    const oldMe = await jsonRequest(base, '/api/auth/me', { method: 'GET', cookie: oldOfficeCookie });
+    assert.equal(oldMe.data.user, null);
+
+    const oldRegister = await jsonRequest(base, '/api/auth/register', {
+      body: { email: 'worker@sparekey.test', handle: 'plumber1', password: 'worker-password-123', inviteCode: oldInviteCode },
+    });
+    assert.equal(oldRegister.status, 403);
+
+    const setup = await jsonRequest(base, '/api/auth/setup', {
+      body: { email: 'office@sparekey.test', handle: 'officesparekey', password: 'secure-password-123', setupToken: 'a'.repeat(48) },
+    });
+    assert.equal(setup.status, 200);
+    assert.equal(setup.data.user.office, true);
+    assert.equal(setup.data.user.handle, 'officesparekey');
+
+    const guestMe = await jsonRequest(base, '/api/auth/me', { method: 'GET', cookie: guestCookie });
+    assert.equal(guestMe.data.user?.email, 'guest1@guest.sparekey.invalid');
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve));
+    db.close();
+  }
+});

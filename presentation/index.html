@@ -1,0 +1,1543 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SpareKey for Arbio</title>
+    <link rel="icon" href="assets/sparekey-logo.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="config.js"></script>
+    <style>
+      /* Tokens: same as design/poppy-ui-studio.html and the SpareKey logo (violet tile, lime sparkle). */
+      :root {
+        --bg: #0b0b0d;
+        --panel: #131317;
+        --panel-2: #1b1b21;
+        --line: #26262d;
+        --ink: #f1f1f3;
+        --ink-2: #c4c4cb;
+        --muted: #8b8b94;
+        --violet: #8b5cf6; /* SpareKey / Poppy acted */
+        --violet-deep: #3b0d8c;
+        --violet-soft: #241a36;
+        --lime: #c6f432; /* SpareKey sparkle */
+        --arbio: #ddf299; /* Arbio guest world */
+        --red: #e5484d;
+        --amber: #e69a0e;
+        --blue: #4f7fee;
+        --green: #18a058;
+        --display: "Space Grotesk", system-ui, sans-serif;
+        --sans: "DM Sans", system-ui, sans-serif;
+        --mono: "JetBrains Mono", ui-monospace, monospace;
+        --ease: cubic-bezier(0.23, 1, 0.32, 1);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #050506;
+        color: var(--ink);
+        font: 16px/1.5 var(--sans);
+        -webkit-font-smoothing: antialiased;
+        overflow: hidden;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: var(--display);
+        letter-spacing: -0.025em;
+        margin: 0;
+      }
+      p {
+        margin: 0;
+      }
+      /* 1920 × 1080 stage, scaled to fit the window */
+      #stage {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 1920px;
+        height: 1080px;
+        transform-origin: center center;
+        background: var(--bg);
+        overflow: hidden;
+      }
+      #stage::before {
+        content: "";
+        position: absolute;
+        inset: -30% -20% auto auto;
+        width: 1200px;
+        height: 1200px;
+        background: radial-gradient(circle, rgb(139 92 246 / 0.18), transparent 60%);
+        pointer-events: none;
+      }
+      .slide {
+        position: absolute;
+        inset: 0;
+        padding: 56px 72px 64px;
+        display: grid;
+        grid-template-rows: auto 1fr;
+        opacity: 0;
+        visibility: hidden;
+        transition:
+          opacity 0.45s var(--ease),
+          visibility 0s 0.45s;
+      }
+      .slide.on {
+        opacity: 1;
+        visibility: visible;
+        transition: opacity 0.45s var(--ease);
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font: 600 22px var(--display);
+      }
+      .brand img {
+        width: 40px;
+        height: 40px;
+      }
+      .brand small {
+        font: 500 15px var(--sans);
+        color: var(--muted);
+      }
+      .pane {
+        font: 600 14px var(--mono);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        padding: 8px 14px;
+        border-radius: 10px;
+        border: 1.5px solid var(--line);
+        color: var(--ink-2);
+      }
+      .pane[data-k="landing"] {
+        border-color: var(--lime);
+        color: var(--lime);
+      }
+      .pane[data-k="guest"] {
+        border-color: var(--arbio);
+        color: var(--arbio);
+      }
+      .pane[data-k="tech"] {
+        border-color: var(--violet);
+        color: #c9b2f0;
+      }
+      .pane[data-k="technician"] {
+        border-color: var(--blue);
+        color: #a9c1f7;
+      }
+      .pane[data-k="graph"] {
+        border-color: var(--ink-2);
+        color: var(--ink);
+      }
+      .step {
+        font: 600 15px var(--mono);
+        color: var(--muted);
+        margin-right: 14px;
+      }
+      .body {
+        display: grid;
+        grid-template-columns: 640px minmax(0, 1fr);
+        gap: 56px;
+        align-items: center;
+        min-height: 0;
+      }
+      .copy {
+        display: grid;
+        gap: 22px;
+        align-content: center;
+      }
+      .eyebrow {
+        font: 600 14px var(--mono);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .copy h2 {
+        font-size: 64px;
+        line-height: 1.02;
+      }
+      .copy h2 em {
+        font-style: normal;
+        color: var(--violet);
+      }
+      .lead {
+        font-size: 22px;
+        color: var(--ink-2);
+        line-height: 1.45;
+      }
+      ul.points {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 12px;
+        font-size: 19px;
+        color: var(--ink-2);
+      }
+      ul.points li {
+        display: grid;
+        grid-template-columns: 22px 1fr;
+        gap: 10px;
+      }
+      ul.points li::before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--violet);
+        margin-top: 10px;
+      }
+      ul.points.lime li::before {
+        background: var(--arbio);
+      }
+      ul.points b {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .chip {
+        font: 500 14px var(--sans);
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: var(--panel-2);
+        color: var(--ink-2);
+        border: 1px solid var(--line);
+      }
+      .chip.v {
+        background: var(--violet-soft);
+        color: #c9b2f0;
+        border-color: #3a2a5a;
+      }
+      .chip.l {
+        background: rgb(221 242 153 / 0.12);
+        color: var(--arbio);
+        border-color: rgb(221 242 153 / 0.3);
+      }
+      .facts {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+      }
+      .fact {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 16px 18px;
+      }
+      .fact b {
+        display: block;
+        font: 600 34px var(--display);
+        letter-spacing: -0.02em;
+      }
+      .fact span {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .src {
+        font: 12px var(--mono);
+        color: #5e5e66;
+      }
+      /* live frames */
+      .live {
+        position: relative;
+        display: flex;
+        gap: 28px;
+        justify-content: center;
+        align-items: center;
+        height: 100%;
+        min-height: 0;
+        min-width: 0;
+      }
+      .frame {
+        position: relative;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        box-shadow: 0 40px 80px -30px rgb(0 0 0 / 0.7);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .frame.browser {
+        width: 1100px;
+        height: 800px;
+        border-radius: 18px;
+      }
+      .frame.browser.wide {
+        width: 1130px;
+        height: 860px;
+      }
+      .frame.browser.mid {
+        width: 640px;
+        height: 760px;
+      }
+      .frame.phone {
+        width: 414px;
+        height: 880px;
+        border-radius: 56px;
+        padding: 12px;
+        background: #0d0d0f;
+        border: 2px solid #2b2b31;
+      }
+      .frame .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px;
+        background: #1a1a1f;
+        border-bottom: 1px solid var(--line);
+        font: 13px var(--mono);
+        color: var(--muted);
+      }
+      .frame.phone .bar {
+        border-radius: 40px 40px 0 0;
+        padding: 12px 22px;
+        justify-content: space-between;
+      }
+      .frame .bar i {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        background: #34343b;
+      }
+      .frame .bar .url {
+        flex: 1;
+        background: #0f0f12;
+        border-radius: 8px;
+        padding: 4px 10px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .frame.phone .bar .url {
+        flex: 1;
+        min-width: 0;
+        background: none;
+        padding: 0;
+      }
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font: 600 11px var(--mono);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .status::before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--muted);
+      }
+      .status[data-s="live"] {
+        color: var(--green);
+      }
+      .status[data-s="live"]::before {
+        background: var(--green);
+        box-shadow: 0 0 0 4px rgb(24 160 88 / 0.2);
+      }
+      .status[data-s="offline"] {
+        color: var(--amber);
+      }
+      .status[data-s="offline"]::before {
+        background: var(--amber);
+      }
+      .open {
+        color: var(--ink-2);
+        text-decoration: none;
+        font: 600 12px var(--mono);
+        padding: 3px 8px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+      }
+      .view {
+        position: relative;
+        flex: 1;
+        background: #fff;
+        min-height: 0;
+      }
+      .frame.phone .view {
+        border-radius: 0 0 44px 44px;
+        overflow: hidden;
+      }
+      .view iframe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: #fff;
+      }
+      .fallback {
+        position: absolute;
+        inset: 0;
+        display: none;
+        place-items: center;
+        text-align: center;
+        background:
+          radial-gradient(circle at 50% 30%, rgb(139 92 246 / 0.16), transparent 60%), var(--panel);
+        color: var(--ink-2);
+        padding: 32px;
+      }
+      .fallback img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: top;
+      }
+      .fallback .msg {
+        position: relative;
+        display: grid;
+        gap: 10px;
+        max-width: 420px;
+        background: rgb(11 11 13 / 0.82);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 18px 20px;
+      }
+      .fallback code {
+        font: 13px var(--mono);
+        color: var(--lime);
+      }
+      .frame.down .fallback,
+      body.static .fallback {
+        display: grid;
+      }
+      body.static .fallback .msg {
+        display: none;
+      }
+      .tag {
+        position: absolute;
+        font: 600 13px var(--mono);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        padding: 6px 12px;
+        border-radius: 10px;
+        background: var(--violet);
+        color: #fff;
+        z-index: 3;
+      }
+      /* pipeline (slide 4) */
+      .pipe {
+        display: grid;
+        gap: 10px;
+      }
+      .pipe .p {
+        display: grid;
+        grid-template-columns: 44px 1fr auto;
+        gap: 14px;
+        align-items: center;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 12px 16px;
+      }
+      .pipe .n {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        display: grid;
+        place-items: center;
+        font: 700 18px var(--display);
+        background: var(--violet-soft);
+        color: #c9b2f0;
+      }
+      .pipe b {
+        font: 600 19px var(--display);
+        color: var(--ink);
+      }
+      .pipe span {
+        display: block;
+        font-size: 15px;
+        color: var(--muted);
+      }
+      .pipe em {
+        font: 500 13px var(--mono);
+        font-style: normal;
+        color: var(--muted);
+      }
+      /* architecture (slide 7) */
+      .arch {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: auto auto auto;
+        gap: 18px;
+        width: 100%;
+        align-content: start;
+      }
+      .loop {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(7, auto);
+        justify-content: space-between;
+        align-items: center;
+        font: 600 15px var(--mono);
+        color: var(--ink-2);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 14px 22px;
+      }
+      .loop .arrow {
+        color: var(--violet);
+      }
+      .col .tools .chip {
+        font-size: 13.5px;
+      }
+      .col {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 22px;
+        display: grid;
+        gap: 12px;
+        align-content: start;
+      }
+      .col h3 {
+        font-size: 24px;
+      }
+      .col .who {
+        font: 600 13px var(--mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .col a {
+        font: 13px var(--mono);
+        color: var(--ink-2);
+      }
+      .core {
+        grid-column: 1 / -1;
+        background: linear-gradient(135deg, #22163c, #141019);
+        border: 1px solid #3a2a5a;
+        border-radius: 20px;
+        padding: 22px 26px;
+        display: grid;
+        grid-template-columns: 1fr 1.4fr;
+        gap: 24px;
+        align-items: center;
+      }
+      .tools {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .tools .chip {
+        font-size: 15px;
+      }
+      .tools .chip b {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      /* HUD: hidden during recording with H */
+      .hud {
+        position: fixed;
+        right: 16px;
+        bottom: 14px;
+        z-index: 20;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        font: 600 12px var(--mono);
+        color: var(--muted);
+        background: rgb(19 19 23 / 0.85);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 6px 8px;
+        backdrop-filter: blur(8px);
+      }
+      .hud button {
+        font: 600 12px var(--mono);
+        color: var(--ink-2);
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 5px 9px;
+        cursor: pointer;
+      }
+      .hud .t {
+        min-width: 112px;
+        text-align: center;
+        color: var(--ink);
+      }
+      .hud .t.over {
+        color: var(--red);
+      }
+      body.clean .hud,
+      body.clean .progress {
+        display: none;
+      }
+      .progress {
+        position: fixed;
+        left: 0;
+        bottom: 0;
+        height: 3px;
+        background: linear-gradient(90deg, var(--violet), var(--lime));
+        z-index: 20;
+        transition: width 0.4s var(--ease);
+      }
+      .notes {
+        display: none;
+      }
+      #notes {
+        position: fixed;
+        left: 16px;
+        bottom: 14px;
+        z-index: 20;
+        max-width: 620px;
+        background: rgb(19 19 23 / 0.94);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 14px 16px;
+        font-size: 15px;
+        color: var(--ink-2);
+        display: none;
+      }
+      body.show-notes #notes {
+        display: block;
+      }
+      #notes b {
+        font: 600 12px var(--mono);
+        color: var(--muted);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        display: block;
+        margin-bottom: 6px;
+      }
+      /* overview */
+      body.overview #stage {
+        display: none;
+      }
+      #grid {
+        display: none;
+        position: fixed;
+        inset: 0;
+        padding: 32px;
+        overflow: auto;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 16px;
+        align-content: start;
+      }
+      body.overview #grid {
+        display: grid;
+      }
+      #grid button {
+        text-align: left;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 16px;
+        color: var(--ink);
+        cursor: pointer;
+        font: 15px var(--sans);
+      }
+      #grid button small {
+        display: block;
+        font: 600 12px var(--mono);
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+      /* presenter window (?presenter) */
+      body.presenter #stage,
+      body.presenter .hud,
+      body.presenter .progress {
+        display: none;
+      }
+      #presenter {
+        display: none;
+        padding: 28px;
+        gap: 18px;
+        height: 100%;
+        grid-template-rows: auto auto 1fr auto;
+      }
+      body.presenter #presenter {
+        display: grid;
+      }
+      #presenter .clock {
+        font: 600 72px var(--display);
+      }
+      #presenter .now {
+        font: 600 30px var(--display);
+      }
+      #presenter .say {
+        font-size: 24px;
+        line-height: 1.5;
+        color: var(--ink);
+        overflow: auto;
+      }
+      #presenter .next {
+        color: var(--muted);
+        font-size: 18px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .slide,
+        .slide.on {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <!-- ============================================================ 1 · LANDING: problem, promise -->
+      <section class="slide" data-pane="landing" data-budget="19" data-title="Introduction">
+        <div class="top">
+          <div class="brand">
+            <img src="assets/sparekey-logo.svg" alt="" />SpareKey
+            <small>for Arbio · Poppy guest assistant</small>
+          </div>
+          <div>
+            <span class="step">01</span><span class="pane" data-k="landing">Landing page</span>
+          </div>
+        </div>
+        <div class="body">
+          <div class="copy">
+            <div class="eyebrow">Arbio · From guest problem to fixed</div>
+            <h2>One guest problem.<br />Ten parties.<br /><em>One case that fixes itself.</em></h2>
+            <p class="lead">
+              Arbio runs furnished flats for travellers and business guests. Today one broken boiler
+              means a person reads the thread, opens tickets, calls technicians, owners and the
+              building management, and chases them all until it is fixed.
+            </p>
+            <div class="facts">
+              <div class="fact"><b>2,000+</b><span>flats in Germany and Austria</span></div>
+              <div class="fact"><b>$36M</b><span>Series A, Oct 2025, AI-native</span></div>
+              <div class="fact"><b>24/7</b><span>Poppy answers in 5 languages</span></div>
+            </div>
+            <ul class="points">
+              <li>
+                <span
+                  ><b>Promise:</b> Poppy talks to the guest, SpareKey plans the fix, books the right
+                  team and keeps everyone in sync.</span
+                >
+              </li>
+              <li>
+                <span>A case closes only when it is <b>fixed and the guest confirmed</b> it.</span>
+              </li>
+            </ul>
+            <p class="src">Company figures: Arbio press releases (Series A led by Eurazeo).</p>
+          </div>
+          <div class="live">
+            <div class="frame browser wide" data-key="landing">
+              <div class="bar">
+                <i></i><i></i><i></i><span class="url"></span><span class="status"></span
+                ><a class="open" target="_blank" rel="noopener">open ↗</a>
+              </div>
+              <div class="view">
+                <iframe
+                  title="SpareKey landing page"
+                  allow="microphone; autoplay; clipboard-write; fullscreen"
+                ></iframe>
+                <div class="fallback">
+                  <img alt="" />
+                  <div class="msg">
+                    <b>Landing page is not running</b><span>Start the web app:</span
+                    ><code>make web-dev</code>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          This is SpareKey for Arbio. Today one broken boiler means someone reading chats and
+          chasing technicians. With SpareKey, Poppy talks to the guest, our case brain plans and
+          books the fix, and the case closes only when the guest says it works.
+        </aside>
+      </section>
+
+      <!-- ============================================================ 2 · GUEST: opens terminal, calls Poppy -->
+      <section
+        class="slide"
+        data-pane="guest"
+        data-budget="13"
+        data-title="Guest opens the SpareKey Terminal and calls"
+      >
+        <div class="top">
+          <div class="brand">
+            <img src="assets/sparekey-logo.svg" alt="" />SpareKey <small>for Arbio</small>
+          </div>
+          <div>
+            <span class="step">02</span><span class="pane" data-k="guest">Guest interface</span>
+          </div>
+        </div>
+        <div class="body">
+          <div class="copy">
+            <div class="eyebrow">Saturday 10:20 · Lindenhof Loft 31, Berlin</div>
+            <h2>Anna's heating is out.<br /><em>She calls Poppy.</em></h2>
+            <p class="lead">
+              Two adults and a two-year-old, 15 °C in the flat. Anna opens the SpareKey Terminal on
+              her phone and taps Call Poppy.
+            </p>
+            <ul class="points lime">
+              <li>
+                <span
+                  ><b>No phone number, no SIM:</b> the guest app calls by username, installs as an
+                  app from the invite link.</span
+                >
+              </li>
+              <li>
+                <span
+                  ><b>Talk, type or send a photo</b> of the boiler display (F.28): the vision agent
+                  reads it.</span
+                >
+              </li>
+              <li>
+                <span
+                  >Identified by stay (property code <b>LST-7304</b>), in her own language.</span
+                >
+              </li>
+            </ul>
+            <div class="chips">
+              <span class="chip l">SpareKey Terminal (PWA)</span
+              ><span class="chip l">Hold to talk</span><span class="chip l">5 languages</span
+              ><span class="chip l">Photo evidence</span>
+            </div>
+          </div>
+          <div class="live">
+            <div class="frame phone" data-key="guestApp">
+              <div class="bar">
+                <span class="url"></span><span class="status"></span
+                ><a class="open" target="_blank" rel="noopener">↗</a>
+              </div>
+              <div class="view">
+                <iframe
+                  title="SpareKey Terminal"
+                  allow="microphone; autoplay; camera; clipboard-write"
+                ></iframe>
+                <div class="fallback">
+                  <img alt="" />
+                  <div class="msg">
+                    <b>Guest terminal is not running</b><code>make up</code
+                    ><span>then open :3100</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          Anna is in Loft 31 with her partner and their two-year-old. The boiler shows F.28 again.
+          She opens the SpareKey Terminal and calls Poppy, no phone number needed.
+        </aside>
+      </section>
+
+      <!-- ============================================================ 3 · GUEST: the call -->
+      <section class="slide" data-pane="guest" data-budget="20" data-title="The call itself">
+        <div class="top">
+          <div class="brand">
+            <img src="assets/sparekey-logo.svg" alt="" />SpareKey <small>for Arbio</small>
+          </div>
+          <div>
+            <span class="step">03</span><span class="pane" data-k="guest">Guest interface</span>
+          </div>
+        </div>
+        <div class="body">
+          <div class="copy">
+            <div class="eyebrow">The call</div>
+            <h2>A real conversation,<br /><em>not a phone menu.</em></h2>
+            <p class="lead">
+              Poppy finds Anna's stay, knows the same boiler failed two weeks ago, and tells her
+              what happens next and when.
+            </p>
+            <ul class="points">
+              <li>
+                <span
+                  ><b>Gradium</b> speech-to-text and text-to-speech; first audio in about 0.3
+                  s.</span
+                >
+              </li>
+              <li>
+                <span
+                  ><b>Natural turn-taking:</b> talk over Poppy any time; Smart Turn end-of-turn
+                  detection on phone lines.</span
+                >
+              </li>
+              <li>
+                <span
+                  ><b>Call-back offer:</b> "Shall we call you back when there is news?" Yes books a
+                  call, no sends a voice message.</span
+                >
+              </li>
+              <li>
+                <span
+                  >Answers only from the case: no invented dates, no codes or phone numbers
+                  spoken.</span
+                >
+              </li>
+            </ul>
+          </div>
+          <div class="live">
+            <div class="frame phone" data-key="guestApp">
+              <div class="bar">
+                <span class="url"></span><span class="status"></span
+                ><a class="open" target="_blank" rel="noopener">↗</a>
+              </div>
+              <div class="view">
+                <iframe
+                  title="Call with Poppy"
+                  allow="microphone; autoplay; camera; clipboard-write"
+                ></iframe>
+                <div class="fallback">
+                  <img alt="" />
+                  <div class="msg"><b>Guest terminal is not running</b><code>make up</code></div>
+                </div>
+              </div>
+            </div>
+            <div class="frame browser mid" data-key="softphone">
+              <div class="bar">
+                <i></i><i></i><i></i><span class="url"></span><span class="status"></span
+                ><a class="open" target="_blank" rel="noopener">open ↗</a>
+              </div>
+              <div class="view">
+                <iframe title="Brain softphone" allow="microphone; autoplay"></iframe>
+                <div class="fallback">
+                  <img alt="" />
+                  <div class="msg"><b>Case brain is not running</b><code>make up</code></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          [Let the call play for about 8 s.] Poppy recognises her stay, knows this boiler failed two
+          weeks ago, and promises a technician at four, with a heater before that. She can interrupt
+          any time.
+        </aside>
+      </section>
+
+      <!-- ============================================================ 4 · TECHNICAL: the brain plans the fix -->
+      <section class="slide" data-pane="tech" data-budget="28" data-title="The brain plans the fix">
+        <div class="top">
+          <div class="brand">
+            <img src="assets/sparekey-logo.svg" alt="" />SpareKey <small>case brain</small>
+          </div>
+          <div>
+            <span class="step">04</span
+            ><span class="pane" data-k="tech">Arbio Customer Service</span>
+          </div>
+        </div>
+        <div class="body" style="grid-template-columns: 600px minmax(0, 1fr)">
+          <div class="copy">
+            <div class="eyebrow">What the customer service team sees</div>
+            <h2>The brain<br /><em>plans the fix.</em></h2>
+            <div class="pipe">
+              <div class="p">
+                <div class="n">1</div>
+                <div>
+                  <b>Triage</b><span>case type and urgency: heating, P1, child in the flat</span>
+                </div>
+                <em>classifier</em>
+              </div>
+              <div class="p">
+                <div class="n">2</div>
+                <div>
+                  <b>Investigator</b
+                  ><span>past jobs, building, ops mailbox, knowledge via MCP tools</span>
+                </div>
+                <em>evidence</em>
+              </div>
+              <div class="p">
+                <div class="n">3</div>
+                <div><b>Planner</b><span>only steps the Arbio playbook allows</span></div>
+                <em>playbook</em>
+              </div>
+              <div class="p">
+                <div class="n">4</div>
+                <div>
+                  <b>Guards</b><span>budget, compensation caps, safety, checked in code</span>
+                </div>
+                <em>guards</em>
+              </div>
+              <div class="p">
+                <div class="n">5</div>
+                <div>
+                  <b>Dispatcher</b><span>books who finishes first: Haustechnik today 16:00</span>
+                </div>
+                <em>booking</em>
+              </div>
+              <div class="p">
+                <div class="n">6</div>
+                <div>
+                  <b>Writer</b
+                  ><span>reply checked by a reviewer against the evidence, leak filter</span>
+                </div>
+                <em>writer</em>
+              </div>
+            </div>
+            <div class="chips">
+              <span class="chip v">Every step is an event</span
+              ><span class="chip v">Every decision has a why</span
+              ><span class="chip v">Every step timed</span>
+            </div>
+          </div>
+          <div class="live">
+            <div class="frame browser wide" data-key="brain">
+              <div class="bar">
+                <i></i><i></i><i></i><span class="url"></span><span class="status"></span
+                ><a class="open" target="_blank" rel="noopener">open ↗</a>
+              </div>
+              <div class="view">
+                <iframe title="Case brain dashboard" allow="clipboard-write"></iframe>
+                <div class="fallback">
+                  <img alt="" />
+                  <div class="msg">
+                    <b>Case brain is not running</b><code>make up</code
+                    ><span>dashboard on :8000</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          This is what Arbio's customer service team sees. One: triage sets the case type and
+          urgency. Two: the investigator finds the evidence, like the repair two weeks ago. Three:
+          the planner picks only steps Arbio's playbook allows. Four: guards check budget and
+          safety. Five: the dispatcher books the technician who finishes first. Six: the writer
+          replies, and a reviewer checks it against the evidence.
+        </aside>
+      </section>
+
+      <!-- ============================================================ 5 · TECHNICIAN: job on the device -->
+      <section
+        class="slide"
+        data-pane="technician"
+        data-budget="15"
+        data-title="Job on the Hausmeister's phone"
+      >
+        <div class="top">
+          <div class="brand">
+            <img src="assets/sparekey-logo.svg" alt="" />SpareKey <small>Hausmeister</small>
+          </div>
+          <div>
+            <span class="step">05</span
+            ><span class="pane" data-k="technician">Technician interface</span>
+          </div>
+        </div>
+        <div class="body" style="grid-template-columns: 520px minmax(0, 1fr)">
+          <div class="copy">
+            <div class="eyebrow">The Hausmeister's view</div>
+            <h2>The job lands<br /><em>on the right device.</em></h2>
+            <p class="lead">
+              Klaus Becker sees his Lindenhof buildings in 3D. Loft 31 turns amber the moment the
+              brain books the job.
+            </p>
+            <ul class="points">
+              <li>
+                <span
+                  ><b>Ticket with context:</b> flat history, access window, budget cap, the trace of
+                  every change.</span
+                >
+              </li>
+              <li>
+                <span
+                  ><b>Vendor drops out?</b> The ticket turns blocked and heating services near 10437
+                  Berlin are found on the web.</span
+                >
+              </li>
+              <li>
+                <span>Status, notes and reassignments always carry an argument and evidence.</span>
+              </li>
+            </ul>
+          </div>
+          <div class="live">
+            <div class="frame browser" data-key="hausmeister3d" style="width: 760px; height: 820px">
+              <div class="bar">
+                <i></i><i></i><i></i><span class="url"></span><span class="status"></span
+                ><a class="open" target="_blank" rel="noopener">open ↗</a>
+              </div>
+              <div class="view">
+                <iframe title="Hausmeister 3D view" allow="fullscreen"></iframe>
+                <div class="fallback">
+                  <img alt="" />
+                  <div class="msg">
+                    <b>3D view is not running</b><code>make web-dev</code
+                    ><span>then :5173/hausmeister</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="frame phone" data-key="staffApp" style="height: 820px; width: 372px">
+              <div class="bar">
+                <span class="url"></span><span class="status"></span
+                ><a class="open" target="_blank" rel="noopener">↗</a>
+              </div>
+              <div class="view">
+                <iframe title="SpareKey staff app" allow="microphone; autoplay"></iframe>
+                <div class="fallback">
+                  <img alt="" />
+                  <div class="msg"><b>Staff app is not running</b><code>make up</code></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          The job lands with Klaus, the Hausmeister. Loft 31 lights up in his 3D view, and his phone
+          shows the ticket with the flat's history. If the vendor cancels, SpareKey finds
+          alternatives nearby.
+        </aside>
+      </section>
+
+      <!-- ============================================================ 6 · GUEST: fixed, validation -->
+      <section
+        class="slide"
+        data-pane="guest"
+        data-budget="12"
+        data-title="Fixed, and validation request to the guest"
+      >
+        <div class="top">
+          <div class="brand">
+            <img src="assets/sparekey-logo.svg" alt="" />SpareKey <small>for Arbio</small>
+          </div>
+          <div>
+            <span class="step">06</span
+            ><span class="pane" data-k="guest">Technician + guest interface</span>
+          </div>
+        </div>
+        <div class="body">
+          <div class="copy">
+            <div class="eyebrow">Closing the loop</div>
+            <h2>Fixed is only fixed<br /><em>when the guest says so.</em></h2>
+            <p class="lead">
+              The technician marks the job done. Poppy asks Anna: "Is the heating working again?"
+            </p>
+            <ul class="points lime">
+              <li>
+                <span
+                  ><b>"It's fixed"</b> closes the case: Arbio's rule, fix confirmed and guest
+                  told.</span
+                >
+              </li>
+              <li>
+                <span
+                  ><b>"Still cold"</b> reopens it and calls the worker again, with the history
+                  attached.</span
+                >
+              </li>
+              <li>
+                <span
+                  >The progress bar in the app moved with every step, so Anna never had to
+                  ask.</span
+                >
+              </li>
+            </ul>
+          </div>
+          <div class="live">
+            <div class="frame phone" data-key="staffApp">
+              <div class="bar">
+                <span class="url"></span><span class="status"></span
+                ><a class="open" target="_blank" rel="noopener">↗</a>
+              </div>
+              <div class="view">
+                <iframe title="Technician marks the job done" allow="microphone; autoplay"></iframe>
+                <div class="fallback">
+                  <img alt="" />
+                  <div class="msg"><b>Staff app is not running</b><code>make up</code></div>
+                </div>
+              </div>
+            </div>
+            <div class="frame phone" data-key="guestApp">
+              <div class="bar">
+                <span class="url"></span><span class="status"></span
+                ><a class="open" target="_blank" rel="noopener">↗</a>
+              </div>
+              <div class="view">
+                <iframe
+                  title="Guest confirms the fix"
+                  allow="microphone; autoplay; camera; clipboard-write"
+                ></iframe>
+                <div class="fallback">
+                  <img alt="" />
+                  <div class="msg"><b>Guest terminal is not running</b><code>make up</code></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          Klaus marks it done, and Poppy asks Anna if the heating works. "It's fixed" closes the
+          case. "Still cold" reopens it, with the full history.
+        </aside>
+      </section>
+
+      <!-- ============================================================ 7 · GRAPH: how it is built -->
+      <section class="slide" data-pane="graph" data-budget="13" data-title="How it is built">
+        <div class="top">
+          <div class="brand">
+            <img src="assets/sparekey-logo.svg" alt="" />SpareKey <small>architecture</small>
+          </div>
+          <div>
+            <span class="step">07</span><span class="pane" data-k="graph">How it is built</span>
+          </div>
+        </div>
+        <div
+          style="
+            display: grid;
+            grid-template-rows: auto auto;
+            gap: 22px;
+            align-content: center;
+            min-height: 0;
+          "
+        >
+          <div class="copy" style="grid-template-columns: 1fr auto; align-items: end">
+            <h2 style="font-size: 56px">Three panes, <em>one case brain.</em></h2>
+            <p class="lead" style="max-width: 640px; text-align: right">
+              "Others automate replies. SpareKey automates the next move, and keeps every party in
+              sync until it is fixed."
+            </p>
+          </div>
+          <div class="arch">
+            <div class="loop">
+              <span style="color: var(--arbio)">Guest calls Poppy</span><span class="arrow">→</span
+              ><span style="color: #c9b2f0">Brain plans, guards, books</span
+              ><span class="arrow">→</span><span style="color: #a9c1f7">Hausmeister fixes</span
+              ><span class="arrow">→</span
+              ><span style="color: var(--arbio)">Guest confirms · case closes</span>
+            </div>
+            <div class="col">
+              <div class="who" style="color: var(--arbio)">Guest interface</div>
+              <h3>SpareKey Terminal</h3>
+              <p style="color: var(--ink-2)">
+                Chat, calls, photos, live progress, confirm the fix. Installable app and Android
+                launcher.
+              </p>
+              <div class="tools">
+                <span class="chip"><b>Gradium</b> voice</span
+                ><span class="chip"><b>Smart Turn</b> v3.2</span
+                ><span class="chip"><b>Web Push</b></span
+                ><span class="chip"><b>Vision agent</b></span>
+              </div>
+              <a data-link="guestApp"></a>
+            </div>
+            <div class="col">
+              <div class="who" style="color: #c9b2f0">Arbio Customer Service interface</div>
+              <h3>Case brain dashboard</h3>
+              <p style="color: var(--ink-2)">
+                Decision tree, trace, ticket board, knowledge graph, timings and cost per agent.
+              </p>
+              <div class="tools">
+                <span class="chip"><b>Gemini</b> + ADK</span
+                ><span class="chip"><b>MCP</b> tools</span><span class="chip"><b>Neo4j</b></span
+                ><span class="chip"><b>Phoenix</b></span>
+              </div>
+              <a data-link="brain"></a>
+            </div>
+            <div class="col">
+              <div class="who" style="color: #a9c1f7">Technician interface</div>
+              <h3>Hausmeister 3D + staff app</h3>
+              <p style="color: var(--ink-2)">
+                Buildings lit by live tickets, jobs on the phone, alternatives when a vendor drops
+                out.
+              </p>
+              <div class="tools">
+                <span class="chip"><b>React</b> + 3D</span
+                ><span class="chip"><b>Blender</b> flats</span
+                ><span class="chip"><b>Tavily</b> search</span
+                ><span class="chip"><b>Staff PWA</b></span>
+              </div>
+              <a data-link="hausmeister3d"></a>
+            </div>
+            <div class="core">
+              <div>
+                <div class="eyebrow" style="color: #c9b2f0">One case brain underneath</div>
+                <p style="font-size: 19px; color: var(--ink-2); margin-top: 8px">
+                  Event-sourced cases · triage, investigator, planner, guards, dispatcher, writer ·
+                  Arbio playbook and guardrails · knowledge graph with provenance · every step
+                  traced and timed
+                </p>
+              </div>
+              <div class="tools">
+                <span class="chip"><b>Google ADK</b> agents</span>
+                <span class="chip"><b>Gemini</b> models</span>
+                <span class="chip"><b>TypeSafe Jev</b> classifier</span>
+                <span class="chip"><b>FastAPI</b> + SSE</span>
+                <span class="chip"><b>Vonage</b> verify and voice</span>
+                <span class="chip"><b>ClickHouse</b> events</span>
+                <span class="chip"><b>Google Cloud</b> + OpenTofu</span>
+                <span class="chip"><b>Aikido</b> security</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          Three interfaces, one case brain: Gemini agents on Google ADK, Gradium voice, a Neo4j
+          knowledge graph, MCP tools and Phoenix tracing. Others automate replies. SpareKey
+          automates the next move.
+        </aside>
+      </section>
+    </div>
+
+    <div id="grid"></div>
+    <div id="notes"><b>Say</b><span></span></div>
+    <div class="progress" id="progress"></div>
+    <div class="hud" id="hud">
+      <button data-act="prev" title="Previous (←)">←</button>
+      <span id="count">1 / 7</span>
+      <button data-act="next" title="Next (→ or space)">→</button>
+      <span class="t" id="timer" title="T start/stop · R reset">0:00 / 2:00</span>
+      <button data-act="timer" title="Start/stop timer (T)">T</button>
+      <button data-act="notes" title="Speaker notes (N)">N</button>
+      <button data-act="env" title="Switch local / gcp (E)" id="envBtn">local</button>
+      <button data-act="static" title="Screenshots instead of live (L)">L</button>
+      <button data-act="presenter" title="Presenter window (P)">P</button>
+      <button data-act="clean" title="Hide controls for recording (H)">H</button>
+    </div>
+    <div id="presenter">
+      <div style="display: flex; justify-content: space-between; align-items: baseline">
+        <div class="clock" id="pClock">0:00</div>
+        <div style="color: var(--muted)" id="pBudget"></div>
+      </div>
+      <div class="now" id="pNow"></div>
+      <div class="say" id="pSay"></div>
+      <div class="next" id="pNext"></div>
+    </div>
+
+    <script>
+      (() => {
+        const cfg = window.DECK_CONFIG;
+        const params = new URLSearchParams(location.search);
+        let env = params.get("env") || localStorage.getItem("deck-env") || cfg.env;
+        const slides = [...document.querySelectorAll(".slide")];
+        const total = slides.reduce((a, s) => a + Number(s.dataset.budget || 0), 0);
+        const chan = "BroadcastChannel" in window ? new BroadcastChannel("sparekey-deck") : null;
+        const isPresenter = params.has("presenter");
+        let cur = 0;
+        let t0 = null;
+        let elapsed = 0;
+        const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+        const urlOf = (key) => (cfg.envs[env] || cfg.envs.local)[key] || "";
+
+        // ---------- scale the 1920 × 1080 stage ----------
+        const stage = document.getElementById("stage");
+        const fit = () => {
+          const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+          stage.style.transform = `translate(-50%, -50%) scale(${k})`;
+        };
+        addEventListener("resize", fit);
+        fit();
+
+        // ---------- live frames ----------
+        function wire(frame) {
+          const key = frame.dataset.key;
+          const url = urlOf(key);
+          frame.querySelector(".url").textContent =
+            url.replace(/^https?:\/\//, "") || "not configured";
+          const open = frame.querySelector(".open");
+          if (open) open.href = url || "#";
+          const img = frame.querySelector(".fallback img");
+          if (img) {
+            img.src = `shots/${key}.png`;
+            img.onerror = () => img.remove();
+          }
+        }
+        async function ping(frame) {
+          const st = frame.querySelector(".status");
+          const url = urlOf(frame.dataset.key);
+          if (!url) {
+            frame.classList.add("down");
+            st.dataset.s = "offline";
+            st.textContent = "not set";
+            return false;
+          }
+          try {
+            const ctl = new AbortController();
+            setTimeout(() => ctl.abort(), 2500);
+            await fetch(url, { mode: "no-cors", signal: ctl.signal, cache: "no-store" });
+            frame.classList.remove("down");
+            st.dataset.s = "live";
+            st.textContent = "live";
+            return true;
+          } catch {
+            frame.classList.add("down");
+            st.dataset.s = "offline";
+            st.textContent = "offline";
+            return false;
+          }
+        }
+        async function load(slide) {
+          if (!slide || document.body.classList.contains("static")) return;
+          for (const frame of slide.querySelectorAll(".frame")) {
+            const ifr = frame.querySelector("iframe");
+            const url = urlOf(frame.dataset.key);
+            if (ifr.dataset.loaded === url) continue;
+            if (await ping(frame)) {
+              ifr.src = url;
+              ifr.dataset.loaded = url;
+            }
+          }
+        }
+        function rewire() {
+          document.querySelectorAll(".frame").forEach((f) => {
+            wire(f);
+            f.querySelector("iframe").dataset.loaded = "";
+            f.querySelector("iframe").removeAttribute("src");
+          });
+          document.querySelectorAll("[data-link]").forEach((a) => {
+            a.href = urlOf(a.dataset.link);
+            a.textContent = urlOf(a.dataset.link).replace(/^https?:\/\//, "") || "";
+          });
+          document.getElementById("envBtn").textContent = env;
+          load(slides[cur]);
+          load(slides[cur + 1]);
+        }
+
+        // ---------- navigation ----------
+        function show(i, from) {
+          cur = Math.max(0, Math.min(slides.length - 1, i));
+          slides.forEach((s, j) => s.classList.toggle("on", j === cur));
+          document.getElementById("count").textContent = `${cur + 1} / ${slides.length}`;
+          document.getElementById("progress").style.width = `${((cur + 1) / slides.length) * 100}%`;
+          document.querySelector("#notes span").textContent = slides[cur]
+            .querySelector(".notes")
+            .textContent.trim();
+          history.replaceState(null, "", `${location.pathname}${location.search}#${cur + 1}`);
+          load(slides[cur]);
+          load(slides[cur + 1]);
+          renderPresenter();
+          if (chan && from !== "remote") chan.postMessage({ type: "go", i: cur });
+        }
+        const next = () => show(cur + 1);
+        const prev = () => show(cur - 1);
+
+        // ---------- timer: 2:00 recording budget ----------
+        const timerEl = document.getElementById("timer");
+        function tick() {
+          const s = elapsed + (t0 ? (Date.now() - t0) / 1000 : 0);
+          timerEl.textContent = `${fmt(s)} / ${fmt(total)}`;
+          timerEl.classList.toggle("over", s > total);
+          renderPresenter(s);
+          requestAnimationFrame(tick);
+        }
+        function toggleTimer(from) {
+          if (t0) {
+            elapsed += (Date.now() - t0) / 1000;
+            t0 = null;
+          } else t0 = Date.now();
+          if (chan && from !== "remote") chan.postMessage({ type: "timer" });
+        }
+        function resetTimer() {
+          t0 = null;
+          elapsed = 0;
+        }
+        function renderPresenter(s) {
+          if (!isPresenter) return;
+          const sec = s ?? elapsed + (t0 ? (Date.now() - t0) / 1000 : 0);
+          const before = slides.slice(0, cur).reduce((a, x) => a + Number(x.dataset.budget), 0);
+          const until = before + Number(slides[cur].dataset.budget);
+          document.getElementById("pClock").textContent = `${fmt(sec)} / ${fmt(total)}`;
+          document.getElementById("pClock").style.color = sec > until ? "var(--red)" : "var(--ink)";
+          document.getElementById("pBudget").textContent =
+            `this slide: ${fmt(before)} → ${fmt(until)}`;
+          document.getElementById("pNow").textContent = `${cur + 1} · ${slides[cur].dataset.title}`;
+          document.getElementById("pSay").textContent = slides[cur]
+            .querySelector(".notes")
+            .textContent.trim();
+          document.getElementById("pNext").textContent = slides[cur + 1]
+            ? `Next: ${slides[cur + 1].dataset.title}`
+            : "End";
+        }
+
+        // ---------- overview ----------
+        const grid = document.getElementById("grid");
+        slides.forEach((s, i) => {
+          const b = document.createElement("button");
+          b.innerHTML = `<small>${String(i + 1).padStart(2, "0")} · ${s.dataset.budget}s · ${s.querySelector(".pane").textContent}</small>`;
+          b.append(document.createTextNode(s.dataset.title));
+          b.onclick = () => {
+            document.body.classList.remove("overview");
+            show(i);
+          };
+          grid.appendChild(b);
+        });
+
+        // ---------- controls ----------
+        const acts = {
+          prev,
+          next,
+          timer: () => toggleTimer(),
+          notes: () => document.body.classList.toggle("show-notes"),
+          env: () => {
+            const keys = Object.keys(cfg.envs);
+            env = keys[(keys.indexOf(env) + 1) % keys.length];
+            localStorage.setItem("deck-env", env);
+            rewire();
+          },
+          static: () => {
+            document.body.classList.toggle("static");
+            load(slides[cur]);
+          },
+          presenter: () =>
+            window.open(
+              `${location.pathname}?presenter${env !== cfg.env ? `&env=${env}` : ""}#${cur + 1}`,
+              "sparekey-presenter",
+              "width=900,height=700",
+            ),
+          clean: () => document.body.classList.toggle("clean"),
+        };
+        document.getElementById("hud").addEventListener("click", (e) => {
+          const b = e.target.closest("[data-act]");
+          if (b) acts[b.dataset.act]();
+        });
+        addEventListener("keydown", (e) => {
+          if (e.metaKey || e.ctrlKey || e.altKey) return;
+          const k = e.key;
+          if (["ArrowRight", "PageDown", " "].includes(k)) (e.preventDefault(), next());
+          else if (["ArrowLeft", "PageUp"].includes(k)) (e.preventDefault(), prev());
+          else if (k === "Home") show(0);
+          else if (k === "End") show(slides.length - 1);
+          else if (/^[1-9]$/.test(k)) show(Number(k) - 1);
+          else if (k === "t" || k === "T") acts.timer();
+          else if (k === "r" || k === "R") resetTimer();
+          else if (k === "n" || k === "N") acts.notes();
+          else if (k === "e" || k === "E") acts.env();
+          else if (k === "l" || k === "L") acts.static();
+          else if (k === "p" || k === "P") acts.presenter();
+          else if (k === "h" || k === "H") acts.clean();
+          else if (k === "o" || k === "O") document.body.classList.toggle("overview");
+          else if (k === "f" || k === "F")
+            document.fullscreenElement
+              ? document.exitFullscreen()
+              : document.documentElement.requestFullscreen();
+        });
+        if (chan)
+          chan.onmessage = (m) => {
+            if (m.data.type === "go") show(m.data.i, "remote");
+            if (m.data.type === "timer") toggleTimer("remote");
+          };
+
+        // ---------- start ----------
+        if (isPresenter) document.body.classList.add("presenter");
+        document.querySelectorAll(".frame").forEach(wire);
+        rewire();
+        const h = Number((location.hash.match(/^#(\d+)/) || [])[1] || 1);
+        show(h - 1);
+        addEventListener("hashchange", () => {
+          const n = Number((location.hash.match(/^#(\d+)/) || [])[1] || 0);
+          if (n && n - 1 !== cur) show(n - 1);
+        });
+        tick();
+      })();
+    </script>
+  </body>
+</html>

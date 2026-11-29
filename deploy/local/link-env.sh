@@ -7,8 +7,8 @@ set -euo pipefail
 api=backend/sparekey-api/.env
 brain=backend/case-brain/.env
 get() { grep -E "^$1=.+" "$2" 2>/dev/null | head -1 | cut -d= -f2- || true; }
-put() {  # put KEY VALUE FILE: replace or append, value never printed
-  if grep -q "^$1=" "$3"; then sed -i "s|^$1=.*|$1=$2|" "$3"; else echo "$1=$2" >> "$3"; fi
+put() {  # put KEY VALUE FILE: replace or append; the value goes through the environment, never argv, taken literally
+  if grep -q "^$1=" "$3"; then K="$1" V="$2" perl -pi -e 's/^\Q$ENV{K}\E=.*/$ENV{K}=$ENV{V}/' "$3"; else printf '%s=%s\n' "$1" "$2" >> "$3"; fi
 }
 token=$(get SPAREKEY_BRAIN_TOKEN "$brain"); token=${token:-$(get SPAREKEY_BRAIN_TOKEN "$api")}
 token=${token:-$(openssl rand -hex 32)}

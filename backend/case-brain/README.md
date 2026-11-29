@@ -76,7 +76,7 @@ Copy `.env.example` to `.env`. Every key is optional.
 | `DASHBOARD_DIR`, `ONTOLOGY_EXPORTS`              | where the dashboard pages and ontology exports are (set in the image)    |
 
 Policies live in YAML and can be changed without code: `src/case_brain/resources/playbook.yaml` (case types, allowed
-and required steps, teams, SLAs), `reasoning.yaml` (model and thinking level per agent and profile), `guardrails.yaml` (run limits, prices, ticket budgets, graph policy; also editable
+and required steps, teams, SLAs), `reasoning.yaml` (model and thinking level per agent and profile), `guardrails.yaml` (run limits, prices, ticket budgets, daily repair budget, jobs and compensation per ticket, graph policy; also editable
 at runtime through `PUT /api/guardrails`), `vendors.yaml` (vendors, windows, prices) and `golden.yaml` (evaluation).
 
 ## How a message is handled
@@ -179,8 +179,8 @@ The SpareKey UI (port 3100) can call the brain directly once `CORS_ORIGINS=http:
 - `POST /api/jobs/{job_id}/disruption` reports a vendor drop-out.
 
 The brain identifies guests by Arbio reservation id. The public assistant in `backend/sparekey-api` identifies them
-by property code and case reference; mapping those to reservations is still open. The Hausmeister 3D view in
-`frontend/web` reads `/api/hausmeister` and `/api/stream` (see `docs/HAUSMEISTER.md` at the repository root).
+by property code and case reference; mapping those to reservations is still open. The caretaker 3D view in
+`frontend/web` reads `/api/hausmeister` and `/api/stream` (see `docs/CARETAKER.md` at the repository root).
 
 ## Security and privacy
 

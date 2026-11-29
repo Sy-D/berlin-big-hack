@@ -49,10 +49,16 @@ export async function createAuth(db, env) {
   const run = (sql, ...args) => db.prepare(sql).run(...args);
   const columns = await db.prepare('PRAGMA table_info(users)').all();
   if (!columns.some((column) => column.name === 'password_hash')) await run('ALTER TABLE users ADD COLUMN password_hash TEXT');
+  const officeEmail = String(env.SPAREKEY_OFFICE_EMAIL || '').trim().toLowerCase();
+  if (env.NODE_ENV === 'production') {
+    await run("DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE password_hash IS NULL AND email NOT LIKE '%@guest.sparekey.invalid')");
+    if (officeEmail && await one('SELECT id FROM users WHERE email=? AND password_hash IS NULL', officeEmail)) {
+      await run('DELETE FROM sparekey_invites WHERE used_at IS NULL');
+    }
+  }
   const cookieName = 'sparekey_session';
   const secure = env.NODE_ENV === 'production';
   const router = Router();
-  const officeEmail = String(env.SPAREKEY_OFFICE_EMAIL || '').trim().toLowerCase();
   const publicUser = (user) => ({ id: user.id, email: user.email, handle: user.handle, office: Boolean(officeEmail) && user.email === officeEmail });
   async function issueSession(res, user) {
     const token = randomBytes(32).toString('base64url');
@@ -84,7 +90,7 @@ export async function createAuth(db, env) {
   });
   router.get('/config', async (_req, res, next) => {
     try {
-      const office = await one('SELECT id FROM users WHERE email=?', String(env.SPAREKEY_OFFICE_EMAIL || '').trim().toLowerCase());
+      const office = await one('SELECT id FROM users WHERE email=? AND password_hash IS NOT NULL', officeEmail);
       res.json({ production: env.NODE_ENV === 'production', officeReady: Boolean(office) });
     } catch (error) { next(error); }
   });
@@ -96,10 +102,16 @@ export async function createAuth(db, env) {
       const password = String(req.body?.password || '');
       const supplied = String(req.body?.setupToken || '');
       const expected = String(env.SPAREKEY_SETUP_TOKEN || '');
-      if (email !== String(env.SPAREKEY_OFFICE_EMAIL || '').trim().toLowerCase() || !USERNAME.test(handle) || password.length < 12 || password.length > 200 || expected.length < 32 || supplied.length !== expected.length || !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) return res.status(400).json({ error: 'Check the office email, username, password and setup code.' });
-      if (await one('SELECT id FROM users WHERE email=?', email)) return res.status(409).json({ error: 'The office account is already set up.' });
-      const user = { id: randomUUID(), email, handle };
-      await run('INSERT INTO users (id,email,handle,password_hash) VALUES (?,?,?,?)', user.id, email, handle, passwordHash(password));
+      if (email !== officeEmail || !USERNAME.test(handle) || password.length < 12 || password.length > 200 || expected.length < 32 || !timingSafeEqual(createHash('sha256').update(supplied).digest(), createHash('sha256').update(expected).digest())) return res.status(400).json({ error: 'Check the office email, username, password and setup code.' });
+      const existing = await one('SELECT id, password_hash FROM users WHERE email=?', email);
+      if (existing?.password_hash) return res.status(409).json({ error: 'The office account is already set up.' });
+      const user = { id: existing?.id || randomUUID(), email, handle };
+      if (existing) {
+        await run('UPDATE users SET handle=?, password_hash=? WHERE id=?', handle, passwordHash(password), user.id);
+        await run('DELETE FROM sessions WHERE user_id=?', user.id);
+      } else {
+        await run('INSERT INTO users (id,email,handle,password_hash) VALUES (?,?,?,?)', user.id, email, handle, passwordHash(password));
+      }
       res.json({ user: await issueSession(res, user) });
     } catch (error) { next(error); }
   });
