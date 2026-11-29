@@ -59,12 +59,7 @@ export interface FileRouteTypes {
   fullPaths: "/" | "/proto/landing-prompt-neon" | "/units/$unitId" | "/units/";
   fileRoutesByTo: FileRoutesByTo;
   to: "/" | "/proto/landing-prompt-neon" | "/units/$unitId" | "/units";
-  id:
-    | "__root__"
-    | "/"
-    | "/proto/landing-prompt-neon"
-    | "/units/$unitId"
-    | "/units/";
+  id: "__root__" | "/" | "/proto/landing-prompt-neon" | "/units/$unitId" | "/units/";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
