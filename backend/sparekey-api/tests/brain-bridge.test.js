@@ -104,14 +104,15 @@ test('the brain calls a guest by username without either side seeing the other\'
   }
 });
 
+// every query waits a few milliseconds, like a hosted libsql database, so parallel requests interleave
+const later = (query) => async (...args) => { await new Promise((resolve) => setTimeout(resolve, 3)); return query(...args); };
+
 test('two parallel joins with one pass create exactly one guest session', async () => {
   const db = openDatabase({ DB_PATH: ':memory:' });
   let server;
   try {
     const env = { SPAREKEY_BRAIN_TOKEN: TOKEN, ORIGIN: 'http://localhost:3100' };
     const auth = await createAuth(db, env);
-    // every query waits a few milliseconds, like a hosted libsql database, so parallel requests interleave
-    const later = (query) => async (...args) => { await new Promise((resolve) => setTimeout(resolve, 3)); return query(...args); };
     const remote = { ...db, prepare: (sql) => { const statement = db.prepare(sql); return { get: later(statement.get), all: later(statement.all), run: later(statement.run) }; } };
     const bridge = await createBrainBridge(remote, auth, await createCalls(db, auth), null, env);
     const app = express();
@@ -129,7 +130,7 @@ test('two parallel joins with one pass create exactly one guest session', async 
     const race = async (code) => {
       const results = await Promise.all(['racer_one', 'racer_two', 'racer_three', 'racer_four']
         .map((handle) => send('/api/tenant/join', { pass: code, handle })));
-      const outcome = results.map((r) => [r.status, Boolean(r.cookie)]).sort();
+      const outcome = results.map((r) => [r.status, Boolean(r.cookie)]).toSorted();
       assert.deepEqual(outcome, [[200, true], [403, false], [403, false], [403, false]], results.map((r) => r.body).join('\n'));
     };
 

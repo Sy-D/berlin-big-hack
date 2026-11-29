@@ -19,6 +19,7 @@ const hash = (value) => createHash('sha256').update(value).digest('hex');
 const USERNAME = /^[a-z0-9_]{3,24}$/;
 const RESERVATION = /^rsv-[a-z0-9]{6,40}$/;
 const RING_MS = 45000;
+const refuse = (status, message) => Object.assign(new Error(message), { status, refused: true });
 
 export async function createBrainBridge(db, auth, calls, push, env, { fetcher = fetch } = {}) {
   await db.exec(`
@@ -78,7 +79,6 @@ export async function createBrainBridge(db, auth, calls, push, env, { fetcher = 
     joinAttempts.set(key, next);
     return next.count <= limit;
   }
-  const refuse = (status, message) => Object.assign(new Error(message), { status, refused: true });
 
   router.post('/tenant/join', async (req, res, next) => {
     try {
