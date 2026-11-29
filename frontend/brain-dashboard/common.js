@@ -5,6 +5,42 @@ const esc = (s) =>
     /[&<>"]/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
   );
+
+// The brain's /api needs its operator token: BRAIN_API_TOKEN in backend/case-brain/.env (`make env` creates it).
+// The page asks once per tab and keeps it in sessionStorage. fetch() sends it as a bearer header. EventSource,
+// images and audio cannot, so it is also set as a cookie, which the brain honours for GET requests only.
+const TOKEN_KEY = "brainApiToken";
+function apiToken(ask) {
+  let token = "";
+  try {
+    token = sessionStorage.getItem(TOKEN_KEY) || "";
+  } catch {}
+  if (!token || ask) {
+    token = (
+      prompt("Case brain API token (BRAIN_API_TOKEN in backend/case-brain/.env)") || ""
+    ).trim();
+    try {
+      sessionStorage.setItem(TOKEN_KEY, token);
+    } catch {}
+  }
+  document.cookie = `brain_api_token=${encodeURIComponent(token)}; path=/api; SameSite=Strict`;
+  return token;
+}
+const nativeFetch = window.fetch.bind(window);
+window.fetch = async (input, init = {}) => {
+  const url = new URL(String(input), location.href);
+  if (url.origin !== location.origin || !url.pathname.startsWith("/api/"))
+    return nativeFetch(input, init);
+  const send = (token) => {
+    const headers = new Headers(init.headers);
+    headers.set("authorization", `Bearer ${token}`);
+    return nativeFetch(input, { ...init, headers });
+  };
+  const r = await send(apiToken(false));
+  return r.status === 401 ? send(apiToken(true)) : r;
+};
+apiToken(false); // before any page opens its EventSource
+
 async function api(path, opt) {
   const r = await fetch(path, opt);
   if (!r.ok) throw new Error((await r.text()).slice(0, 300));

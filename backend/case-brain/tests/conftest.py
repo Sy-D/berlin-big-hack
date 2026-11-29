@@ -11,6 +11,11 @@ os.environ["USE_LLM"] = "0"
 os.environ["CLASSIFIER_ENABLED"] = "0"
 os.environ["PHOENIX_COLLECTOR_ENDPOINT"] = ""
 os.environ["STATE_DIR"] = tempfile.mkdtemp(prefix="case-brain-test-")
+# One operator token for the API and the voice admin routes, as `make env` sets it. Tests of the SpareKey shared
+# token use a different value, so this default header never satisfies those checks.
+OPERATOR_TOKEN = "o" * 40
+os.environ["BRAIN_API_TOKEN"] = OPERATOR_TOKEN
+os.environ["VOICE_ADMIN_TOKEN"] = OPERATOR_TOKEN
 
 
 @pytest.fixture
@@ -20,7 +25,7 @@ def client():
     from case_brain.infrastructure.graph.neo4j_graph import graph
     from case_brain.interfaces.http.app import app
 
-    with TestClient(app) as c:
+    with TestClient(app, headers={"authorization": f"Bearer {OPERATOR_TOKEN}"}) as c:
         c.app.state.store.wipe()
         (Path(os.environ["STATE_DIR"]) / "scenarios.json").unlink(missing_ok=True)
         graph().gv = "v1"

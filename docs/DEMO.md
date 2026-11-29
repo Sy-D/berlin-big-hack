@@ -6,7 +6,7 @@ Phoenix. The guest's phone is either an Android emulator or a second Chrome wind
 ## Before the demo
 
 ```bash
-make env                 # .env files, shared brain token, Web Push keys (keys stay in ignored files)
+make env                 # .env files, brain API and shared tokens, Web Push keys (keys stay in ignored files)
 make up                  # build and start 7 containers on 127.0.0.1
 make web-dev             # web app on :5173 with the caretaker 3D view (second terminal)
 make guest-reset         # optional: forget guest usernames from earlier runs
@@ -14,8 +14,12 @@ make guest-reset         # optional: forget guest usernames from earlier runs
 
 Keys in `backend/case-brain/.env`: `GEMINI_API_KEY` (agents), `GRADIUM_API_KEY` (speech), optionally
 `OPENROUTER_API_KEY` (Jev classifier) and `TAVILY_API_KEY` (web search). `make env` copies the Gradium key to the
-SpareKey API if it has none. Check: http://localhost:8000/api/channels shows `"speech": "gradium"` and
-`sparekey` with `"ready": true`.
+SpareKey API if it has none.
+
+The case brain's API needs its operator token, `BRAIN_API_TOKEN` in `backend/case-brain/.env` (`make env` creates
+it). Each dashboard page on :8000 asks for it once per browser tab: paste that value. The web app's dev proxy (:5173)
+and the `make` targets send it themselves. Check: open http://localhost:8000/, paste the token, then
+http://localhost:8000/api/channels shows `"speech": "gradium"` and `sparekey` with `"ready": true`.
 
 The phone, pick one:
 
@@ -78,12 +82,15 @@ Allow the microphone and notifications on the phone when asked.
 
 ## If something does not work
 
-| Symptom                                     | Fix                                                                                                                                    |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| "speech is off: set GRADIUM_API_KEY"        | add the key to `backend/case-brain/.env`, `make env`, `make up`                                                                        |
-| "The guest has not joined the SpareKey app" | send the invite and open it on the phone first                                                                                         |
-| "The guest app is offline …"                | open the guest app on the phone, or turn on call notifications there                                                                   |
-| phone shows "site can't be reached"         | `make phone` again (it re-runs `adb reverse`)                                                                                          |
-| no ring with the app closed                 | emulator needs the Google Play image (the default); allow notifications                                                                |
-| mic blocked                                 | the page must be on `localhost` or HTTPS; `10.0.2.2` does not count                                                                    |
-| the agent talks over you or answers late    | `make -C backend/case-brain call-check` runs a scripted caller and times it; use a headset so the agent's voice does not reach the mic |
+| Symptom                                        | Fix                                                                                                                                    |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| "speech is off: set GRADIUM_API_KEY"           | add the key to `backend/case-brain/.env`, `make env`, `make up`                                                                        |
+| the page asks for the token again, or 401      | paste `BRAIN_API_TOKEN` from `backend/case-brain/.env` (a new browser tab asks once)                                                   |
+| "BRAIN_API_TOKEN is not set on the case brain" | `make env`, then `make up` (or restart `make run-brain`)                                                                               |
+| "VOICE_ADMIN_TOKEN required" on invite or call | `VOICE_ADMIN_TOKEN` differs from `BRAIN_API_TOKEN`; empty it and run `make env` to set them equal                                      |
+| "The guest has not joined the SpareKey app"    | send the invite and open it on the phone first                                                                                         |
+| "The guest app is offline …"                   | open the guest app on the phone, or turn on call notifications there                                                                   |
+| phone shows "site can't be reached"            | `make phone` again (it re-runs `adb reverse`)                                                                                          |
+| no ring with the app closed                    | emulator needs the Google Play image (the default); allow notifications                                                                |
+| mic blocked                                    | the page must be on `localhost` or HTTPS; `10.0.2.2` does not count                                                                    |
+| the agent talks over you or answers late       | `make -C backend/case-brain call-check` runs a scripted caller and times it; use a headset so the agent's voice does not reach the mic |

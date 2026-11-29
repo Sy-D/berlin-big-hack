@@ -32,6 +32,26 @@ const apiRoutes = ["/api", "/auth"];
 const apiOrigin = process.env.AUTH_ORIGIN;
 // The case brain (backend/case-brain) under /brain: the Hausmeister dashboard reads its tickets and event stream.
 const brainTarget = process.env.CASE_BRAIN_URL ?? "http://127.0.0.1:8000";
+// The brain's API needs its operator token. The proxy adds it on the server side, so it never reaches the bundle.
+const brainToken = process.env.BRAIN_API_TOKEN;
+
+const ALLOWED_BRAIN_GET =
+  /^\/brain\/api\/(?:hausmeister(?:\/(?:statuses|tickets(?:\/hmt-[0-9a-f]{10})?))?|stream)(?:\?.*)?$/;
+const ALLOWED_BRAIN_POST =
+  /^\/brain\/api\/hausmeister\/tickets(?:\/hmt-[0-9a-f]{10}\/(?:status|update|reassign))?$/;
+
+/** Only forward the caretaker routes the web app calls, and never cross-site requests. */
+export function isAllowedBrainProxyRequest(
+  method: string | undefined,
+  url: string | undefined,
+  secFetchSite: string | string[] | undefined,
+): boolean {
+  if (secFetchSite !== undefined && secFetchSite !== "same-origin") return false;
+  if (!url) return false;
+  if (method === "GET") return ALLOWED_BRAIN_GET.test(url);
+  if (method === "POST") return ALLOWED_BRAIN_POST.test(url);
+  return false;
+}
 
 const renderer = z.enum(["redact", "react-dom"]).default("redact").parse(process.env.RENDERER);
 
@@ -76,6 +96,13 @@ const config = {
       "/brain": {
         target: brainTarget,
         rewrite: (path: string) => path.replace(/^\/brain/, ""),
+        headers: brainToken ? { authorization: `Bearer ${brainToken}` } : {},
+        bypass(req) {
+          if (!isAllowedBrainProxyRequest(req.method, req.url, req.headers["sec-fetch-site"])) {
+            return false;
+          }
+          return undefined;
+        },
       },
     },
   },

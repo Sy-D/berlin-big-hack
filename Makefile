@@ -119,14 +119,16 @@ guest-reset: ## forget every guest username, guest call and invite link in the r
 # The web app draws each building with the Blender apartment (frontend/web/public/models/apartment.glb) and reads
 # tickets from the case brain under /brain. Uses a local Bun when there is one, otherwise Bun 1.4.5 in a container.
 WEB_BUN := $(if $(shell command -v bun),bun,docker run --rm -t -u $$(id -u):$$(id -g) -e HOME=/tmp \
-	-e CASE_BRAIN_URL=http://host.docker.internal:$(BRAIN_PORT) --add-host host.docker.internal:host-gateway \
+	-e CASE_BRAIN_URL=http://host.docker.internal:$(BRAIN_PORT) -e BRAIN_API_TOKEN --add-host host.docker.internal:host-gateway \
 	-p 127.0.0.1:5173:5173 -v "$(CURDIR)":/w -w /w oven/bun:1.4.5-alpine bun)
 
 web-dev: export CASE_BRAIN_URL ?= http://127.0.0.1:$(BRAIN_PORT)
+# the Vite proxy adds the brain's operator token to /brain requests (read from .env, never on a command line)
+web-dev: export BRAIN_API_TOKEN ?= $(shell sed -n 's/^BRAIN_API_TOKEN=//p' $(BRAIN)/.env 2>/dev/null)
 web-dev: ## web app on :5173 with the caretaker 3D view at /caretaker; /brain goes to the case brain
 	$(WEB_BUN) run --cwd frontend/web vite --host $(if $(shell command -v bun),127.0.0.1,0.0.0.0) --port 5173
 
-dev: ## case brain, SpareKey and the web app (3D view) side by side, no containers (Ctrl-C stops all)
+dev: env ## case brain, SpareKey and the web app (3D view) side by side, no containers (Ctrl-C stops all)
 	@trap 'kill 0' INT TERM EXIT; \
 	  $(MAKE) -s run-brain & \
 	  $(MAKE) -s run-api & \

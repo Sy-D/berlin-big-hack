@@ -7,10 +7,11 @@ Run: `uvicorn case_brain.interfaces.http.app:app --port 8000`. Routes live in `r
 import asyncio
 import json
 import logging
+import os
 import time
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from neo4j.exceptions import Neo4jError
@@ -24,6 +25,7 @@ from case_brain.infrastructure.event_store import EventStore
 from case_brain.infrastructure.graph.neo4j_graph import graph
 from case_brain.infrastructure.guardrail_store import guardrails
 from case_brain.infrastructure.observability import tracing
+from case_brain.interfaces.http.auth import require_api_token
 from case_brain.interfaces.http.routers import (
     cases,
     evals,
@@ -91,8 +93,10 @@ def create_app() -> FastAPI:
             # the guest page reads the speech step timings from these response headers
             expose_headers=["x-tts-ms", "x-tts-first-audio-ms", "x-audio-ms"],
         )
+    app.state.api_token = os.environ.get("BRAIN_API_TOKEN", "")
     app.mount("/static", StaticFiles(directory=pages.STATIC), name="static")
     app.middleware("http")(wide_event)
+    operator = [Depends(require_api_token)]
     for module in (
         messages,
         photos,
@@ -106,10 +110,13 @@ def create_app() -> FastAPI:
         system,
         voice,
         hausmeister,
-        intake,
-        pages,
     ):
-        app.include_router(module.router)
+        app.include_router(module.router, dependencies=operator)
+    # These check their own credential instead of BRAIN_API_TOKEN (see auth.py).
+    app.include_router(voice.webhooks)
+    app.include_router(voice.admin)
+    app.include_router(intake.router)
+    app.include_router(pages.router)  # HTML pages without data; their data comes from the gated API
     return app
 
 

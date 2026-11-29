@@ -31,6 +31,113 @@ Dependency Review and CodeQL run on public repositories. For a private repositor
 
 Dependabot version updates have a seven-day cooldown. Bun uses the project's three-day minimum release age. The Semgrep rule that checks for seven days is suppressed on that one setting.
 
+## Case brain API access
+
+The case brain (`backend/case-brain`) accepts nothing on `/api/*` without a credential, and every check fails closed:
+a token that is unset or shorter than 32 characters makes the routes it guards answer 503. Tokens are compared with
+`hmac.compare_digest`. Code: `backend/case-brain/src/case_brain/interfaces/http/auth.py`.
+
+| Routes                                                                                     | Credential                                                                   |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| every other `/api/*` route (operator API: cases, events, graph, guardrails, reset, speech) | `Authorization: Bearer $BRAIN_API_TOKEN`; GET and HEAD also take a cookie    |
+| `/api/channels/{channel}/answer`, `/event`, `/messages`                                    | the provider's webhook signature (Vonage JWT, Twilio HMAC, self-hosted HMAC) |
+| `/api/channels/{channel}/ws`                                                               | a single-use stream grant in the handshake                                   |
+| `/api/intake`, `/api/intake/{case_id}`, `/api/channels/sparekey/session`                   | `SPAREKEY_BRAIN_TOKEN`, server to server from the SpareKey API               |
+| `/api/channels/sparekey/invite`, `/api/calls/outbound`, `/api/callbacks/{id}/now`          | `Authorization: Bearer $VOICE_ADMIN_TOKEN`                                   |
+
+The HTML pages (`/`, `/guest`, `/voice`, `/tickets`, `/hausmeister`, `/trace`) carry no data. They ask for the
+operator token once per tab and keep it in `sessionStorage`. `fetch` sends it as a bearer header. EventSource, images
+and audio cannot send headers, so the page also sets the `brain_api_token` cookie (`Path=/api`, `SameSite=Strict`).
+The brain honours that cookie for GET and HEAD only, so a cross-site form or image cannot change state with it. The
+token never goes into a query string, because uvicorn's access log records query strings.
+
+`make env` generates `BRAIN_API_TOKEN` and sets `VOICE_ADMIN_TOKEN` to the same value when it is empty, so one token
+opens the dashboard. A request carries one bearer token, so the three voice admin routes check `VOICE_ADMIN_TOKEN`
+in place of the operator token. Give it its own value only when the caller sends it itself; the dashboard then cannot
+invite, dial or ring a call-back.
+
+The web app's Hausmeister view reaches the brain under `/brain`. Locally the Vite dev proxy adds the operator token on
+the server side (`frontend/web/vite.config.ts`). On the GCP VM, Caddy forwards exactly the five calls that
+`frontend/web/src/hausmeister/api.ts` makes:
+
+| Method | Path                                                 |
+| ------ | ---------------------------------------------------- |
+| GET    | `/brain/api/hausmeister` (roster)                    |
+| GET    | `/brain/api/hausmeister/statuses`                    |
+| GET    | `/brain/api/hausmeister/tickets` (with a query)      |
+| GET    | `/brain/api/hausmeister/tickets/hmt-<10 hex>`        |
+| POST   | `/brain/api/hausmeister/tickets/hmt-<10 hex>/status` |
+
+Caddy sets the `Authorization` header from `BRAIN_API_TOKEN` in its environment (`/etc/caddy/brain.env`), replacing
+any header the client sent. It answers 503 while the token is unset and 404 for everything else under `/brain`. That
+includes the other ticket writes (create, update, reassign, remove, archive), `POST …/alternatives` (a paid web
+search) and `/brain/api/stream`: the stream carries every case's events, so the hosted Hausmeister view has no live
+updates until a stream scoped to Hausmeister events exists. When the web app calls a new brain route, add it to the
+`@hausmeister` matcher in `deploy/gcp-vm/host/Caddyfile`.
+
+Caddy's token proves the proxy, not the user: anyone who reaches the VM can read the roster and tickets and change a
+ticket's status, limited only by Cloud Armor's throttle. Before a case brain is hosted behind this route, put IAP or
+a session check in front of it.
+
+`tests/test_api_auth.py` covers the attacks: no token (503), a short token (503), a wrong token or missing `Bearer`
+scheme (401), the cookie on a POST (401), signed Vonage and self-hosted webhooks without the operator token (204), a
+forged Vonage signature (403), and voice admin routes with the admin token unset (503) or with the operator token in
+its place (401). One test sends every `/api` route in the OpenAPI schema without a token and expects 503 unless the
+route is in a named exempt set, so a new route is gated by default. On 2026-11-29 that test was seen to fail: with
+the Hausmeister router temporarily included without the dependency, it reported
+`GET /api/hausmeister answered 500 without BRAIN_API_TOKEN` (the handler ran and failed for lack of state). The router was restored and all 8 tests passed.
+
+The Caddy route was checked on 2026-11-29 with `caddy:2` in Docker and a stub upstream. With the token unset,
+`/brain/api/hausmeister/tickets` answered 503. With it set, the five calls above reached the stub as
+`/api/hausmeister…` (query kept) with Caddy's bearer token in place of the client's. These answered 404: ticket
+create, update, reassign, remove, archive and alternatives; `GET …/status` and `POST …/statuses` (wrong method); an
+upper-case or trailing-slash ticket id; an encoded `/` or `..` in the ticket id; `/brain/api/stream`,
+`/brain/api/reset`, `/brain` and `/brain/api/hausmeisterX`. Caddy cleans `..` and `//` segments before matching, so
+`/brain/api/hausmeister/x/../tickets` reached the stub as `/api/hausmeister/tickets`, an allowed path. `/` still
+reached the app.
+
+## Deploy checklist
+
+Check these before a URL is shared. They come from the security review of `stage` on 2026-11-29.
+
+Ingress:
+
+- [ ] The internet reaches only Caddy, through the load balancer and Cloud Armor. Nothing forwards `/brain/*`
+      wholesale; only the five Hausmeister calls are forwarded (`deploy/gcp-vm/host/Caddyfile`).
+- [ ] A tunnel for phone channels exposes only `/api/channels/{vonage,twilio}/{answer,event,ws}` (and `selfhosted`
+      if used), never `/`, `/guest`, `/voice`, `/tickets`, `/hausmeister` or the rest of `/api/*`.
+- [ ] MCP (8101, 8102), Neo4j (7474, 7687) and Phoenix (6006) stay on loopback or the compose network.
+- [ ] sparekey-api is loopback-only (the laptop demo) or runs with the production settings below.
+
+Case brain environment:
+
+- [ ] `BRAIN_API_TOKEN` and `VOICE_ADMIN_TOKEN` are 32 or more random characters, from Secret Manager or an ignored
+      `.env`. On the VM, Caddy's copy lives in `/etc/caddy/brain.env` (root, mode 0600).
+- [ ] `VOICE_BROWSER_ENABLED=0` whenever the brain can be reached from outside.
+- [ ] `VOICE_ALLOW_UNSIGNED` is unset or 0. `VONAGE_SIGNATURE_SECRET` or `TWILIO_AUTH_TOKEN` is set for every channel
+      that is on.
+- [ ] `SPAREKEY_BRAIN_TOKEN` is 32 or more characters and the same in both `.env` files (`make env` does this).
+- [ ] `CORS_ORIGINS` lists exact origins, no wildcard.
+- [ ] `VOICE_DIAL_GUESTS` is unset (outbound calls go to the demo number only).
+
+sparekey-api, if it can be reached from outside:
+
+- [ ] `NODE_ENV=production`, `SPAREKEY_OFFICE_EMAIL`, `SPAREKEY_SETUP_TOKEN` (32 or more characters),
+      `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY`, `GRADIUM_API_KEY` and an https `ORIGIN` are set. The office account is
+      created through `/setup` before the URL is shared.
+- [ ] `HOST=127.0.0.1` behind a local proxy.
+
+backend/api: `AUTH_ORIGIN` is the https origin, the database is set up through Cloud SQL as in
+`deploy/gcp-vm/README.md`, and only `VITE_PUBLIC_*` values reach the bundle.
+
+Smoke checks:
+
+- [ ] `curl -s -o /dev/null -w '%{http_code}' -X POST https://<host>/brain/api/reset` returns 404.
+- [ ] `curl -s -o /dev/null -w '%{http_code}' https://<host>/brain/api/stream` returns 404.
+- [ ] On the brain itself, `POST /api/reset` and `POST /api/calls/outbound` without a bearer token return 401
+      (503 means the token is not set).
+- [ ] `curl https://<host>/api/auth/email/start` (sparekey-api) returns 503.
+
 ## Gate evidence
 
 Local negative checks run on 2026-11-28 using temporary directories. The directories were deleted after the runs. The synthetic key was committed only to a temporary Git repository.

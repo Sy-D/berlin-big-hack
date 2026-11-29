@@ -25,6 +25,9 @@ import websockets
 HERE = Path(__file__).resolve().parent
 ANNA = "rsv-3eeb36b503f1"
 FRAME = 640  # 20 ms of pcm_16000
+# the brain API needs its operator token; `make call-check` exports both from .env
+AUTH = {"authorization": f"Bearer {os.environ.get('BRAIN_API_TOKEN', '')}"}
+ADMIN = {"authorization": f"Bearer {os.environ.get('VOICE_ADMIN_TOKEN', '')}"}
 
 
 def _load_env() -> None:
@@ -51,7 +54,9 @@ async def _speech(texts: list[str]) -> dict[str, bytes]:
 async def call(brain: str) -> int:
     lines = ["mhm", "The heating stopped this morning and", "the radiator in the living room is cold.", "Thanks, bye."]
     clips = await _speech(lines)
-    session = httpx.post(f"{brain}/api/channels/browser/session", json={"reservation_id": ANNA}, timeout=10).json()
+    session = httpx.post(
+        f"{brain}/api/channels/browser/session", json={"reservation_id": ANNA}, timeout=10, headers=AUTH
+    ).json()
     ws_url = brain.replace("http", "ws", 1) + session["ws_path"]
     t0 = time.monotonic()
     log: list[tuple[float, str, str]] = []
@@ -145,7 +150,9 @@ async def call(brain: str) -> int:
         print(f"  {t:6.2f}  {role:6} {text[:100]}")
     ended: dict = {}
     for _ in range(30):
-        events = httpx.get(f"{brain}/api/events", params={"run_id": session["call_id"]}, timeout=10).json()
+        events = httpx.get(
+            f"{brain}/api/events", params={"run_id": session["call_id"]}, timeout=10, headers=AUTH
+        ).json()
         ended = next((e["payload"] for e in events if e["type"] == "call.ended"), {})
         if ended:
             break
@@ -171,8 +178,10 @@ async def ptt_call(brain: str, answer: str) -> int:
     lines = ["There is water leaking under the kitchen sink.", "Yes please." if answer == "yes" else "No thanks.",
              "Thanks, bye."]  # fmt: skip
     clips = await _speech(lines)
-    before = len(httpx.get(f"{brain}/api/reservations/{ANNA}/voice-messages").json()["messages"])
-    session = httpx.post(f"{brain}/api/channels/browser/session", json={"reservation_id": ANNA}, timeout=10).json()
+    before = len(httpx.get(f"{brain}/api/reservations/{ANNA}/voice-messages", headers=AUTH).json()["messages"])
+    session = httpx.post(
+        f"{brain}/api/channels/browser/session", json={"reservation_id": ANNA}, timeout=10, headers=AUTH
+    ).json()
     log: list[tuple[float, str, str]] = []
     t0 = time.monotonic()
     done = asyncio.Event()
@@ -237,11 +246,15 @@ async def ptt_call(brain: str, answer: str) -> int:
         print(f"  {at:6.2f}  {role:6} {text[:110]}")
     checks = [("the agent offered a call-back", "call you back" in reply, reply[-70:])]
     if answer == "yes":
-        pending = [c for c in httpx.get(f"{brain}/api/callbacks").json()["pending"] if c["reservation_id"] == ANNA]
+        pending = [
+            c
+            for c in httpx.get(f"{brain}/api/callbacks", headers=AUTH).json()["pending"]
+            if c["reservation_id"] == ANNA
+        ]
         checks.append(("a call-back is booked", bool(pending), f"{len(pending)} pending"))
         if pending:
-            httpx.post(f"{brain}/api/callbacks/{pending[-1]['callback_id']}/now", timeout=60)
-            evs = httpx.get(f"{brain}/api/events", params={"run_id": pending[-1]["callback_id"]}).json()
+            httpx.post(f"{brain}/api/callbacks/{pending[-1]['callback_id']}/now", timeout=60, headers=ADMIN)
+            evs = httpx.get(f"{brain}/api/events", params={"run_id": pending[-1]["callback_id"]}, headers=AUTH).json()
             outcome = [e["summary"] for e in evs if e["type"] in ("callback.placed", "callback.failed")]
             checks.append(
                 ("ringing it now placed it, or fell back to a voice message", bool(outcome), "; ".join(outcome))
@@ -249,7 +262,7 @@ async def ptt_call(brain: str, answer: str) -> int:
     if answer == "no" or any("could not ring" in c[2] for c in checks):
         msgs: list = []
         for _ in range(40):
-            msgs = httpx.get(f"{brain}/api/reservations/{ANNA}/voice-messages").json()["messages"]
+            msgs = httpx.get(f"{brain}/api/reservations/{ANNA}/voice-messages", headers=AUTH).json()["messages"]
             if len(msgs) > before:
                 break
             await asyncio.sleep(0.5)

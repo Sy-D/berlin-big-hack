@@ -11,6 +11,11 @@ cat >/etc/caddy/Caddyfile <<'EOF'
 ${caddy}
 EOF
 caddy validate --config /etc/caddy/Caddyfile
+# BRAIN_API_TOKEN and BRAIN_UPSTREAM for the /brain/api/hausmeister route (host/Caddyfile). An operator writes
+# /etc/caddy/brain.env (root, 0600) from Secret Manager once a case brain is hosted; until then the route answers 503.
+install -d /etc/systemd/system/caddy.service.d
+printf '[Service]\nEnvironmentFile=-/etc/caddy/brain.env\n' >/etc/systemd/system/caddy.service.d/brain.conf
+systemctl daemon-reload
 systemctl restart caddy
 
 # Keep the short-lived registry credential on tmpfs only.

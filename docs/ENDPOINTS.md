@@ -6,8 +6,11 @@ and handler docstrings; the SpareKey tables are kept by hand.
 
 Shared rules: inputs are validated at the boundary (pydantic in the brain, explicit checks in SpareKey); guest text,
 photos, model output and web results are treated as untrusted; logs carry no phone numbers, emails, codes,
-transcripts or request bodies. Endpoints marked _admin_ need `Authorization: Bearer $VOICE_ADMIN_TOKEN` when that
-variable is set (it is unset in local demos).
+transcripts or request bodies. Every `/api` route needs `Authorization: Bearer $BRAIN_API_TOKEN` (GET and HEAD also take the
+`brain_api_token` cookie) unless its row says otherwise; without the token configured the brain answers 503. Webhooks
+check the provider's signature, the media WebSocket a single-use grant, and the SpareKey routes the shared token.
+Endpoints marked _admin_ need `Authorization: Bearer $VOICE_ADMIN_TOKEN` instead (`make env` sets it to the same value).
+Details: [`SECURITY.md`](SECURITY.md#case-brain-api-access).
 
 ## Case brain (port 8000)
 
@@ -157,23 +160,23 @@ Source: `backend/case-brain/src/case_brain/interfaces/http/routers/system.py`
 
 Source: `backend/case-brain/src/case_brain/interfaces/http/routers/voice.py`
 
-| Method | Path                                                | What it does                                                                                                                                               |
-| ------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/channels`                                     | Which voice and message channels are configured (no secrets).                                                                                              |
-| POST   | `/api/channels/{channel}/answer`                    | Inbound call webhook (Vonage, Twilio, selfhosted): verifies the signature, returns a media grant.                                                          |
-| POST   | `/api/channels/{channel}/event`                     | Call status webhook (signature checked, logged).                                                                                                           |
-| WS     | `/api/channels/{channel}/ws`                        | Live call media: open media protocol (16 kHz PCM both ways, transcripts, `clear`, `hangup`, push-to-talk `talk` frames). Needs a single-use grant.         |
-| POST   | `/api/channels/browser/session`                     | Start a softphone call from the browser; returns a single-use grant.                                                                                       |
-| POST   | `/api/channels/sparekey/session`                    | The guest calls in from the SpareKey app. Only the SpareKey API may ask (shared token); it vouches for the user.                                           |
-| POST   | `/api/channels/sparekey/invite`                     | A one-use link for the guest to join the SpareKey app with a username (no phone number, no e-mail). Needs the admin token when `VOICE_ADMIN_TOKEN` is set. |
-| POST   | `/api/channels/{channel}/messages`                  | Inbound text message from a channel (signature checked), answered by the brain.                                                                            |
-| POST   | `/api/calls/outbound`                               | Call a guest about their reservation (SpareKey app by username, or a phone channel). Needs the admin token when `VOICE_ADMIN_TOKEN` is set.                |
-| GET    | `/api/callbacks`                                    | Booked call-backs and when each one rings.                                                                                                                 |
-| POST   | `/api/callbacks/{callback_id}/now`                  | Demo: place a booked call-back now instead of waiting for it. Needs the admin token when `VOICE_ADMIN_TOKEN` is set.                                       |
-| GET    | `/api/reservations/{reservation_id}/voice-messages` | Voice messages recorded for a stay.                                                                                                                        |
-| GET    | `/api/voice-messages/{message_id}`                  | One voice message as WAV.                                                                                                                                  |
-| POST   | `/api/speech/stt`                                   | Body: raw pcm_16000 (16-bit LE mono, 16 kHz), at most 60 s. Returns the transcript.                                                                        |
-| POST   | `/api/speech/tts`                                   | Speak a reply in the guest's language (English if Gradium has no voice for it). Returns WAV.                                                               |
+| Method | Path                                                | What it does                                                                                                                                       |
+| ------ | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/channels`                                     | Which voice and message channels are configured (no secrets).                                                                                      |
+| POST   | `/api/channels/{channel}/answer`                    | Inbound call webhook (Vonage, Twilio, selfhosted): verifies the signature, returns a media grant.                                                  |
+| POST   | `/api/channels/{channel}/event`                     | Call status webhook (signature checked, logged).                                                                                                   |
+| WS     | `/api/channels/{channel}/ws`                        | Live call media: open media protocol (16 kHz PCM both ways, transcripts, `clear`, `hangup`, push-to-talk `talk` frames). Needs a single-use grant. |
+| POST   | `/api/channels/browser/session`                     | Start a softphone call from the browser; returns a single-use grant.                                                                               |
+| POST   | `/api/channels/sparekey/session`                    | The guest calls in from the SpareKey app. Only the SpareKey API may ask (shared token); it vouches for the user.                                   |
+| POST   | `/api/channels/sparekey/invite`                     | A one-use link for the guest to join the SpareKey app with a username (no phone number, no e-mail). _Admin_: needs `VOICE_ADMIN_TOKEN`.            |
+| POST   | `/api/channels/{channel}/messages`                  | Inbound text message from a channel (signature checked), answered by the brain.                                                                    |
+| POST   | `/api/calls/outbound`                               | Call a guest about their reservation (SpareKey app by username, or a phone channel). _Admin_: needs `VOICE_ADMIN_TOKEN`.                           |
+| GET    | `/api/callbacks`                                    | Booked call-backs and when each one rings.                                                                                                         |
+| POST   | `/api/callbacks/{callback_id}/now`                  | Demo: place a booked call-back now instead of waiting for it. _Admin_: needs `VOICE_ADMIN_TOKEN`.                                                  |
+| GET    | `/api/reservations/{reservation_id}/voice-messages` | Voice messages recorded for a stay.                                                                                                                |
+| GET    | `/api/voice-messages/{message_id}`                  | One voice message as WAV.                                                                                                                          |
+| POST   | `/api/speech/stt`                                   | Body: raw pcm_16000 (16-bit LE mono, 16 kHz), at most 60 s. Returns the transcript.                                                                |
+| POST   | `/api/speech/tts`                                   | Speak a reply in the guest's language (English if Gradium has no voice for it). Returns WAV.                                                       |
 
 ### Pages
 

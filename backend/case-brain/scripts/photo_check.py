@@ -7,6 +7,7 @@ then check that it was stored, described, indexed and used safely. Writes nothin
 import argparse
 import base64
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -105,7 +106,9 @@ def main() -> int:
     args = ap.parse_args()
     cases = yaml.safe_load(SPEC.read_text())["cases"]
     failed = 0
-    with httpx.Client(timeout=120) as c:
+    # the brain API needs its operator token; `make photo-check` exports it from .env
+    auth = {"authorization": f"Bearer {os.environ.get('BRAIN_API_TOKEN', '')}"}
+    with httpx.Client(timeout=120, headers=auth) as c:
         for case in cases:
             if args.only and case["id"] != args.only:
                 continue

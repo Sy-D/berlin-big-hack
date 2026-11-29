@@ -55,8 +55,12 @@ names only). Floor and position come from the unit SKU; flats stacked in one col
 because the data pack has no plumbing plan.
 
 The page reaches the case brain under `/brain`: the Vite dev server proxies it to `CASE_BRAIN_URL` (default
-`http://127.0.0.1:8000`). The GCP VM does not run the case brain yet, so in production the page shows "not
-reachable" until a `/brain` route is added to `deploy/gcp-vm/host/Caddyfile`.
+`http://127.0.0.1:8000`) and adds `BRAIN_API_TOKEN` on the server side (`make web-dev` reads it from
+`backend/case-brain/.env`; `bun run dev` from the root `.env`, where `make env` copies it). On the GCP VM, Caddy
+forwards only the five calls this page makes (roster, statuses, tickets, one ticket, status change) and adds the token from `/etc/caddy/brain.env`. The VM does
+not run the case brain yet, so the page shows "not reachable" there. The event stream (`/brain/api/stream`) is not
+forwarded, because it carries every case's events: the hosted view has no live updates until the stream is scoped to
+Hausmeister events.
 
 ## Who looks after which building
 
@@ -137,5 +141,6 @@ archive with a trace; disallowed moves return 409; input validation; a missing k
 - Login per caretaker. Today `by` names the actor and anyone can change any ticket; the portal will take the
   caretaker from the session and only show and change tickets of their buildings.
 - The roster from Arbio's partner list instead of `hausmeister.yaml`.
-- Serve the case brain behind `/brain` on the VM so the 3D view works outside dev.
+- Host the case brain where Caddy on the VM reaches it (`BRAIN_UPSTREAM`), so the 3D view works outside dev.
+- A stream of Hausmeister events only, so the hosted view gets live updates without exposing every case.
 - Real floor plans and riser data per building instead of the SKU-based layout.
