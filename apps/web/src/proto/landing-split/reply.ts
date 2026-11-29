@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Mark, markSchema, partLabel, RISER_UNIT_IDS, unitList } from "./parts";
+import { type Mark, markSchema, type Part, partLabel, RISER_UNIT_IDS, unitList } from "./parts";
 
 // Demo triage for the split view. The guest's words and the parts they marked arrive as one request; Spare Key groups
 // the marks into tickets from fixed playbooks. Names, times and the earlier report are demo data.
@@ -9,6 +9,14 @@ export const chatRequestSchema = z.object({
   marks: z.array(markSchema).max(24).readonly(),
 });
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
+
+/** Example reports: they swap in the empty field and sit under it as pills. Each points at the part it is about. */
+export const EXAMPLES = [
+  { text: "No hot water in the shower", part: { kind: "riser", unitId: "4" } },
+  { text: "The key box won't open", part: { kind: "keyBox", unitId: "2" } },
+  { text: "Wi-Fi is down in the apartment", part: { kind: "unit", unitId: "5" } },
+  { text: "The kitchen sink is leaking", part: { kind: "unit", unitId: "6" } },
+] as const satisfies readonly { text: string; part: Part }[];
 
 /** The open report the demo starts with: the guest in Unit 7 has had a cold shower since earlier. */
 export const EARLIER_REPORT = { unitId: "7", minutesAgo: 40 } as const;
@@ -105,10 +113,9 @@ function riserTicket(marks: readonly Mark[]): Ticket {
   const markedUnits = unique(marks.map((mark) => mark.part.unitId));
   const joinsEarlier = !markedUnits.includes(EARLIER_REPORT.unitId);
   const unitIds = unique([...markedUnits, EARLIER_REPORT.unitId]);
-  const verb = marks.length === 1 ? "is" : "are";
   const summary = joinsEarlier
-    ? `${labels(marks)} ${verb} on the hot-water riser that also serves Unit ${EARLIER_REPORT.unitId}, where the guest reported a cold shower ${EARLIER_REPORT.minutesAgo} minutes ago. Both reports go on one ticket.`
-    : `${labels(marks)} ${verb} on one hot-water riser, so the reports share one ticket.`;
+    ? `${labels(marks)} ${marks.length === 1 ? "sits" : "sit"} on the hot-water line that also serves Unit ${EARLIER_REPORT.unitId}, where the guest reported a cold shower ${EARLIER_REPORT.minutesAgo} minutes ago. Both reports go on one ticket.`
+    : `${labels(marks)} sit on one hot-water line, so the reports share one ticket.`;
   return {
     id: "riser",
     title: `One ticket for ${unitList(unitIds)}`,

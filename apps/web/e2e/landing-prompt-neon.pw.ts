@@ -17,30 +17,49 @@ test("serves the production CSP", async ({ request }) => {
   expect(response.headers()["content-security-policy"]).toBe(csp);
 });
 
+async function box(page: Page, selector: string) {
+  const rect = await page.locator(selector).first().boundingBox();
+  expect(rect).not.toBeNull();
+  expect(rect?.width ?? 0).toBeGreaterThan(100);
+  return { top: rect?.y ?? 0, bottom: (rect?.y ?? 0) + (rect?.height ?? 0) };
+}
+
 for (const viewport of [
   { width: 1280, height: 720 },
   { width: 390, height: 844 },
 ]) {
-  test(`field sits on the vertical centre at ${viewport.width}x${viewport.height}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    // Reduced motion skips the entrance rise, so the field is measured where it rests.
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/proto/landing-prompt-neon");
-    const form = page
-      .locator("form")
-      .filter({ has: page.getByLabel("Describe the apartment problem") });
-    await expect(form).toBeVisible();
-    const box = await form.boundingBox();
-    expect(box).not.toBeNull();
-    const centre = (box?.y ?? 0) + (box?.height ?? 0) / 2;
-    expect(Math.abs(centre - viewport.height / 2)).toBeLessThan(4);
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBe(0);
-  });
+  for (const layout of ["under", "docked"] as const) {
+    test(`first screen at ${viewport.width}x${viewport.height}, field ${layout}: title, building, field`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      // Reduced motion skips the entrance rise, so everything is measured where it rests.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(`/proto/landing-prompt-neon${layout === "docked" ? "?field=docked" : ""}`);
+      await expect(
+        page.getByRole("button", { name: layout === "docked" ? "Docked" : "Under the building" }),
+      ).toHaveAttribute("aria-pressed", "true");
+
+      const title = await box(page, "h1");
+      const building = await box(page, "[data-building-slot]");
+      const field = await box(page, "form");
+      const pills = await box(page, "[aria-label='Example guest reports']");
+      expect(building.top).toBeGreaterThanOrEqual(title.bottom);
+      expect(building.bottom - building.top).toBeGreaterThan(150);
+      expect(field.top).toBeGreaterThanOrEqual(building.bottom);
+      expect(pills.bottom).toBeLessThanOrEqual(viewport.height);
+      if (layout === "docked") {
+        expect(field.bottom).toBeGreaterThan(viewport.height - 40);
+        expect(pills.bottom).toBeLessThanOrEqual(field.top);
+      } else {
+        expect(pills.top).toBeGreaterThanOrEqual(field.bottom);
+      }
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBe(0);
+    });
+  }
 }
 
 test("a report turns the search into a chat: orb, then the triage card, under the production CSP", async ({
@@ -48,14 +67,16 @@ test("a report turns the search into a chat: orb, then the triage card, under th
 }) => {
   const cspMessages = collectCspMessages(page);
   await page.goto("/proto/landing-prompt-neon");
+  const heading = page.getByRole("heading", { level: 1 });
 
   const input = page.getByLabel("Describe the apartment problem");
   await input.fill("The shower drains slowly and the hot water is gone");
   await expect(page.getByRole("button", { name: "Clear" })).toBeVisible();
   await input.press("Enter");
 
-  // The bar moves to the bottom of the hero; the report and the thinking orb appear above it.
+  // The title steps aside, the bar moves to the bottom, the report and the thinking orb appear above it.
   await expect(page.getByText("The shower drains slowly and the hot water is gone")).toBeVisible();
+  await expect(heading).toBeHidden();
   const thinking = page.getByTestId("thinking");
   await expect(thinking).toBeVisible();
   await expect(thinking).toContainText("Reading your report");
@@ -67,9 +88,8 @@ test("a report turns the search into a chat: orb, then the triage card, under th
   await expect(results).toContainText("Hot water and drainage");
   await expect(results).toContainText("Lukas Brenner");
 
-  const bar = await page.locator("form").boundingBox();
-  const viewport = page.viewportSize();
-  expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeGreaterThan((viewport?.height ?? 0) - 60);
+  const bar = await box(page, "form");
+  expect(bar.bottom).toBeGreaterThan((page.viewportSize()?.height ?? 0) - 60);
 
   // A second report stacks under the first.
   await input.fill("Wi-Fi is down in the apartment");
@@ -77,11 +97,32 @@ test("a report turns the search into a chat: orb, then the triage card, under th
   await expect(results).toContainText("Apartment Wi-Fi");
   await expect(page.getByText("Hot water and drainage")).toBeAttached();
 
-  await page.getByRole("button", { name: "New report" }).click();
-  await expect(results).toBeHidden();
-  await expect(input).toBeFocused();
+  // Full screen, and Escape leaves it.
+  await page.getByRole("button", { name: "Full screen" }).click();
+  await expect(page.getByRole("button", { name: "Leave full screen" })).toBeVisible();
+  // Nothing from the page below covers the full-screen chat.
+  await expect(
+    page.getByRole("heading", { name: "Two cold showers, one building ticket" }),
+  ).not.toBeInViewport();
+  await page.getByRole("button", { name: "Leave full screen" }).click({ trial: true });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Full screen" })).toBeVisible();
 
-  // An example pill sends its text as the report; the empty field sends the example on screen.
+  // Close ends the chat, returns to the hero and keeps the chat in the list.
+  await page.getByRole("button", { name: "Close the chat" }).click();
+  await expect(results).toBeHidden();
+  await expect(heading).toBeVisible();
+  await expect(input).toBeFocused();
+  const earlier = page.getByRole("button", { name: /^The shower drains slowly/ });
+  await expect(earlier).toBeVisible();
+  // The list survives a reload of the tab (sessionStorage, parsed with zod under the CSP).
+  await page.reload();
+  await expect(earlier).toBeVisible();
+  await earlier.click();
+  await expect(results).toContainText("Apartment Wi-Fi");
+  await page.getByRole("button", { name: "Close the chat" }).click();
+
+  // An example pill sends its text as the report.
   await page.getByRole("button", { name: "Wi-Fi is down in the apartment" }).click();
   await expect(results).toContainText("Apartment Wi-Fi");
 
@@ -97,7 +138,9 @@ test("the building story: 3D scene loads, the key-box demo counts down, the gues
   await page.goto("/proto/landing-prompt-neon");
 
   // A riser report lights unit 4 and links to the building.
-  await page.getByRole("button", { name: "No hot water in the shower" }).click();
+  await page
+    .getByRole("button", { name: "The shower in unit 4 has been cold since last night" })
+    .click();
   await page.getByRole("link", { name: "Follow in the building" }).click();
   await expect(
     page.getByRole("heading", { name: "Two cold showers, one building ticket" }),

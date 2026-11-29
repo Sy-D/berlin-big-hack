@@ -10,8 +10,7 @@ export const STOREY_GAP = 3.2;
 export type Point = { readonly x: number; readonly y: number };
 type Stop = readonly [position: number, value: number];
 
-/** Behind the hero the building sits low and centred; beside the panels it moves to the right. */
-const HERO_ANCHOR: Point = { x: 0, y: 0.24 };
+/** Beside the panels the building sits right of centre. In the hero it sits where the page leaves room for it. */
 const STORY_ANCHOR: Point = { x: 0.24, y: 0.02 };
 
 /**
@@ -127,11 +126,14 @@ export function sceneState(position: number): SceneState {
   };
 }
 
-/** Where the point the camera looks at sits in the viewport, as a fraction from the centre. */
-export function sceneAnchor(position: number): Point {
+/**
+ * Where the point the camera looks at sits in the viewport, as a fraction from the centre: the hero's slot for the
+ * building first, then right of the panels.
+ */
+export function sceneAnchor(position: number, hero: Point): Point {
   const travel = Math.min(1, Math.max(0, position / 0.8));
   return {
-    x: HERO_ANCHOR.x + (STORY_ANCHOR.x - HERO_ANCHOR.x) * travel,
-    y: HERO_ANCHOR.y + (STORY_ANCHOR.y - HERO_ANCHOR.y) * travel,
+    x: hero.x + (STORY_ANCHOR.x - hero.x) * travel,
+    y: hero.y + (STORY_ANCHOR.y - hero.y) * travel,
   };
 }

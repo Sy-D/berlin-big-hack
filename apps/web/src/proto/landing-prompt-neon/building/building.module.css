@@ -18,23 +18,6 @@
     filter 500ms ease;
 }
 
-/* The top of the hero fades from the page colour into the building, where the headline and the field sit. The fade
-   leaves with the hero (--hero, set from the scroll position). */
-.stage::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 1;
-  height: 62%;
-  background: linear-gradient(
-    #ffffff 0%,
-    rgba(250, 252, 255, 0.94) 34%,
-    rgba(245, 249, 255, 0.6) 68%,
-    rgba(245, 249, 255, 0) 100%
-  );
-  opacity: var(--hero, 1);
-}
-
 /* While the hero is a chat the building steps back; the story brings it forward again (--hero falls to 0). */
 .journey[data-chatting] .stage {
   opacity: calc(1 - 0.65 * var(--hero, 1));
@@ -74,19 +57,36 @@
   translate: 8px -130%;
 }
 
-.heroStill {
-  position: absolute;
-  left: 50%;
-  bottom: 2%;
-  width: min(520px, 100vw);
-  height: auto;
-  translate: -50% 0;
-  opacity: 0.45;
+/* The hero's room for the building. The 3D scene draws into it from the stage; the still stands in without it. */
+.slot {
+  position: relative;
+  align-self: stretch;
+  flex: 1 1 0;
+  min-height: 180px;
 }
 
+.slotStill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.journey[data-immersive] .slotStill {
+  visibility: hidden;
+}
+
+/* The slot keeps the hero's height while a full-screen chat is lifted out of it, so the page below never jumps. */
 .heroSlot {
   position: relative;
   z-index: 1;
+  min-height: max(600px, 100svh);
+}
+
+/* A full-screen chat must cover the story panels that follow the hero. */
+.heroSlot:has([data-full]) {
+  z-index: 50;
 }
 
 .story {

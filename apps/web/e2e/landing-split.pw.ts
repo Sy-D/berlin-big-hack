@@ -21,8 +21,10 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await page.goto("/proto/landing-split");
 
-    // The model draws; the list next to it is the keyboard way in.
-    await expect(page.locator("section[data-ready] canvas")).toBeVisible();
+    // The model draws (or a still stands in without WebGL 2); the list next to it is the keyboard way in.
+    await expect(
+      page.locator('section[aria-label="The building"]:is([data-ready], [data-fallback])'),
+    ).toBeAttached();
     const riser = page.getByRole("button", { name: "Riser in Unit 4", exact: true });
     await riser.focus();
     await page.keyboard.press("Enter");
@@ -33,9 +35,9 @@ for (const viewport of [
     await expect(composer).toContainText("Not working");
 
     await page
-      .getByLabel("Message to Spare Key")
+      .getByLabel("Describe the apartment problem")
       .fill("The shower has been cold since this morning");
-    await page.getByRole("button", { name: "Send" }).click();
+    await page.getByRole("button", { name: "Send problem" }).click();
 
     // The chip moved from the field into the sent message.
     const sent = page.getByTestId("sent-message").last();
@@ -72,7 +74,31 @@ test("a chip removed from the field clears the mark in the list", async ({ page 
   );
   await page.getByRole("button", { name: "Remove Key box of Unit 4" }).click();
   await expect(keyBox).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByRole("button", { name: "Send" })).toBeDisabled();
+  await expect(page.getByRole("list", { name: "Parts sent with your message" })).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+test("an example pill reports with its part; the chat closes into earlier reports and opens again", async ({
+  page,
+}) => {
+  const problems = watchConsole(page);
+  await page.goto("/proto/landing-split");
+  await page.getByRole("button", { name: "No hot water in the shower" }).click();
+  await expect(page.getByTestId("thinking")).toBeVisible();
+  const sent = page.getByTestId("sent-message").last();
+  await expect(sent.getByRole("list", { name: "Marked parts" })).toContainText("Riser in Unit 4");
+  await expect(page.getByTestId("reply")).toContainText("One ticket for Units 4 and 7");
+
+  await page.getByRole("button", { name: "Full screen" }).click();
+  await expect(page.getByRole("region", { name: "The building" })).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("region", { name: "The building" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Close the chat" }).click();
+  await expect(page.getByTestId("reply")).toHaveCount(0);
+  // The earlier chat is listed with its time under the pills.
+  await page.getByRole("button", { name: /^No hot water in the shower \d{2}:\d{2}$/ }).click();
+  await expect(page.getByTestId("reply")).toBeVisible();
   expect(problems).toEqual([]);
 });
 

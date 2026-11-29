@@ -21,9 +21,12 @@ the glows switch without easing. Without WebGL 2 a still stands in and the list 
 | `parts.ts`        | The parts a guest can mark, their names ("Riser in Unit 4") and the request schema (zod).    |
 | `reply.ts`        | Demo triage: marks to tickets from fixed playbooks. Covered by `reply.test.ts` (`bun test`). |
 
-The building layout and the demo building come read-only from `../landing-prompt-neon/building/`. The chat is a
-stand-in: once the owner's ported chat components land as shared files on `proto/landing-prompt-neon`, this page
-switches to them.
+The building layout and the demo building come read-only from `../landing-prompt-neon/building/`. The chat uses the
+owner's ported pieces from `../landing-prompt-neon/`: `PromptInput` with speech to text and swapping examples,
+`useExampleIndex`, `ChatTools` (close and full screen), `ChatHistory` and the card styles in `chat.module.css`.
+`useChat` and `ChatLog` stay unused: they carry text-only reports and the neon triage plans, and this page sends marks
+with every message. An example sent from a pill or from the empty field brings the part it is about, so "No hot water
+in the shower" marks the riser in Unit 4. Ended chats stay in the earlier-reports list for the page view.
 
 Everything follows the production CSP (`infra/gcp-vm/host/Caddyfile`): no inline styles and no blob or data URLs.
 Labels and the cursor move through CSSOM. `e2e/landing-split.pw.ts` serves the built app with that CSP, marks the riser

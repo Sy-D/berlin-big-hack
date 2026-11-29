@@ -1,0 +1,353 @@
+/* The chat (chat-panel.tsx), after deindeutschland's hero chat. Tokens fall back to the calm direction's values, so the
+   pieces work on any page; the page decides where the log sits. */
+
+.log {
+  --chat-ink: var(--ink, #101828);
+  --chat-muted: var(--ink-muted, #52627a);
+  --chat-faint: var(--ink-faint, #6b7c95);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  /* Answers fade out under the heading and behind the bar. */
+  mask-image: linear-gradient(transparent, #000 72px, #000 calc(100% - 36px), transparent);
+}
+
+.logInner {
+  flex: none;
+  width: 660px;
+  max-width: calc(100% - 28px);
+  margin: auto auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 56px 0 30px;
+  text-align: left;
+}
+
+.turn {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.user {
+  justify-self: end;
+  max-width: 80%;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 20px 20px 6px 20px;
+  background: var(--blue, #101828);
+  color: #ffffff;
+  font-size: 17px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  animation: chatIn 420ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.bot {
+  min-width: 0;
+  padding: 22px 24px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--shadow-2, 0 1px 3px rgba(16, 24, 40, 0.1), 0 8px 28px rgba(34, 72, 134, 0.12));
+  color: var(--chat-ink);
+  animation: chatIn 520ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes chatIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
+.thinking {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--chat-muted);
+  font-size: 15px;
+  animation: chatIn 320ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.roleTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background: #eef4ff;
+  color: #1e40af;
+}
+
+.metaText {
+  font-size: 13px;
+  color: var(--chat-faint);
+}
+
+.cardTitle {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-weight: 400;
+  font-size: 28px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin: 0 0 8px;
+}
+
+.cardBody {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--chat-muted);
+}
+
+.detailList {
+  margin: 18px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid rgba(16, 24, 40, 0.09);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.detailItem dt {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--chat-faint);
+  margin-bottom: 4px;
+}
+
+.detailItem dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.reasoning {
+  margin: 18px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--chat-muted);
+}
+
+.followLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  color: var(--accent, #1d4ed8);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Close and full screen, beside the log. */
+.tools {
+  display: grid;
+  gap: 8px;
+}
+
+.tool {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: var(
+    --shadow-1,
+    0 0 0 1px rgba(16, 24, 40, 0.09),
+    0 4px 12px -6px rgba(16, 24, 40, 0.19)
+  );
+  cursor: pointer;
+  animation: chatIn 260ms ease;
+  transition:
+    transform 420ms var(--spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    background-color 150ms ease;
+}
+
+.tool:active {
+  transform: scale(0.92);
+  transition-duration: 110ms;
+}
+
+.tool svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--ink, #101828);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Earlier chats, under the field. */
+.history {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: 660px;
+  max-width: 100%;
+  margin: 18px auto 0;
+  font-size: 13px;
+  color: var(--ink-muted, #52627a);
+}
+
+.historyList {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.historyItem {
+  display: flex;
+  align-items: center;
+  max-width: min(300px, 100%);
+  min-width: 0;
+  border-radius: 99px;
+  background: #ffffff;
+  box-shadow: var(
+    --shadow-1,
+    0 0 0 1px rgba(16, 24, 40, 0.09),
+    0 4px 12px -6px rgba(16, 24, 40, 0.19)
+  );
+  animation: chatIn 400ms cubic-bezier(0.21, 1.02, 0.73, 1);
+  transition: box-shadow 200ms ease;
+}
+
+.historyItem:has(.historyOpen:active) {
+  scale: 0.97;
+  transition: scale 110ms ease-out;
+}
+
+.historyOpen {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+  min-height: 38px;
+  padding: 9px 4px 9px 16px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--ink, #101828);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.historyOpen b {
+  flex: 1;
+  min-width: 0;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.historyOpen small {
+  flex: none;
+  color: var(--ink-muted, #52627a);
+  font-variant-numeric: tabular-nums;
+}
+
+.historyRemove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-right: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--ink-muted, #52627a);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tool:hover {
+    background: #f1f5fb;
+  }
+
+  .historyItem:hover {
+    box-shadow:
+      0 0 0 1px rgba(16, 24, 40, 0.15),
+      0 10px 22px -8px rgba(16, 24, 40, 0.33);
+  }
+
+  .historyRemove:hover {
+    background: rgba(16, 24, 40, 0.06);
+    color: var(--ink, #101828);
+  }
+}
+
+@media (pointer: coarse) {
+  .historyOpen {
+    min-height: 44px;
+  }
+
+  .historyRemove {
+    width: 44px;
+    height: 44px;
+    margin-right: 0;
+  }
+
+  .tool {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 760px) {
+  .bot {
+    padding: 20px;
+  }
+
+  .user {
+    font-size: 16px;
+  }
+
+  .detailList {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user,
+  .bot,
+  .thinking,
+  .tool,
+  .historyItem {
+    animation: none;
+    transition: none;
+  }
+}

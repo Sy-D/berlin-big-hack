@@ -1,8 +1,12 @@
-import { ArrowUp, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { ThinkingOrb } from "thinking-orbs";
+import { ChatHistory, ChatTools } from "../landing-prompt-neon/chat-panel";
+import { PromptInput, useExampleIndex } from "../landing-prompt-neon/prompt-input";
+import type { ChatThread } from "../landing-prompt-neon/use-chat";
 import { type Mark, partKey, partLabel, STATUS_LABEL } from "./parts";
-import type { ChatRequest, Reply, Ticket } from "./reply";
+import { EXAMPLES, type ChatRequest, type Reply, type Ticket } from "./reply";
+import chatStyles from "../landing-prompt-neon/chat.module.css";
 import styles from "./landing.module.css";
 
 export interface Turn {
@@ -19,18 +23,22 @@ interface ChatProps {
   /** The parts marked in the model, sent with the next message. */
   readonly marks: readonly Mark[];
   readonly onRemoveMark: (mark: Mark) => void;
-  readonly onSend: () => void;
+  readonly onSend: (text: string) => void;
+  readonly threads: readonly ChatThread[];
+  readonly onOpenThread: (thread: ChatThread) => void;
+  readonly onRemoveThread: (id: number) => void;
+  readonly full: boolean;
+  readonly onToggleFull: () => void;
+  readonly onClose: () => void;
   readonly reducedMotion: boolean;
 }
 
-/** Enter sends, Shift+Enter starts a new line. */
-function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
-  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-  event.preventDefault();
-  event.currentTarget.form?.requestSubmit();
-}
+const EXAMPLE_TEXTS = EXAMPLES.map((example) => example.text);
 
-/** A plain chat for the split view. The owner's ported chat components replace it once they land. */
+/**
+ * The chat side, built from the owner's chat pieces on landing-prompt-neon: the prompt input with speech, swapping
+ * examples and pills, the thinking orb, close, full screen and earlier chats. Marked parts ride along as chips.
+ */
 export function Chat({
   turns,
   draft,
@@ -38,21 +46,26 @@ export function Chat({
   marks,
   onRemoveMark,
   onSend,
+  threads,
+  onOpenThread,
+  onRemoveThread,
+  full,
+  onToggleFull,
+  onClose,
   reducedMotion,
 }: ChatProps) {
   const logRef = useRef<HTMLDivElement | null>(null);
-  const canSend = draft.trim() !== "" || marks.length > 0;
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const chatting = turns.length > 0;
+  // With parts marked, the empty field keeps an example on screen, so the marks can go out with it.
+  const rotating = !chatting || marks.length > 0;
+  const exampleIndex = useExampleIndex(EXAMPLES.length, rotating && draft === "");
 
   useLayoutEffect(() => {
     const log = logRef.current;
     if (!log) return;
     log.scrollTo({ top: log.scrollHeight, behavior: reducedMotion ? "auto" : "smooth" });
   }, [turns, reducedMotion]);
-
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (canSend) onSend();
-  }
 
   return (
     <section className={styles.chat} aria-labelledby="chat-heading">
@@ -61,19 +74,43 @@ export function Chat({
           Spare Key
         </h1>
         <span className={styles.demoTag}>Demo building, Torstrasse 112</span>
+        {chatting ? (
+          <ChatTools
+            full={full}
+            onClose={onClose}
+            onToggleFull={onToggleFull}
+            className={styles.tools}
+          />
+        ) : null}
       </header>
 
       <div ref={logRef} className={styles.log} aria-live="polite">
-        <div className={styles.botTurn}>
-          <p className={styles.botText}>
-            Hi, I am Spare Key. Tap whatever is not working in the building, or pick it from the
-            list, then tell me what happened.
-          </p>
-        </div>
+        <p className={styles.welcome}>
+          Hi, I am Spare Key. Tap whatever is not working in the building, or pick it from the list,
+          then tell me what happened.
+        </p>
+        {chatting ? null : (
+          <>
+            <div className={styles.pills} role="group" aria-label="Example guest reports">
+              {EXAMPLES.map((example, index) => (
+                <button
+                  key={example.text}
+                  type="button"
+                  className={styles.pill}
+                  data-active={(draft === "" && index === exampleIndex) || undefined}
+                  onClick={() => onSend(example.text)}
+                >
+                  {example.text}
+                </button>
+              ))}
+            </div>
+            <ChatHistory threads={threads} onOpen={onOpenThread} onRemove={onRemoveThread} />
+          </>
+        )}
         {turns.map((turn) => (
-          <div key={turn.id} className={styles.turn}>
+          <div key={turn.id} className={chatStyles.turn}>
             <div className={styles.userTurn} data-testid="sent-message">
-              {turn.request.text ? <p className={styles.userText}>{turn.request.text}</p> : null}
+              {turn.request.text ? <p className={chatStyles.user}>{turn.request.text}</p> : null}
               {turn.request.marks.length > 0 ? (
                 <ul className={styles.chipRow} aria-label="Marked parts">
                   {turn.request.marks.map((mark) => (
@@ -85,9 +122,9 @@ export function Chat({
               ) : null}
             </div>
             {turn.reply ? (
-              <ReplyCard reply={turn.reply} />
+              <ReplyCards reply={turn.reply} />
             ) : (
-              <p className={styles.thinking} role="status" data-testid="thinking">
+              <p className={chatStyles.thinking} role="status" data-testid="thinking">
                 <ThinkingOrb state="working" size={20} theme="light" aria-hidden="true" />
                 <span>Checking the building…</span>
               </p>
@@ -96,7 +133,7 @@ export function Chat({
         ))}
       </div>
 
-      <form method="post" className={styles.composer} onSubmit={handleSubmit}>
+      <div className={styles.composer}>
         {marks.length > 0 ? (
           <ul className={styles.chipRow} aria-label="Parts sent with your message">
             {marks.map((mark) => (
@@ -114,23 +151,16 @@ export function Chat({
             ))}
           </ul>
         ) : null}
-        <div className={styles.inputRow}>
-          <textarea
-            className={styles.textarea}
-            rows={1}
-            value={draft}
-            maxLength={500}
-            enterKeyHint="send"
-            aria-label="Message to Spare Key"
-            placeholder={marks.length > 0 ? "What happened?" : "Describe the problem"}
-            onChange={(event) => onDraftChange(event.target.value)}
-            onKeyDown={handleKeyDown}
-          />
-          <button type="submit" className={styles.send} aria-label="Send" disabled={!canSend}>
-            <ArrowUp size={18} strokeWidth={2} aria-hidden="true" />
-          </button>
-        </div>
-      </form>
+        <PromptInput
+          inputRef={inputRef}
+          value={draft}
+          onChange={onDraftChange}
+          onSubmit={onSend}
+          examples={EXAMPLE_TEXTS}
+          exampleIndex={exampleIndex}
+          placeholder={rotating ? undefined : "Add a detail"}
+        />
+      </div>
     </section>
   );
 }
@@ -145,10 +175,10 @@ function MarkLabel({ mark }: { readonly mark: Mark }) {
   );
 }
 
-function ReplyCard({ reply }: { readonly reply: Reply }) {
+function ReplyCards({ reply }: { readonly reply: Reply }) {
   return (
-    <div className={styles.botTurn} data-testid="reply">
-      <p className={styles.botText}>{reply.intro}</p>
+    <div className={styles.reply} data-testid="reply">
+      <p className={styles.replyIntro}>{reply.intro}</p>
       {reply.tickets.map((ticket) => (
         <TicketCard key={ticket.id} ticket={ticket} />
       ))}
@@ -158,31 +188,32 @@ function ReplyCard({ reply }: { readonly reply: Reply }) {
 
 function TicketCard({ ticket }: { readonly ticket: Ticket }) {
   return (
-    <article className={styles.ticket} aria-label={ticket.title}>
-      <div className={styles.ticketHead}>
-        <h2 className={styles.ticketTitle}>{ticket.title}</h2>
+    <article className={chatStyles.bot} aria-label={ticket.title}>
+      <div className={chatStyles.cardHeader}>
+        <span className={chatStyles.roleTag}>Building ticket</span>
         <span className={styles.urgency} data-urgency={ticket.urgency}>
           {ticket.urgency}
         </span>
       </div>
-      <p className={styles.ticketBody}>{ticket.summary}</p>
-      <ul className={styles.chipRow} aria-label="Parts on this ticket">
+      <h2 className={chatStyles.cardTitle}>{ticket.title}</h2>
+      <p className={chatStyles.cardBody}>{ticket.summary}</p>
+      <ul className={`${styles.chipRow} ${styles.ticketParts}`} aria-label="Parts on this ticket">
         {ticket.marks.map((mark) => (
           <li key={partKey(mark.part)} className={styles.chip} data-status={mark.status}>
             <MarkLabel mark={mark} />
           </li>
         ))}
       </ul>
-      <dl className={styles.details}>
-        <div>
+      <dl className={chatStyles.detailList}>
+        <div className={chatStyles.detailItem}>
           <dt>Next step</dt>
           <dd>{ticket.step}</dd>
         </div>
-        <div>
+        <div className={chatStyles.detailItem}>
           <dt>Technician</dt>
           <dd>{ticket.technician}</dd>
         </div>
-        <div>
+        <div className={chatStyles.detailItem}>
           <dt>Arrival</dt>
           <dd>{ticket.arrival}</dd>
         </div>

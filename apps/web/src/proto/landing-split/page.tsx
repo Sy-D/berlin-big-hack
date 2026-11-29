@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
+import type { ChatThread } from "../landing-prompt-neon/use-chat";
 import { Chat, type Turn } from "./chat";
 import { ModelPanel } from "./model-panel";
-import { type Mark, type MarkStatus, type Part, partKey, toggleMark } from "./parts";
-import { planReply, type Reply } from "./reply";
+import { type Mark, type MarkStatus, type Part, partKey, partLabel, toggleMark } from "./parts";
+import { type ChatRequest, EXAMPLES, planReply, type Reply } from "./reply";
 import styles from "./landing.module.css";
 
 // A short pause so the guest sees Spare Key working before the tickets land.
 const THINKING_MS = 1100;
+const KEPT_THREADS = 6;
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 
 function subscribeToMotion(onChange: () => void) {
@@ -15,7 +18,19 @@ function subscribeToMotion(onChange: () => void) {
   return () => query.removeEventListener("change", onChange);
 }
 
-const NO_REPLY: Pick<Reply, "litUnitIds" | "riserLit"> = { litUnitIds: [], riserLit: false };
+type Lit = Pick<Reply, "litUnitIds" | "riserLit">;
+const NOTHING_LIT: Lit = { litUnitIds: [], riserLit: false };
+
+/** An ended chat, kept for this page view so it can be opened again. */
+interface Earlier {
+  readonly thread: ChatThread;
+  readonly requests: readonly ChatRequest[];
+}
+
+function litBy(turns: readonly Turn[]): Lit {
+  const reply = turns.findLast((turn) => turn.reply && turn.reply.tickets.length > 0)?.reply;
+  return reply ? { litUnitIds: reply.litUnitIds, riserLit: reply.riserLit } : NOTHING_LIT;
+}
 
 /** Split view: the building on one side, the chat on the other. Parts marked in the model travel with the message. */
 export function LandingSplitPage() {
@@ -29,11 +44,25 @@ export function LandingSplitPage() {
   const [focusUnitId, setFocusUnitId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [turns, setTurns] = useState<readonly Turn[]>([]);
-  const [lit, setLit] = useState(NO_REPLY);
+  const [earlier, setEarlier] = useState<readonly Earlier[]>([]);
+  const [full, setFull] = useState(false);
   const nextId = useRef(1);
   const timer = useRef(0);
+  const lit = litBy(turns);
 
   useEffect(() => () => clearTimeout(timer.current), []);
+
+  // Escape leaves full screen first, then ends the chat.
+  useEffect(() => {
+    if (turns.length === 0) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (full) setFullScreen(false);
+      else closeChat();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   function focusUnit(unitId: string) {
     setSelectedUnitId(unitId);
@@ -53,8 +82,16 @@ export function LandingSplitPage() {
     toggle(part);
   }
 
-  function send() {
-    const request = { text: draft.trim(), marks };
+  function send(text: string) {
+    // An example sent on its own brings the part it is about.
+    const example = EXAMPLES.find((candidate) => candidate.text === text);
+    const request = {
+      text: text.trim(),
+      marks:
+        marks.length === 0 && example
+          ? [{ part: example.part, status: "broken" } satisfies Mark]
+          : marks,
+    };
     const id = nextId.current++;
     clearTimeout(timer.current);
     // A message sent while the last one is still being read answers that one at once.
@@ -67,15 +104,56 @@ export function LandingSplitPage() {
     timer.current = window.setTimeout(() => {
       const reply = planReply(request);
       setTurns((current) => current.map((turn) => (turn.id === id ? { ...turn, reply } : turn)));
-      if (reply.tickets.length > 0) {
-        setLit({ litUnitIds: reply.litUnitIds, riserLit: reply.riserLit });
-        setFocusUnitId(null);
-      }
+      // Step back to the whole building, so every lit unit is in view.
+      if (reply.tickets.length > 0) setFocusUnitId(null);
     }, THINKING_MS);
   }
 
+  function setFullScreen(next: boolean) {
+    const flip = () => flushSync(() => setFull(next));
+    if (reducedMotion || !document.startViewTransition) flip();
+    else document.startViewTransition(flip);
+  }
+
+  function closeChat() {
+    clearTimeout(timer.current);
+    const first = turns[0];
+    if (first) {
+      const requests = turns.map((turn) => turn.request);
+      const title =
+        first.request.text || first.request.marks.map((mark) => partLabel(mark.part)).join(", ");
+      const thread = {
+        id: first.id,
+        title,
+        prompts: requests.map((request) => request.text),
+        at: Date.now(),
+      };
+      setEarlier((current) =>
+        [{ thread, requests }, ...current.filter((entry) => entry.thread.id !== first.id)].slice(
+          0,
+          KEPT_THREADS,
+        ),
+      );
+    }
+    if (full) setFullScreen(false);
+    setTurns([]);
+  }
+
+  function reopen(thread: ChatThread) {
+    const entry = earlier.find((candidate) => candidate.thread.id === thread.id);
+    if (!entry) return;
+    clearTimeout(timer.current);
+    setTurns(
+      entry.requests.map((request) => ({
+        id: nextId.current++,
+        request,
+        reply: planReply(request),
+      })),
+    );
+  }
+
   return (
-    <main className={styles.page}>
+    <main className={styles.page} data-full={full || undefined}>
       <ModelPanel
         view={{ marks, ...lit, focusUnitId, reducedMotion }}
         selectedUnitId={selectedUnitId}
@@ -97,6 +175,14 @@ export function LandingSplitPage() {
           )
         }
         onSend={send}
+        threads={earlier.map((entry) => entry.thread)}
+        onOpenThread={reopen}
+        onRemoveThread={(id) =>
+          setEarlier((current) => current.filter((entry) => entry.thread.id !== id))
+        }
+        full={full}
+        onToggleFull={() => setFullScreen(!full)}
+        onClose={closeChat}
         reducedMotion={reducedMotion}
       />
     </main>
