@@ -61,6 +61,28 @@ export function partsOfUnit(unitId: string): Part[] {
   );
 }
 
+/**
+ * Which apartment sits directly above which. Stacked units share the riser and the ceiling between them: a wet ceiling
+ * points at the unit above, a leak puts the ceiling of the unit below at risk. The top floor (Units 7, 8 and 9) has
+ * no apartment above.
+ */
+export const UNIT_ABOVE = [
+  { unitId: "1", above: "4" },
+  { unitId: "2", above: "5" },
+  { unitId: "3", above: "6" },
+  { unitId: "4", above: "7" },
+  { unitId: "5", above: "8" },
+  { unitId: "6", above: "9" },
+] as const;
+
+export function unitAbove(unitId: string): string | undefined {
+  return UNIT_ABOVE.find((pair) => pair.unitId === unitId)?.above;
+}
+
+export function unitBelow(unitId: string): string | undefined {
+  return UNIT_ABOVE.find((pair) => pair.above === unitId)?.unitId;
+}
+
 /** Every part a guest can mark, so a message never carries more marks than the building has parts. */
 export const MAX_MARKS = UNIT_IDS.flatMap((unitId) => partsOfUnit(unitId)).length;
 

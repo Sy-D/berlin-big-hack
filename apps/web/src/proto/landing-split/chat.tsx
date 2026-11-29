@@ -5,7 +5,7 @@ import { ChatHistory, ChatTools } from "../landing-prompt-neon/chat-panel";
 import { PromptInput, useExampleIndex } from "../landing-prompt-neon/prompt-input";
 import type { ChatThread } from "../landing-prompt-neon/use-chat";
 import { type Mark, partKey, partLabel, STATUS_LABEL } from "./parts";
-import { EXAMPLES, type ChatRequest, type Reply, type Ticket } from "./reply";
+import type { ChatRequest, Reply, Ticket } from "./reply";
 import chatStyles from "../landing-prompt-neon/chat.module.css";
 import styles from "./landing.module.css";
 
@@ -24,6 +24,8 @@ interface ChatProps {
   readonly marks: readonly Mark[];
   readonly onRemoveMark: (mark: Mark) => void;
   readonly onSend: (text: string) => void;
+  /** Example reports for what the guest is looking at (examplesFor in reply.ts). */
+  readonly examples: readonly string[];
   readonly threads: readonly ChatThread[];
   readonly onOpenThread: (thread: ChatThread) => void;
   readonly onRemoveThread: (id: number) => void;
@@ -44,6 +46,7 @@ export function Chat({
   marks,
   onRemoveMark,
   onSend,
+  examples,
   threads,
   onOpenThread,
   onRemoveThread,
@@ -57,7 +60,7 @@ export function Chat({
   const chatting = turns.length > 0;
   // Examples swap in the empty field only before the chat starts and while nothing is marked.
   const rotating = !chatting && marks.length === 0;
-  const exampleIndex = useExampleIndex(EXAMPLES.length, rotating && draft === "");
+  const exampleIndex = useExampleIndex(examples.length, rotating && draft === "");
 
   useLayoutEffect(() => {
     const log = logRef.current;
@@ -92,7 +95,7 @@ export function Chat({
         {chatting ? null : (
           <>
             <div className={styles.pills} role="group" aria-label="Example guest reports">
-              {EXAMPLES.map((example, index) => (
+              {examples.map((example, index) => (
                 <button
                   key={example}
                   type="button"
@@ -156,7 +159,7 @@ export function Chat({
           value={draft}
           onChange={onDraftChange}
           onSubmit={onSend}
-          examples={EXAMPLES}
+          examples={examples}
           exampleIndex={exampleIndex}
           placeholder={
             rotating ? undefined : marks.length > 0 ? "Add a detail (optional)" : "Add a detail"

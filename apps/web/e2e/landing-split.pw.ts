@@ -137,7 +137,7 @@ test("the landing page passes axe before and after a report", async ({ page }) =
       .analyze();
   expect((await audit()).violations).toEqual([]);
   await page.getByRole("button", { name: "Riser in Unit 4", exact: true }).click();
-  await page.getByRole("button", { name: "No hot water in the shower" }).click();
+  await page.getByRole("button", { name: "No hot water from the riser in Unit 4" }).click();
   await expect(page.getByTestId("reply")).toBeVisible();
   expect((await audit()).violations).toEqual([]);
 });
@@ -158,15 +158,15 @@ for (const [text, ticket] of [
   });
 }
 
-test("an example pill is triaged from its words; the chat closes into earlier reports and opens again", async ({
+test("a building example opens one ticket for the whole building; the chat closes into earlier reports and opens again", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "No hot water in the shower" }).click();
+  await page.getByRole("button", { name: "No hot water anywhere in the building" }).click();
   await expect(page.getByTestId("thinking")).toBeVisible();
   const reply = page.getByTestId("reply");
-  await expect(reply).toContainText("From your message this sounds like Riser in Unit 4");
-  await expect(reply).toContainText("One ticket for Units 4 and 7");
+  await expect(reply).toContainText("I opened one ticket for the whole building.");
+  await expect(reply).toContainText("Hot water for the whole building");
 
   await page.getByRole("button", { name: "Full screen" }).click();
   await expect(page.getByRole("region", { name: "The building" })).toBeHidden();
@@ -176,7 +176,9 @@ test("an example pill is triaged from its words; the chat closes into earlier re
   await page.getByRole("button", { name: "Close the chat" }).click();
   await expect(page.getByTestId("reply")).toHaveCount(0);
   // The earlier chat is listed with its time under the pills.
-  const earlier = page.getByRole("button", { name: /^No hot water in the shower \d{2}:\d{2}$/ });
+  const earlier = page.getByRole("button", {
+    name: /^No hot water anywhere in the building \d{2}:\d{2}$/,
+  });
   await earlier.click();
   await expect(page.getByTestId("reply")).toBeVisible();
   // Closing the reopened chat replaces its entry in the list instead of adding a second one.
@@ -250,4 +252,53 @@ test("every part marked at once is sent and answered", async ({ page }) => {
     "tickets for Units 1, 2, 3, 4, 5, 6, 7, 8 and 9",
   );
   await expect(page.getByRole("list", { name: "Parts sent with your message" })).toHaveCount(0);
+});
+
+test("examples follow the selection: building prompts first, then the unit, then the marked part", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const examples = page.getByRole("group", { name: "Example guest reports" });
+  await expect(examples.getByRole("button")).toHaveText([
+    "No hot water anywhere in the building",
+    "Heating is off on several floors",
+    "The entrance door doesn't lock",
+    "Water is coming through a ceiling",
+  ]);
+  await page.getByRole("combobox", { name: "Apartment" }).selectOption("4");
+  await expect(examples.getByRole("button", { name: "No hot water in Unit 4" })).toBeVisible();
+  await page.getByRole("button", { name: "Key box of Unit 4", exact: true }).click();
+  await expect(
+    examples.getByRole("button", { name: "The key box code for Unit 4 is wrong" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Show the whole building" }).click();
+  await page.getByRole("button", { name: "Remove Key box of Unit 4" }).click();
+  await expect(
+    examples.getByRole("button", { name: "No hot water anywhere in the building" }),
+  ).toBeVisible();
+});
+
+test("a ceiling stain in Unit 4 names Unit 7 above as the likely source and lights both", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Apartment" }).selectOption("4");
+  await page.getByRole("button", { name: "Water stain on the ceiling of Unit 4" }).click();
+  const reply = page.getByTestId("reply");
+  await expect(reply).toContainText("Wet ceiling in Unit 4");
+  await expect(reply).toContainText("Unit 7 sits directly above Unit 4 and is the likely source");
+  await expect(page.locator('[data-unit="7"][data-role="source"]')).toContainText("likely source");
+  await expect(page.locator('[data-unit="4"][data-role="affected"]')).toBeAttached();
+});
+
+test("a leak in Unit 7 flags the ceiling of Unit 4 below", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Apartment" }).selectOption("7");
+  await page.getByRole("button", { name: "Unit 7", exact: true }).click();
+  await page.getByLabel("Describe the apartment problem").fill("Water is leaking under the sink");
+  await page.getByRole("button", { name: "Send problem" }).click();
+  const reply = page.getByTestId("reply");
+  await expect(reply).toContainText("Plumbing in Unit 7");
+  await expect(reply).toContainText("Unit 4 sits directly below");
+  await expect(page.locator('[data-unit="4"][data-role="check"]')).toContainText("check ceiling");
 });

@@ -1,6 +1,16 @@
 import { expect, test } from "bun:test";
-import { MAX_MARKS, partLabel, partsOfUnit, toggleMark, UNIT_IDS, unitList } from "./parts";
-import { planReply } from "./reply";
+import { layout } from "../landing-prompt-neon/building/building-layout";
+import {
+  MAX_MARKS,
+  partLabel,
+  partsOfUnit,
+  toggleMark,
+  UNIT_IDS,
+  unitAbove,
+  unitBelow,
+  unitList,
+} from "./parts";
+import { examplesFor, planReply } from "./reply";
 
 test("unit lists read as plain English", () => {
   expect(unitList(["4"])).toBe("Unit 4");
@@ -131,5 +141,90 @@ test("one riser mark in Unit 7 reads as one part", () => {
   });
   expect(reply.tickets[0]?.summary).toBe(
     "Riser in Unit 7 sits on one hot-water line, so the reports share one ticket.",
+  );
+});
+
+test("the stacking map matches the building layout: the unit above sits one floor up in the same position", () => {
+  for (const unit of layout.units) {
+    const above = layout.units.find(
+      (other) => other.floor === unit.floor + 1 && other.position === unit.position,
+    );
+    expect(unitAbove(unit.unitId)).toBe(above?.unitId);
+  }
+  expect(unitBelow("7")).toBe("4");
+  expect(unitBelow("1")).toBeUndefined();
+});
+
+test("a ceiling stain in Unit 4 puts Units 4 and 7 on one ticket, with Unit 7 as the likely source", () => {
+  const reply = planReply({
+    text: "There is a water stain on the ceiling",
+    marks: [{ part: { kind: "unit", unitId: "4" }, status: "broken" }],
+  });
+  expect(reply.tickets.map((ticket) => ticket.title)).toEqual(["Wet ceiling in Unit 4"]);
+  expect(reply.tickets[0]?.summary).toContain("Unit 7 sits directly above Unit 4");
+  expect(reply.litUnits).toEqual([
+    { unitId: "4", role: "affected" },
+    { unitId: "7", role: "source" },
+  ]);
+  // The same from the words alone.
+  expect(planReply({ text: "Water stain on the ceiling of Unit 4", marks: [] }).litUnits).toEqual(
+    reply.litUnits,
+  );
+});
+
+test("a leak in Unit 7 flags the ceiling of Unit 4 below", () => {
+  const reply = planReply({
+    text: "Water is leaking under the sink",
+    marks: [{ part: { kind: "unit", unitId: "7" }, status: "broken" }],
+  });
+  expect(reply.tickets.map((ticket) => ticket.title)).toEqual(["Plumbing in Unit 7"]);
+  expect(reply.tickets[0]?.summary).toContain("Unit 4 sits directly below");
+  expect(reply.litUnits).toEqual([
+    { unitId: "4", role: "check" },
+    { unitId: "7", role: "affected" },
+  ]);
+});
+
+test("with nothing selected, no hot water anywhere opens one ticket for the whole building", () => {
+  const reply = planReply({ text: "No hot water anywhere in the building", marks: [] });
+  expect(reply.intro).toBe("I opened one ticket for the whole building.");
+  expect(reply.tickets.map((ticket) => ticket.title)).toEqual(["Hot water for the whole building"]);
+  expect(reply.litUnitIds).toEqual(UNIT_IDS);
+  expect(reply.riserLit).toBe(true);
+  expect(planReply({ text: "Heating is off on several floors", marks: [] }).tickets[0]?.title).toBe(
+    "Heating on several floors",
+  );
+  expect(planReply({ text: "The entrance door doesn't lock", marks: [] }).tickets[0]?.title).toBe(
+    "The entrance door",
+  );
+  expect(planReply({ text: "Water is coming through a ceiling", marks: [] }).invite).toContain(
+    "Tap the apartment with the wet ceiling",
+  );
+});
+
+test("examples follow the selection: the building, one unit, one part", () => {
+  expect(examplesFor({ focusUnitId: null, marks: [] })).toContain(
+    "No hot water anywhere in the building",
+  );
+  expect(examplesFor({ focusUnitId: "4", marks: [] })).toContain("No hot water in Unit 4");
+  expect(
+    examplesFor({
+      focusUnitId: null,
+      marks: [{ part: { kind: "keyBox", unitId: "2" }, status: "broken" }],
+    }),
+  ).toContain("Key box for Unit 2 won't open");
+  for (const focusUnitId of [null, ...UNIT_IDS]) {
+    for (const example of examplesFor({ focusUnitId, marks: [] })) {
+      expect(planReply({ text: example, marks: [] }).tickets.length).toBeGreaterThan(0);
+    }
+  }
+});
+
+test("an example names its unit, so the reply follows the unit in the text", () => {
+  expect(planReply({ text: "Key box for Unit 4 won't open", marks: [] }).tickets[0]?.title).toBe(
+    "Getting into Unit 4",
+  );
+  expect(planReply({ text: "Wi-Fi is down in Unit 9", marks: [] }).tickets[0]?.title).toBe(
+    "Wi-Fi in Unit 9",
   );
 });

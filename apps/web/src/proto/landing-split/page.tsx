@@ -4,7 +4,14 @@ import type { ChatThread } from "../landing-prompt-neon/use-chat";
 import { Chat, type Turn } from "./chat";
 import { ModelPanel } from "./model-panel";
 import { type Mark, type MarkStatus, type Part, partKey, partLabel, toggleMark } from "./parts";
-import { type ChatRequest, chatRequestSchema, MAX_TEXT, planReply, type Reply } from "./reply";
+import {
+  type ChatRequest,
+  chatRequestSchema,
+  examplesFor,
+  MAX_TEXT,
+  planReply,
+  type Reply,
+} from "./reply";
 import styles from "./landing.module.css";
 
 // A short pause so the guest sees Spare Key working before the tickets land.
@@ -18,8 +25,8 @@ function subscribeToMotion(onChange: () => void) {
   return () => query.removeEventListener("change", onChange);
 }
 
-type Lit = Pick<Reply, "litUnitIds" | "riserLit">;
-const NOTHING_LIT: Lit = { litUnitIds: [], riserLit: false };
+type Lit = Pick<Reply, "litUnits" | "riserLit">;
+const NOTHING_LIT: Lit = { litUnits: [], riserLit: false };
 
 /** An ended chat, kept for this page view so it can be opened again. */
 interface Earlier {
@@ -29,7 +36,7 @@ interface Earlier {
 
 function litBy(turns: readonly Turn[]): Lit {
   const reply = turns.findLast((turn) => turn.reply && turn.reply.tickets.length > 0)?.reply;
-  return reply ? { litUnitIds: reply.litUnitIds, riserLit: reply.riserLit } : NOTHING_LIT;
+  return reply ? { litUnits: reply.litUnits, riserLit: reply.riserLit } : NOTHING_LIT;
 }
 
 /** Split view: the building on one side, the chat on the other. Parts marked in the model travel with the message. */
@@ -179,6 +186,7 @@ export function LandingSplitPage() {
             )
           }
           onSend={send}
+          examples={examplesFor({ focusUnitId, marks })}
           threads={earlier.map((entry) => entry.thread)}
           onOpenThread={reopen}
           onRemoveThread={(id) =>

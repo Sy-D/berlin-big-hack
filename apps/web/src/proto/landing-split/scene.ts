@@ -24,6 +24,7 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { layout } from "../landing-prompt-neon/building/building-layout";
 import { type Mark, type MarkStatus, type Part, type PartKind, RISER_UNIT_IDS } from "./parts";
+import type { LitUnit, UnitRole } from "./reply";
 
 // The demo building from the landing-immersive scene, drawn on demand, with parts a guest can click. Plain three.js
 // and GLTFLoader: no workers, no blob URLs, no style attributes. Labels and the cursor change through CSSOM.
@@ -34,6 +35,12 @@ const STATUS_COLOR = {
 } as const satisfies Record<MarkStatus, Color>;
 /** Units and the riser on the ticket in the latest reply. */
 const LIT = new Color("#1d4ed8");
+/** How each role lights a unit: the unit with the problem, the likely source above, the ceiling to check below. */
+const ROLE_GLOW = {
+  affected: { color: LIT, amount: 0.8 },
+  source: { color: new Color("#7c3aed"), amount: 0.8 },
+  check: { color: LIT, amount: 0.4 },
+} as const satisfies Record<UnitRole, { color: Color; amount: number }>;
 /** From the model towards the camera: the south-west isometric view of the building presets. */
 const VIEW = new Vector3(-1, 1, 1).normalize();
 const SUN = new Vector3(-1.3, 1.15, 0.6).normalize();
@@ -59,7 +66,7 @@ const FLOOR_NAMES = [
 
 export interface SceneView {
   readonly marks: readonly Mark[];
-  readonly litUnitIds: readonly string[];
+  readonly litUnits: readonly LitUnit[];
   readonly riserLit: boolean;
   /** The unit the camera looks into, or null for the whole building. */
   readonly focusUnitId: string | null;
@@ -250,7 +257,7 @@ export async function createSplitScene(
   let goal: Frame = { target: centre, height: 1 };
   let latest: SceneView = {
     marks: [],
-    litUnitIds: [],
+    litUnits: [],
     riserLit: false,
     focusUnitId: null,
     reducedMotion: false,
@@ -281,7 +288,7 @@ export async function createSplitScene(
   }
 
   function placeLabels() {
-    const lit = new Set(latest.litUnitIds);
+    const lit = new Set(latest.litUnits.map((unit) => unit.unitId));
     for (const unit of layout.units) {
       const label = labels.get(unit.unitId);
       if (!label) continue;
@@ -332,15 +339,20 @@ export async function createSplitScene(
     const marked = new Map(
       view.marks.map((mark) => [`${mark.part.kind}:${mark.part.unitId}`, mark]),
     );
-    const lit = new Set(view.litUnitIds);
+    const roles = new Map(view.litUnits.map((unit) => [unit.unitId, unit.role]));
     for (const [key, glow] of glows) {
       const mark = marked.get(key);
       const [kind, unitId = ""] = key.split(":");
-      const litHere =
-        kind === "unit" ? lit.has(unitId) : kind === "riser" && view.riserLit && lit.has(unitId);
-      glow.target = mark ? 1 : litHere ? 0.8 : 0;
+      const role = roles.get(unitId);
+      const lit =
+        kind === "unit"
+          ? role && ROLE_GLOW[role]
+          : kind === "riser" && view.riserLit && role
+            ? ROLE_GLOW.affected
+            : undefined;
+      glow.target = mark ? 1 : (lit?.amount ?? 0);
       if (mark) glow.color = STATUS_COLOR[mark.status];
-      else if (litHere) glow.color = LIT;
+      else if (lit) glow.color = lit.color;
     }
     const focus = layout.units.find((unit) => unit.unitId === view.focusUnitId);
     for (const unit of layout.units) {

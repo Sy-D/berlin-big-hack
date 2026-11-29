@@ -15,9 +15,21 @@ not working or needing attention. Marked parts glow in the model and wait as chi
 message sends the text and the marks as one request. The reply groups the marks into tickets and lights the units on
 them: a riser marked in Unit 4 joins the open cold-shower report from Unit 7, so Units 4 and 7 share one ticket.
 
-A message with nothing marked is triaged from its words. Hot water points at the riser in Unit 4, the key box at Unit
-2, Wi-Fi at Unit 5, a leak at Unit 6 and heating at Unit 8. Anything else goes to the host on duty. The reply then
-invites the guest to mark the part if it is somewhere else; it never waits for a mark.
+A message with nothing marked is triaged from its words. An apartment named in the text ("Key box for Unit 4 won't
+open") counts as marked. Words such as "anywhere in the building", "several floors" or "entrance" open one ticket for
+the whole building and light every unit. Without either, hot water points at the riser in Unit 4, the key box at Unit
+2, Wi-Fi at Unit 5, a leak at Unit 6 and heating at Unit 8, and a wet ceiling waits for the guest to tap the room.
+Anything else goes to the host on duty. The reply then invites the guest to mark the part if it is somewhere else; it
+never waits for a mark.
+
+Stacked units share the riser and the ceiling between them. `UNIT_ABOVE` in `parts.ts` records which unit sits directly
+above which. A wet ceiling in Unit 4 puts Unit 7 above on the same ticket as the likely source, and a leak in Unit 7
+adds a ceiling check for Unit 4 below. The model lights the likely source in violet and the unit to check with a
+lighter glow, each with its own label.
+
+The example prompts follow the selection: building-wide reports while the whole building is in view, reports that
+name the apartment once one is open, and reports about the marked part once a part is marked (`examplesFor` in
+`reply.ts`).
 
 The list under the model marks the same parts from the keyboard. Under `prefers-reduced-motion` the camera cuts and
 the glows switch without easing. Without WebGL 2 a still stands in and the list keeps working.

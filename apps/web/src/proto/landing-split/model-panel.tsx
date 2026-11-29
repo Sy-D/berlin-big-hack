@@ -130,11 +130,16 @@ export function ModelPanel({
           <>
             <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
             <div ref={labelsRef} className={styles.labels} aria-hidden="true">
-              {UNIT_IDS.map((unitId) => (
-                <p key={unitId} className={styles.label} data-unit={unitId}>
-                  Unit {unitId}
-                </p>
-              ))}
+              {UNIT_IDS.map((unitId) => {
+                const role = view.litUnits.find((unit) => unit.unitId === unitId)?.role;
+                return (
+                  <p key={unitId} className={styles.label} data-unit={unitId} data-role={role}>
+                    Unit {unitId}
+                    {role === "source" ? <span>likely source</span> : null}
+                    {role === "check" ? <span>check ceiling</span> : null}
+                  </p>
+                );
+              })}
             </div>
           </>
         ) : (
