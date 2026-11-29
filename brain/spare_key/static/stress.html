@@ -442,6 +442,44 @@
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
+      .turntabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 10px 0 6px;
+      }
+      .turntabs button {
+        font-size: 12px;
+        padding: 4px 10px;
+      }
+      .turntabs button[aria-selected="true"] {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      .gantt svg {
+        display: block;
+        cursor: default;
+      }
+      .gantt [data-li] {
+        cursor: pointer;
+      }
+      .legend i.dia {
+        width: 8px;
+        height: 8px;
+        transform: rotate(45deg);
+        border-radius: 1px;
+        margin: 0 6px 1px 2px;
+      }
+      .turnhead {
+        font-size: 12.5px;
+        margin: 2px 0 4px;
+      }
+      ol.steps li.hl {
+        background: #fff6d6;
+        outline: 1px solid #f2a600;
+        border-radius: 4px;
+      }
       .whole {
         font-size: 12.5px;
         margin: 2px 0 6px;
@@ -1046,62 +1084,275 @@
       }
       const secsBetween = (a, b) => (new Date(b) - new Date(a)) / 1000;
       const fmtS = (x) => (x == null ? "–" : x < 60 ? `${x.toFixed(1)} s` : `${Math.floor(x / 60)} min ${Math.round(x % 60)} s`);
-      function stepsHtml(evs) {
-        const world = evs.filter((e) => e.type === "resource.booked");
-        const runEvs = evs.filter((e) => e.run_id !== "world");
-        const done = runEvs.filter((e) => e.type === "run.completed");
-        const agentSecs = done.reduce((a, e) => a + Number((e.payload && e.payload.duration_ms) || 0) / 1000, 0);
-        const firstMsg = runEvs.find((e) => e.type === "message.received" || e.type === "job.disrupted");
-        const wall = firstMsg && done.length ? secsBetween(firstMsg.at, done[done.length - 1].at) : null;
-        let h = `<div class="whole"><b>Whole conversation:</b> ${fmtS(wall)} from the first message to the last reply (wall clock) ·
-          <b>agent processing:</b> ${fmtS(agentSecs)} over ${done.length} turn(s)${wall != null && wall > agentSecs ? ` · the rest (${fmtS(wall - agentSecs)}) is the guest or technician writing` : ""}</div>`;
-        h += world.length
-          ? `<details><summary class="small">Before the scenario: ${world.length} existing booking(s)</summary><ol class="steps">${world
-              .map((e) => `<li>${esc(e.summary)}</li>`)
-              .join("")}</ol></details>`
-          : "";
+      // ---------- what the agent did: where the time went, then a swimlane timeline per turn ----------
+      const GANTT_LANES = [
+        ["guest", "Guest / operator"],
+        ["memory", "Memory and lookup"],
+        ["vision", "Vision agent (photo)"],
+        ["classifier", "Classifier"],
+        ["triage_agent", "Triage agent"],
+        ["case_manager", "Case manager"],
+        ["detectors", "Detectors"],
+        ["investigator_agent", "Investigator agent"],
+        ["tools", "Tool lookups"],
+        ["planner_agent", "Planner agent"],
+        ["guards", "Guards and budget"],
+        ["dispatcher", "Dispatcher"],
+        ["actuator", "Actuator (jobs)"],
+        ["writer_agent", "Writer agent"],
+        ["reviewer", "Reply reviewer"],
+        ["human", "Human"],
+      ];
+      const TOOL_COLOR = "#84b9f3"; // lighter step of the investigator's blue: lookups run inside the investigator
+      const CODE_COLOR = "#191919";
+      const STOP_COLOR = "#dc3c3d"; // status critical, always with a label in the tooltip and the list
+      const REST = ["code", "Code, checks and waiting", "#9c9c9c"];
+      function laneId(e) {
+        const a = String(e.actor || "");
+        if (a.startsWith("vision")) return "vision";
+        if (e.type === "tool.called" || e.type === "tool.result") return "tools";
+        if (a === "budget" || e.type === "budget.checked") return "guards";
+        const lane = laneOf(e);
+        if (lane !== "tools") return lane;
+        // actors the shared lane map does not know (supervisor notices, vendor reports) belong to dispatch or the case
+        return /^(job\.|supervisor|vendor)/.test(e.type) ? "dispatcher" : "case_manager";
+      }
+      function agentColor(name) {
+        const hit = AGENTS.find(([k]) => k === name);
+        return (hit || AGENTS[AGENTS.length - 1])[2];
+      }
+      function turnsOf(evs) {
         const runs = [...new Set(evs.filter((e) => e.run_id !== "world").map((e) => e.run_id))];
-        runs.forEach((rid, i) => {
+        return runs.map((rid) => {
           const es = evs.filter((e) => e.run_id === rid);
           const first = es.find((e) => e.type === "message.received" || e.type === "job.disrupted") || es[0];
           const fin = es.find((e) => e.type === "run.completed");
-          const took = fin ? Number(fin.payload.duration_ms || 0) / 1000 : null;
-          h += `<div class="turn">Turn ${i + 1} · ${fmtS(took)}: ${esc(first.summary)}${first.payload && first.payload.text ? ` · “${esc(String(first.payload.text).slice(0, 140))}”` : ""}</div><ol class="steps">`;
-          const t0 = es[0].at;
-          let prev = t0;
-          // model time and tokens per agent call, from the meter events of this turn
-          const usage = es.filter((e) => e.type === "usage.recorded" && e.payload && e.payload.agent);
-          const tm = (e) => {
-            const out = `<span class="tm">+${fmtS(secsBetween(t0, e.at))} · took ${fmtS(secsBetween(prev, e.at))}</span>`;
-            prev = e.at;
-            return out;
-          };
-          const tools = es.filter((e) => e.type === "tool.called").map((e) => (e.payload && e.payload.tool) || e.summary);
-          let toolsShown = false;
-          for (const e of es) {
-            if (e.type === "tool.called" && !toolsShown) {
-              toolsShown = true;
-              const lastTool = [...es].reverse().find((x) => x.type === "tool.result" || x.type === "tool.called");
-              const span = secsBetween(e.at, lastTool.at);
-              h += `<li>${tm(e)}<span class="lbl">Looked up</span>${tools.length} tool call(s) over ${fmtS(span)}: ${esc([...new Set(tools)].join(", "))}</li>`;
-              continue;
-            }
-            const lbl = STEP_LABEL[e.type];
-            if (!lbl) continue;
-            const who = e.type === "agent.output" ? String(e.actor).replace("_agent", "").replace("(fallback)", " (rules)") : lbl;
-            let model = "";
-            if (e.type === "agent.output") {
-              const name = String(e.actor).replace("(fallback)", "");
-              const u = usage.filter((x) => x.payload.agent === name && x.at <= e.at).pop();
-              if (u) model = ` <span class="small">(model ${fmtS(Number(u.payload.seconds || 0))}, ${tok((u.payload.input_tokens || 0) + (u.payload.output_tokens || 0) + (u.payload.thinking_tokens || 0))} tokens)</span>`;
-            }
-            h += `<li class="${WARN.has(e.type) ? "warn" : ""}">${tm(e)}<span class="lbl">${esc(e.type === "agent.output" ? who : lbl)}</span>${esc(e.summary)}${model}`;
-            if (e.type === "vendor.search") h += dispatchTable(e.payload || {});
-            h += "</li>";
-          }
-          h += "</ol>";
+          const took = fin ? Number(fin.payload.duration_ms || 0) / 1000 : secsBetween(es[0].at, es[es.length - 1].at);
+          return { rid, es, first, took };
         });
-        return h || '<span class="small">No events.</span>';
+      }
+      function wholeHtml(evs, turns) {
+        const agentSecs = turns.reduce((a, t) => a + (t.took || 0), 0);
+        const done = evs.filter((e) => e.type === "run.completed");
+        const firstMsg = evs.find((e) => e.type === "message.received" || e.type === "job.disrupted");
+        const wall = firstMsg && done.length ? secsBetween(firstMsg.at, done[done.length - 1].at) : null;
+        const world = evs.filter((e) => e.type === "resource.booked");
+        return `<div class="whole"><b>Whole conversation:</b> ${fmtS(wall)} from the first message to the last reply (wall clock) ·
+          <b>agent processing:</b> ${fmtS(agentSecs)} over ${turns.length} turn(s)${wall != null && wall > agentSecs ? ` · the rest (${fmtS(wall - agentSecs)}) is the guest or technician writing` : ""}</div>` +
+          (world.length
+            ? `<details><summary class="small">Before the scenario: ${world.length} existing booking(s)</summary><ol class="steps">${world.map((e) => `<li>${esc(e.summary)}</li>`).join("")}</ol></details>`
+            : "");
+      }
+      function overviewRows(turns) {
+        return turns.map((t, i) => {
+          const v = { investigator_agent: 0, planner_agent: 0, vision_agent: 0, other: 0, code: 0 };
+          for (const e of t.es) {
+            if (e.type !== "usage.recorded" || !e.payload || !e.payload.agent) continue;
+            const k = AGENTS.some(([a]) => a === e.payload.agent) ? e.payload.agent : "other";
+            v[k] += Number(e.payload.seconds || 0);
+          }
+          const model = v.investigator_agent + v.planner_agent + v.vision_agent + v.other;
+          v.code = Math.max(0, (t.took || 0) - model);
+          return { label: `Turn ${i + 1}`, values: v };
+        });
+      }
+      // one turn: bars for model calls and tool lookups, markers for code steps, red markers for stops
+      function ganttSvg(es, width) {
+        const t0 = es[0].at;
+        const fin = es.find((e) => e.type === "run.completed");
+        const span = Math.max(0.5, fin ? secsBetween(t0, fin.at) : secsBetween(t0, es[es.length - 1].at));
+        const step = [0.5, 1, 2, 5, 10, 15, 20, 30, 60, 120].find((s) => span / s <= 8) || 300;
+        const end = Math.ceil(span / step) * step;
+        const items = [];
+        const liOf = (e) => es.indexOf(e);
+        // model calls: agent.started until its meter event (or its output)
+        es.forEach((e) => {
+          if (e.type !== "agent.started") return;
+          const name = String(e.actor);
+          const later = es.slice(es.indexOf(e) + 1);
+          const stop = later.find((x) => (x.type === "usage.recorded" && x.payload && x.payload.agent === name) || (x.type === "agent.output" && x.actor === name));
+          const out = later.find((x) => (x.type === "agent.output" && x.actor === name) || (x.type === "photo.analysed" && name.startsWith("vision")));
+          const u = later.find((x) => x.type === "usage.recorded" && x.payload && x.payload.agent === name);
+          const tokens = u ? (u.payload.input_tokens || 0) + (u.payload.output_tokens || 0) + (u.payload.thinking_tokens || 0) : 0;
+          const a = secsBetween(t0, e.at);
+          const b = stop ? secsBetween(t0, stop.at) : a;
+          const label = (GANTT_LANES.find(([k]) => k === laneId(e)) || [0, name])[1];
+          items.push({ lane: laneId(e), a, b, kind: "bar", color: agentColor(name), li: out ? liOf(out) : liOf(e),
+            tip: `${label}: ${fmtS(b - a)}${tokens ? ` · ${tok(tokens)} tokens` : ""}${u && u.payload.model ? ` · ${u.payload.model}` : ""}` });
+        });
+        // tool lookups: tool.called until the matching tool.result
+        const used = new Set();
+        const firstTool = es.find((e) => e.type === "tool.called");
+        es.forEach((e) => {
+          if (e.type !== "tool.called") return;
+          const tool = (e.payload && e.payload.tool) || e.summary;
+          const res = es.slice(es.indexOf(e) + 1).find((x) => x.type === "tool.result" && !used.has(x) && ((x.payload && x.payload.tool) || x.actor) === tool);
+          if (res) used.add(res);
+          const a = secsBetween(t0, e.at);
+          const b = res ? secsBetween(t0, res.at) : a;
+          items.push({ lane: "tools", a, b, kind: "bar", color: TOOL_COLOR, li: firstTool ? liOf(firstTool) : liOf(e),
+            tip: `${tool}: ${fmtS(b - a)}${res ? " · " + String(res.summary).slice(0, 90) : ""}` });
+        });
+        // code steps and decisions as markers on their lane
+        es.forEach((e) => {
+          if (!STEP_LABEL[e.type] || e.type === "agent.output" || e.type === "run.completed") return;
+          if (e.type === "photo.analysed" || e.type === "photo.matched") return; // covered by the vision bar
+          const stop = WARN.has(e.type);
+          items.push({ lane: e.type === "message.received" ? "guest" : laneId(e), a: secsBetween(t0, e.at), kind: "mark", color: stop ? STOP_COLOR : CODE_COLOR,
+            stop, li: liOf(e), tip: `${STEP_LABEL[e.type]}${stop ? " (stopped)" : ""}: ${String(e.summary).slice(0, 150)}` });
+        });
+        const first = es.find((e) => e.type === "message.received" || e.type === "job.disrupted");
+        if (first) items.push({ lane: "guest", a: 0, kind: "mark", color: "#2f6fed", li: -1, tip: `Message: ${String((first.payload && first.payload.text) || first.summary).slice(0, 150)}` });
+        const known = new Set(GANTT_LANES.map(([k]) => k));
+        for (let i = items.length - 1; i >= 0; i--) if (!known.has(items[i].lane)) items.splice(i, 1); // e.g. the meter
+        const lanes = GANTT_LANES.filter(([k]) => items.some((it) => it.lane === k));
+        // parallel tool calls get sub-rows so overlapping bars stay readable
+        const toolRows = [];
+        items.filter((it) => it.lane === "tools").sort((x, y) => x.a - y.a).forEach((it) => {
+          let r = toolRows.findIndex((endAt) => endAt <= it.a);
+          if (r < 0) { r = toolRows.length; toolRows.push(0); }
+          toolRows[r] = it.b;
+          it.sub = r;
+        });
+        const subs = Math.max(1, Math.min(8, toolRows.length)); // up to 8 sub-rows; more parallel calls share the last one
+        items.forEach((it) => {
+          if (it.lane === "tools") it.sub = Math.min(it.sub || 0, subs - 1);
+        });
+        const labelW = 170, right = 24, top = 6, rowH = 22, axisH = 22;
+        const heights = lanes.map(([k]) => (k === "tools" ? Math.max(rowH, subs * 5 + 8) : rowH));
+        const ys = heights.reduce((acc, h, i) => (acc.push((acc[i - 1] ?? top) + (i ? heights[i - 1] : 0)), acc), []);
+        const H = (ys[ys.length - 1] ?? top) + (heights[heights.length - 1] ?? rowH) + axisH;
+        const W = Math.max(420, width);
+        const plotW = W - labelW - right;
+        const x = (sec) => labelW + (Math.min(sec, end) / end) * plotW;
+        let svg = `<svg width="${W}" height="${H}" role="img" aria-label="Timeline of turn: ${lanes.length} lanes over ${fmtS(span)}">`;
+        lanes.forEach(([k, label], i) => {
+          if (i % 2 === 0) svg += `<rect x="0" y="${ys[i]}" width="${W}" height="${heights[i]}" fill="#fafaf7"/>`;
+          svg += `<text x="${labelW - 8}" y="${ys[i] + heights[i] / 2 + 4}" font-size="11.5" fill="#191919" text-anchor="end">${esc(label)}</text>`;
+        });
+        for (let t = 0; t <= end + 1e-9; t += step) {
+          const tx = x(t);
+          svg += `<line x1="${tx}" y1="${top}" x2="${tx}" y2="${H - axisH + 2}" stroke="${t ? "#e7e7e7" : "#c2c2c2"}"/>
+            <text x="${tx}" y="${H - 6}" font-size="10.5" fill="#666" text-anchor="${t ? "middle" : "start"}">${t} s</text>`;
+        }
+        const yOf = (lane) => lanes.findIndex(([k]) => k === lane);
+        for (const it of items.filter((i) => i.kind === "bar")) {
+          const r = yOf(it.lane);
+          const x1 = x(it.a), w = Math.max(2, x(it.b) - x1);
+          const isTool = it.lane === "tools";
+          const h = isTool ? 4 : 10;
+          const y = isTool ? ys[r] + 4 + (it.sub || 0) * 5 : ys[r] + (heights[r] - h) / 2;
+          svg += `<rect x="${x1}" y="${y}" width="${w}" height="${h}" rx="2" fill="${it.color}" data-tip="${esc(it.tip)}" data-li="${it.li}"/>`;
+        }
+        for (const it of items.filter((i) => i.kind === "mark")) {
+          const r = yOf(it.lane);
+          const cx = x(it.a), cy = ys[r] + heights[r] / 2, d = it.stop ? 6 : 4.5;
+          svg += `<path d="M${cx},${cy - d} L${cx + d},${cy} L${cx},${cy + d} L${cx - d},${cy} Z" fill="${it.color}" stroke="#fff" stroke-width="1.5" data-tip="${esc(it.tip)}" data-li="${it.li}"/>`;
+        }
+        if (fin) {
+          const fx = x(secsBetween(t0, fin.at));
+          svg += `<line x1="${fx}" y1="${top}" x2="${fx}" y2="${H - axisH + 2}" stroke="#191919" stroke-dasharray="3 3"/>
+            <text x="${Math.min(fx + 4, W - 60)}" y="${top + 10}" font-size="10.5" fill="#191919">done ${fmtS(span)}</text>`;
+        }
+        return svg + "</svg>";
+      }
+      function ganttLegend(es) {
+        const agents = new Set(es.filter((e) => e.type === "agent.started").map((e) => (AGENTS.some(([k]) => k === e.actor) ? e.actor : "other")));
+        const parts = AGENTS.filter(([k]) => agents.has(k)).map(([, n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`);
+        if (es.some((e) => e.type === "tool.called")) parts.push(`<span><i style="background:${TOOL_COLOR}"></i>Tool lookup</span>`);
+        parts.push(`<span><i class="dia" style="background:${CODE_COLOR}"></i>Code step or decision</span>`);
+        if (es.some((e) => WARN.has(e.type))) parts.push(`<span><i class="dia" style="background:${STOP_COLOR}"></i>Stopped or limit hit</span>`);
+        return `<div class="legend">${parts.join("")}</div>`;
+      }
+      function attachTips(el, onPick) {
+        let tip = el.querySelector(".tip");
+        if (!tip) {
+          tip = document.createElement("div");
+          tip.className = "tip";
+          el.appendChild(tip);
+        }
+        el.onmousemove = (e) => {
+          const t = e.target.getAttribute && e.target.getAttribute("data-tip");
+          if (!t) return (tip.style.display = "none");
+          const b = el.getBoundingClientRect();
+          tip.textContent = t;
+          tip.style.display = "block";
+          tip.style.left = Math.max(0, Math.min(e.clientX - b.left + 10, b.width - tip.offsetWidth - 4)) + "px";
+          tip.style.top = e.clientY - b.top - 30 + "px";
+        };
+        el.onmouseleave = () => (tip.style.display = "none");
+        el.onclick = (e) => {
+          const li = e.target.getAttribute && e.target.getAttribute("data-li");
+          if (li != null && onPick) onPick(Number(li));
+        };
+      }
+      // the numbered list of one turn (the text view of the timeline); each item can be picked from the chart
+      function turnListHtml(t, ti) {
+        const es = t.es;
+        const t0 = es[0].at;
+        let prev = t0;
+        const usage = es.filter((e) => e.type === "usage.recorded" && e.payload && e.payload.agent);
+        const tm = (e) => {
+          const out = `<span class="tm">+${fmtS(secsBetween(t0, e.at))} · took ${fmtS(secsBetween(prev, e.at))}</span>`;
+          prev = e.at;
+          return out;
+        };
+        const tools = es.filter((e) => e.type === "tool.called").map((e) => (e.payload && e.payload.tool) || e.summary);
+        let toolsShown = false;
+        let h = `<ol class="steps">`;
+        es.forEach((e, idx) => {
+          if (e.type === "tool.called" && !toolsShown) {
+            toolsShown = true;
+            const lastTool = [...es].reverse().find((x) => x.type === "tool.result" || x.type === "tool.called");
+            h += `<li id="st-li-${ti}-${idx}">${tm(e)}<span class="lbl">Looked up</span>${tools.length} tool call(s) over ${fmtS(secsBetween(e.at, lastTool.at))}: ${esc([...new Set(tools)].join(", "))}</li>`;
+            return;
+          }
+          const lbl = STEP_LABEL[e.type];
+          if (!lbl) return;
+          const who = e.type === "agent.output" ? String(e.actor).replace("_agent", "").replace("(fallback)", " (rules)") : lbl;
+          let model = "";
+          if (e.type === "agent.output") {
+            const name = String(e.actor).replace("(fallback)", "");
+            const u = usage.filter((x) => x.payload.agent === name && x.at <= e.at).pop();
+            if (u) model = ` <span class="small">(model ${fmtS(Number(u.payload.seconds || 0))}, ${tok((u.payload.input_tokens || 0) + (u.payload.output_tokens || 0) + (u.payload.thinking_tokens || 0))} tokens)</span>`;
+          }
+          h += `<li id="st-li-${ti}-${idx}" class="${WARN.has(e.type) ? "warn" : ""}">${tm(e)}<span class="lbl">${esc(e.type === "agent.output" ? who : lbl)}</span>${esc(e.summary)}${model}`;
+          if (e.type === "vendor.search") h += dispatchTable(e.payload || {});
+          h += "</li>";
+        });
+        return h + "</ol>";
+      }
+      let STEP_TURN = 0;
+      function renderStepsView(evs) {
+        const turns = turnsOf(evs);
+        if (!turns.length) return ($("dSteps").innerHTML = '<span class="small">No events.</span>');
+        STEP_TURN = Math.min(STEP_TURN, turns.length - 1);
+        $("dSteps").innerHTML =
+          wholeHtml(evs, turns) +
+          `<div class="charts"><figure><figcaption>Where the time went, per turn (seconds)</figcaption><div class="chart" id="stOverview"></div></figure></div>
+          <div class="turntabs" role="tablist" aria-label="Turns">${turns
+            .map((t, i) => `<button type="button" role="tab" aria-selected="${i === STEP_TURN}" data-turn="${i}">Turn ${i + 1} · ${fmtS(t.took)}</button>`)
+            .join("")}</div>
+          <div id="stTurn"></div>`;
+        stackChart($("stOverview"), overviewRows(turns), [...AGENTS, REST], (x) => `${Number(x).toFixed(1)} s`);
+        document.querySelectorAll("#dSteps .turntabs button").forEach((b) => {
+          b.onclick = () => {
+            STEP_TURN = Number(b.dataset.turn);
+            renderStepsView(evs);
+          };
+        });
+        const t = turns[STEP_TURN];
+        const head = `<div class="turnhead"><b>Turn ${STEP_TURN + 1}</b> · ${fmtS(t.took)} · ${esc(t.first.summary)}${t.first.payload && t.first.payload.text ? ` · “${esc(String(t.first.payload.text).slice(0, 160))}”` : ""}</div>`;
+        $("stTurn").innerHTML = `${head}<figure style="margin:0"><figcaption class="small">What ran when: hover a mark for details, click it to jump to the step below</figcaption>${ganttLegend(t.es)}<div class="chart gantt" id="stGantt"></div></figure><div id="stList">${turnListHtml(t, STEP_TURN)}</div>`;
+        const g = $("stGantt");
+        g.innerHTML = ganttSvg(t.es, g.clientWidth || 900);
+        attachTips(g, (idx) => {
+          const li = document.getElementById(`st-li-${STEP_TURN}-${idx}`) || [...document.querySelectorAll("#stList li")][0];
+          if (!li) return;
+          document.querySelectorAll("#stList li.hl").forEach((x) => x.classList.remove("hl"));
+          li.classList.add("hl");
+          li.scrollIntoView({ block: "center", behavior: "smooth" });
+        });
       }
       const EVCACHE = {};
       async function cellEvents(k) {
@@ -1118,7 +1369,7 @@
         if (!c || !c.transcript) return;
         try {
           const evs = await cellEvents(SEL);
-          if (k === `${BATCH.id}|${SEL}`) $("dSteps").innerHTML = stepsHtml(evs);
+          if (k === `${BATCH.id}|${SEL}`) renderStepsView(evs);
         } catch (err) {
           $("dSteps").innerHTML = `<span class="r">${esc(err.message)}</span>`;
         }
@@ -1129,6 +1380,7 @@
         renderMatrix();
         renderDetail();
         $("dSteps").innerHTML = '<span class="small">loading…</span>';
+        STEP_TURN = 0;
         renderSteps();
       }
 
