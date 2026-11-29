@@ -342,6 +342,46 @@
   justify-content: flex-end;
 }
 
+/* Log in: the Arbio secondary button (grey fill, mono, inset overlay on hover). */
+.login {
+  display: inline-flex;
+  align-items: center;
+  height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: var(--radius-lg);
+  background: var(--color-grey-200);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.43;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    box-shadow 150ms var(--ease-standard),
+    transform 150ms ease-out;
+}
+
+.login:active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .login:hover {
+    box-shadow: var(--overlay-hover);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login {
+    transition: none;
+  }
+
+  .login:active {
+    transform: none;
+  }
+}
+
 /* The split fills the rest of the first screen; the page scrolls on to the sections. */
 .split {
   display: grid;

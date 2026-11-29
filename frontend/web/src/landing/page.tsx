@@ -40,6 +40,10 @@ function litBy(turns: readonly Turn[]): Lit {
   return reply ? { litUnits: reply.litUnits, riserLit: reply.riserLit } : NOTHING_LIT;
 }
 
+// Staff log in through the Poppy staff app on its own origin; without it configured there is no link.
+const poppyUrl = import.meta.env.VITE_PUBLIC_POPPY_URL?.replace(/\/+$/, "");
+const staffLogin = poppyUrl ? `${poppyUrl}/sparekey-staff.html` : null;
+
 /** Split view: the building on one side, the chat on the other. Parts marked in the model travel with the message. */
 export function LandingSplitPage() {
   const reducedMotion = useSyncExternalStore(
@@ -169,8 +173,13 @@ export function LandingSplitPage() {
       <header className={styles.topBar}>
         <h1 className={styles.brand}>SpareKey</h1>
         <span className={styles.demoTag}>Demo building, Torstrasse 112</span>
-        {/* Account slot, top right: the Log in button and dialog land here (feat/auth-ui). */}
-        <div className={styles.account} data-slot="account" />
+        <div className={styles.account} data-slot="account">
+          {staffLogin ? (
+            <a className={styles.login} href={staffLogin}>
+              Log in
+            </a>
+          ) : null}
+        </div>
       </header>
       <main>
         <div className={styles.split}>
