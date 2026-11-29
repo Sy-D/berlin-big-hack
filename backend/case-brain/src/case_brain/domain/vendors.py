@@ -1,8 +1,10 @@
 """Vendor search under a ticket budget. Deterministic: the planner says *that* a job is needed, this module says
 *who* can do it, *when* and *for how much*, and refuses options that do not fit the money left on the ticket.
 
-Sorting: P1/P2 earliest arrival first, then price; P3/P4 cheapest first, then arrival. Every option considered is
-returned with the reason it was kept or dropped, so the trace shows the search, not only the winner."""
+Sorting: P1/P2 earliest arrival first, then price; P3/P4 cheapest first, then arrival. A vendor who already repaired
+this flat (`known`) is preferred when it fits the budget and arrives the same day as the earliest option: it knows
+the installation, and a repeat fault goes back to whoever fixed it. Every option considered is returned with the
+reason it was kept or dropped, so the trace shows the search, not only the winner."""
 
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
@@ -81,7 +83,9 @@ def search(
     priority: str,
     budget_left: float | None,
     exclude: set[str] = frozenset(),
+    known: frozenset[str] = frozenset(),
 ) -> tuple[Option | None, list[Option]]:
+    """`known`: names of vendors who finished a maintenance job in this flat."""
     options: list[tuple[datetime | None, Option]] = []
     for v in directory()["vendors"]:
         if category not in v["categories"] or v["city"].lower() != (city or "").lower():
@@ -104,6 +108,7 @@ def search(
             f"arrives {fmt_when(arrive, now)}, about {cost:.0f} EUR"
             + (" (price assumed)" if v["assumed"] else "")
             + ("" if fits else f"; over the {budget_left:.0f} EUR left on the ticket")
+            + ("; repaired this flat before" if v["name"] in known else "")
         )
         options.append(
             (arrive, Option(v["id"], v["name"], v["team"], True, arrive.isoformat(), cost, fits, v["assumed"], why))
@@ -111,6 +116,12 @@ def search(
     usable = [(t, o) for t, o in options if o.available and o.fits_budget]
     if priority in ("P1", "P2"):
         usable.sort(key=lambda x: (x[0], x[1].est_cost_eur))
+        if usable:
+            first_day = usable[0][0].date()
+            repeat = next((x for x in usable if x[1].name in known and x[0].date() == first_day), None)
+            if repeat:
+                usable.remove(repeat)
+                usable.insert(0, repeat)
     else:
         usable.sort(key=lambda x: (x[1].est_cost_eur, x[0]))
     chosen = usable[0][1] if usable else None

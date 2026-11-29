@@ -53,7 +53,7 @@ async def replace_vendor(ctx: RunContext, job_ev: Event, kind: str, note: str, b
         f"Released {float(job.get('est_cost_eur') or 0):.0f} EUR; {{left}} of {total:.0f} EUR left",
     )
     category = job.get("category") or view.case_type or "broken_item"
-    vendor, blocked_why = book_vendor(ctx, category, city, prio, left, failed)
+    vendor, blocked_why = book_vendor(ctx, category, city, prio, left, failed, view.unit_id)
     refs = [job_id, *[x for x in [job.get("vendor_id")] if x]]
     ctx.emit(
         "step.proposed",

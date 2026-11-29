@@ -44,6 +44,23 @@ def test_vendor_search_respects_budget_and_priority():
     assert p3.vendor_id == "elektroblitz-berlin"  # P3: cheapest first
 
 
+def test_urgent_repeat_fault_goes_back_to_the_vendor_who_repaired_the_flat_if_it_comes_the_same_day():
+    from case_brain.domain.vendors import search
+    from case_brain.infrastructure.data_pack import pack
+
+    # Haustechnik Kowalczyk fixed the F.28 fault in Loft 31 on 12 Nov (Arbio job history).
+    known = pack().past_vendors("unt-a80ad179fd0b")
+    assert "Haustechnik Kowalczyk" in known
+    back, opts = search("heating_hot_water", "Berlin", SATURDAY_10, priority="P1", budget_left=500, known=known)
+    assert back.vendor_id == "haustechnik-kowalczyk" and back.eta.startswith("2026-11-28T16:00")
+    assert "repaired this flat before" in back.why
+    assert any(o.vendor_id == "notdienst-berlin" for o in opts)  # the faster stranger stays in the trace
+    # On Sunday the known vendor only comes on Monday: urgent work does not wait for it.
+    sunday = datetime.fromisoformat("2026-11-29T10:00:00+01:00")
+    fast, _ = search("heating_hot_water", "Berlin", sunday, priority="P1", budget_left=500, known=known)
+    assert fast.vendor_id == "notdienst-berlin"
+
+
 def test_small_budget_blocks_the_job_and_asks_a_human(client):
     r = client.post(
         "/api/ask",

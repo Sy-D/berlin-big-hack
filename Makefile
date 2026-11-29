@@ -25,7 +25,7 @@ export NEO4J_BOLT_PORT ?= 7687
 export PHOENIX_PORT ?= 6006
 PORT_VARS := SPAREKEY_PORT BRAIN_PORT MCP_DATA_PORT MCP_TOOLS_PORT NEO4J_HTTP_PORT NEO4J_BOLT_PORT PHOENIX_PORT
 
-.PHONY: help setup env build test lint run run-api run-brain ports up down logs ps seed open clean phone-setup phone guest-reset \
+.PHONY: help setup env build test lint run run-api run-brain ports up down logs ps seed open clean phone-setup phone guest-reset demo-seed \
 	web-dev dev \
 	sk-install sk-env sk-services sk-services-down sk-db sk-api sk-web sk-run sk-test sk-gates test-all
 
@@ -112,6 +112,9 @@ phone: ## boot the emulator, forward :3100 and :8000 to the laptop, open the gue
 
 guest-reset: ## forget every guest username, guest call and invite link in the running SpareKey API
 	docker exec -w /app sparekey-sparekey-api-1 node server/reset-guests.js
+
+demo-seed: ## presentation: office account, worker @klaus_becker and role routes in the running SpareKey API
+	docker exec -w /app sparekey-sparekey-api-1 node server/demo-seed.js
 
 # ---------------- Hausmeister 3D view (frontend/web, route /hausmeister) ----------------
 # The web app draws each building with the Blender apartment (frontend/web/public/models/apartment.glb) and reads

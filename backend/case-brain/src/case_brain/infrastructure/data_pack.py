@@ -97,6 +97,18 @@ class DataPack:
             units = [u for u in units if (u.get("profile") or {}).get("floor") == int(m.group(1))] or units
         return sorted(u["resourceId"] for u in units)
 
+    def past_vendors(self, unit_id: str | None) -> frozenset[str]:
+        """Vendors who finished a maintenance job in this flat (the job history's assignees)."""
+        return frozenset(
+            name
+            for j in self.jobs
+            if unit_id
+            and j.get("unitResourceId") == unit_id
+            and j.get("department") == "maintenance"
+            and j.get("status") == "finished"
+            for name in j.get("assignees") or []
+        )
+
     # ---------- knowledge freshness ----------
     def stale_reason(self, k: dict) -> str | None:
         """Why a knowledge entry is out of date: a later repair replaced what it describes, or the unit data differs."""

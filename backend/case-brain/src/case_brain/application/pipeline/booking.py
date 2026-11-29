@@ -2,15 +2,28 @@
 
 from case_brain.application.pipeline.context import RunContext
 from case_brain.domain import vendors
-from case_brain.infrastructure.data_pack import snapshot_now
+from case_brain.infrastructure.data_pack import pack, snapshot_now
 
 
 def book_vendor(
-    ctx: RunContext, category: str, city: str, prio: str, money_left: float, exclude: set[str]
+    ctx: RunContext,
+    category: str,
+    city: str,
+    prio: str,
+    money_left: float,
+    exclude: set[str],
+    unit_id: str | None = None,
 ) -> tuple[vendors.Option | None, str]:
-    """(vendor or None, blocked reason or ''). No options at all means the internal team takes the job."""
+    """(vendor or None, blocked reason or ''). No options at all means the internal team takes the job. A vendor who
+    already repaired the flat is preferred for urgent work when it can still come the same day."""
     chosen, options = vendors.search(
-        category, city, snapshot_now(), priority=prio, budget_left=money_left, exclude=exclude
+        category,
+        city,
+        snapshot_now(),
+        priority=prio,
+        budget_left=money_left,
+        exclude=exclude,
+        known=pack().past_vendors(unit_id),
     )
     if not options:
         return None, ""
