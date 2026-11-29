@@ -16,6 +16,8 @@ export interface Turn {
 }
 
 interface ChatProps {
+  /** The building currently in view. */
+  readonly buildingName: string;
   /** The chat field, so the page can focus it. */
   readonly inputRef: React.RefObject<HTMLTextAreaElement | null>;
   readonly turns: readonly Turn[];
@@ -41,6 +43,7 @@ interface ChatProps {
  * examples and pills, the thinking orb, close, full screen and earlier chats. Marked parts ride along as chips.
  */
 export function Chat({
+  buildingName,
   inputRef,
   turns,
   draft,
@@ -90,8 +93,8 @@ export function Chat({
         tabIndex={0}
       >
         <p className={styles.welcome}>
-          Hi, I am SpareKey. Tap whatever is not working in the building, or pick it from the list,
-          then tell me what happened.
+          Hi, I am SpareKey. Tap whatever is not working in {buildingName}, or pick it from the
+          list, then tell me what happened.
         </p>
         {chatting ? null : (
           <>
@@ -130,7 +133,7 @@ export function Chat({
             ) : (
               <p className={chatStyles.thinking} role="status" data-testid="thinking">
                 <ThinkingOrb state="working" size={20} theme="light" aria-hidden="true" />
-                <span>Checking the building…</span>
+                <span>Checking {buildingName}…</span>
               </p>
             )}
           </div>

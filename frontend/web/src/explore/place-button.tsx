@@ -9,10 +9,13 @@ export function PlaceButton(props: CardButtonProps) {
     <button
       type="button"
       className={props.className}
-      onClick={props.onPress}
+      aria-label={props.label}
+      // A click from the keyboard (Enter or Space) has no pointer behind it, so its detail is 0.
+      onClick={(event) => props.onPress(event.detail === 0)}
+      data-place={props.place}
       data-selected={props.selected || undefined}
-      data-alert={props.alert || undefined}
-      data-side={props.side}
+      data-status={props.status}
+      data-size={props.size}
     >
       {props.children}
     </button>

@@ -20,6 +20,8 @@ export interface ExploreState {
   readonly buildingId: BuildingId;
   readonly unitId: string;
   readonly fitting: Fitting;
+  /** A building picked on the city map: its dot is ringed and the tray shows its details. Any other move clears it. */
+  readonly picked?: BuildingId;
 }
 
 export type ExploreEvent =
@@ -29,7 +31,9 @@ export type ExploreEvent =
   | { readonly type: "selectCity"; readonly cityId: CityId }
   | { readonly type: "selectBuilding"; readonly buildingId: BuildingId }
   | { readonly type: "selectUnit"; readonly unitId: string }
-  | { readonly type: "selectFitting"; readonly fitting: Fitting };
+  | { readonly type: "selectFitting"; readonly fitting: Fitting }
+  | { readonly type: "pick"; readonly buildingId: BuildingId }
+  | { readonly type: "unpick" };
 
 export const initialState: ExploreState = {
   level: "building",
@@ -55,6 +59,30 @@ function fittingIn(unitId: string, wanted: Fitting): Fitting {
 }
 
 export function explore(state: ExploreState, event: ExploreEvent): ExploreState {
+  const { picked, ...rest } = state;
+  // Keep the same object when nothing was picked, so an event that changes nothing returns the state as it was.
+  const unpicked = picked ? rest : state;
+  switch (event.type) {
+    case "pick":
+      if (state.level !== "city" || buildingOf(event.buildingId).cityId !== state.cityId)
+        return state;
+      return { ...state, picked: event.buildingId };
+    case "unpick":
+      return unpicked;
+    case "zoomIn":
+      // Zooming in from the city map enters the picked building, not the one entered last.
+      if (picked && state.level === "city")
+        return move(unpicked, { type: "selectBuilding", buildingId: picked });
+      return move(unpicked, event);
+    default:
+      return move(unpicked, event);
+  }
+}
+
+function move(
+  state: ExploreState,
+  event: Exclude<ExploreEvent, { type: "pick" | "unpick" }>,
+): ExploreState {
   switch (event.type) {
     case "zoomIn":
     case "zoomOut": {

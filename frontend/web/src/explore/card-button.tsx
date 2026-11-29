@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import { Button } from "react-aria-components";
 import { HoverCard } from "@/components/ui/hover-card";
 import { BuildingCard, CityCard, UnitCard } from "./cards";
-import type { DemoBuilding, DemoCity } from "./places";
+import type { DemoBuilding, DemoCity, TicketStatus } from "./places";
 
-// A button with a hover card: the city and building pins, and the apartment choices. Loaded as its own chunk after
+// A button with a hover card: the city and building dots, and the apartment choices. Loaded as its own chunk after
 // the page is up; until then `PlaceButton` (explore.tsx) draws the same button without the card.
 
 export type Card =
@@ -15,12 +15,17 @@ export type Card =
 export interface CardButtonProps {
   readonly card: Card;
   readonly className: string | undefined;
-  readonly onPress: () => void;
-  readonly children: ReactNode;
+  /** `viaKeyboard` is true for Enter or Space, so the caller can move focus on. */
+  readonly onPress: (viaKeyboard: boolean) => void;
+  readonly children?: ReactNode;
+  /** The accessible name of a button without text, such as a dot on the map. */
+  readonly label?: string;
+  /** The place id, so focus can return to this button. */
+  readonly place?: string;
   readonly selected?: boolean;
-  readonly alert?: boolean;
-  /** For a city pin: the side of the dot its name sits on. */
-  readonly side?: "left" | "right";
+  readonly status?: TicketStatus;
+  /** A city dot's size step: 1, 2 or 3 and more buildings. */
+  readonly size?: 1 | 2 | 3;
 }
 
 function CardContent({ card }: { readonly card: Card }) {
@@ -39,18 +44,22 @@ export default function CardButton({
   className,
   onPress,
   children,
+  label,
+  place,
   selected,
-  alert,
-  side,
+  status,
+  size,
 }: CardButtonProps) {
   return (
     <HoverCard>
       <Button
         className={className ?? ""}
-        onPress={onPress}
+        {...(label ? { "aria-label": label } : {})}
+        onPress={(event) => onPress(event.pointerType === "keyboard")}
+        data-place={place}
         data-selected={selected || undefined}
-        data-alert={alert || undefined}
-        data-side={side}
+        data-status={status}
+        data-size={size}
       >
         {children}
       </Button>

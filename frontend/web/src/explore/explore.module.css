@@ -119,9 +119,13 @@
     background: var(--grey-1);
   }
 
-  .cityPin:hover,
-  .buildingPin:hover {
-    transform: translateY(-2px);
+  .close:hover {
+    background: var(--grey-1);
+    color: var(--ink);
+  }
+
+  .enter:hover {
+    box-shadow: var(--overlay-hover-on-ink);
   }
 }
 
@@ -210,83 +214,104 @@
   color: inherit;
 }
 
-/* Pins on the map. MapLibre positions the marker element; the button inside carries the look. */
+/* Dots on the map. MapLibre centres the marker element on the place; the button inside is the dot. No text on the
+   map: the name and counts are on the hover card. The ring shows the worst open ticket, lime shows the pick. */
 
-.cityPin,
-.buildingPin {
-  display: inline-flex;
+.dot {
+  position: relative;
+  display: block;
+  width: 0.875rem;
+  height: 0.875rem;
+  padding: 0;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 1px 3px color-mix(in oklch, var(--ink) 35%, transparent);
+  cursor: pointer;
+  transition:
+    transform 0.15s var(--ease),
+    box-shadow 0.15s var(--ease);
+}
+
+.dot[data-status="open"] {
+  border-color: var(--color-attention);
+}
+
+.dot[data-status="urgent"] {
+  border-color: var(--color-broken);
+}
+
+/* A city dot grows with its buildings. */
+.dot[data-size="2"] {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.dot[data-size="3"] {
+  width: 1.375rem;
+  height: 1.375rem;
+  border-width: 3px;
+}
+
+/* The pick: a lime ring with an ink hairline, so it reads on the light map. */
+.dot[data-selected] {
+  box-shadow:
+    0 0 0 4px var(--here),
+    0 0 0 5px var(--ink);
+}
+
+.page .dot:focus-visible {
+  outline-offset: 6px;
+}
+
+.dot:active,
+.dot[data-pressed] {
+  transform: scale(0.92);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dot:hover {
+    transform: scale(1.2);
+  }
+}
+
+/* A 44 px target on touch only: on a desktop globe, close cities would take each other's hover. */
+@media (pointer: coarse) {
+  .dot::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Open tickets, after a dot in the colour of the worst status */
+
+.tickets {
+  display: flex;
   align-items: center;
   gap: 0.375rem;
-  min-height: 2.25rem;
-  padding: 0 0.75rem;
-  border: 0;
-  border-radius: 999px;
-  box-shadow: var(--shadow);
-  font-size: 0.875rem;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: transform 0.15s var(--ease);
 }
 
-.cityPin {
-  background: var(--primary);
-  color: var(--primary-foreground);
-}
-
-/* On the globe a city is a dot with its name beside it, left or right, so close cities stay apart. */
-.cityPin {
-  min-height: 1.75rem;
-  padding: 0 0.625rem 0 0.5rem;
-  font-size: 0.8125rem;
-}
-
-.cityPin[data-side="left"] {
-  flex-direction: row-reverse;
-  padding: 0 0.5rem 0 0.625rem;
-}
-
-.cityPin::before {
+.tickets::before {
   content: "";
   flex: none;
-  width: 0.75rem;
-  height: 0.75rem;
-  border: 2px solid var(--primary-foreground);
-  border-radius: 50%;
-  box-sizing: border-box;
-}
-
-.count {
-  padding: 0 0.3125rem;
-  border-radius: 999px;
-  background: var(--primary-foreground);
-  color: var(--primary);
-  font-size: 0.6875rem;
-  line-height: 1.125rem;
-}
-
-.buildingPin {
-  background: var(--surface);
-  color: var(--ink);
-}
-
-.buildingPin::before {
-  content: "";
   width: 0.5rem;
   height: 0.5rem;
-  border-radius: 2px;
-  background: var(--ink);
+  border-radius: 50%;
+  background: var(--color-done);
 }
 
-.buildingPin[data-alert]::before {
-  background: var(--alert);
+.tickets[data-status="open"]::before {
+  background: var(--color-attention);
 }
 
-.cityPin:active,
-.buildingPin:active,
-.cityPin[data-pressed],
-.buildingPin[data-pressed] {
-  transform: scale(0.97);
+.tickets[data-status="urgent"]::before {
+  background: var(--color-broken);
 }
 
 /* Hover cards */
@@ -307,10 +332,6 @@
 
 .cardMeta {
   color: var(--ink-2);
-}
-
-.cardMeta[data-alert] {
-  color: var(--alert);
 }
 
 /* The card that follows the mouse over the building */
@@ -403,6 +424,74 @@
   font-weight: 600;
 }
 
+/* The panel of a building picked on the city map */
+
+.panelHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin: -0.375rem -0.5rem 0 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--ink-2);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.tray .tickets {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+}
+
+.units {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0.625rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.units li {
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--radius-md);
+  background: var(--grey-1);
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.enter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: 0.75rem;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 0.15s var(--ease);
+}
+
+.enter:active {
+  transform: scale(0.97);
+}
+
 .zoom {
   position: absolute;
   right: 1rem;
@@ -473,10 +562,17 @@
   .layer,
   .layer[data-shown="false"],
   .stage[data-level="building"] .scene[data-shown="true"],
-  .cityPin,
-  .buildingPin,
+  .dot,
+  .enter,
   .pointerCard {
     transition: none;
+  }
+
+  .dot:hover,
+  .dot:active,
+  .dot[data-pressed],
+  .enter:active {
+    transform: none;
   }
 
   .layer[data-away] {
