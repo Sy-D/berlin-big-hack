@@ -101,7 +101,7 @@ def test_yes_books_a_callback_that_rings_with_the_status(client, tmp_path):
     asyncio.run(_run(session, script))
     agent = [t for r, t in line.said if r == "agent"]
     assert any(t.startswith("Answer to: the shower is cold") and "call you back" in t for t in agent)
-    assert any("we will call you back in about 2 minutes" in t for t in agent)
+    assert any("we will call you back in about 20 seconds" in t for t in agent)
     assert asked == ["the shower is cold"], "the answer to the offer is not a brain turn"
     [cb] = cbs.pending()
     asyncio.run(cbs.tick(now=cb.due - 1))

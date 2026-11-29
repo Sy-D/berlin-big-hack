@@ -55,7 +55,7 @@ browser     ─► softphone /voice ─┘   (one Transport each)  └◄─ 20 
 6. **Call-back offer.** Once per call, when the open case has work handed to someone else (a booked job,
    `notify_team`, `escalate_to_human`, `call_out`), the answer ends with "Would you like us to call you back when
    there is news?". The next turn decides (`application/voice/callbacks.py`):
-   - *yes*: `callback.scheduled`, rung after `CALLBACK_AFTER_S` (120 s for the demo) through the SpareKey app. The call
+   - *yes*: `callback.scheduled`, rung after `CALLBACK_AFTER_S` (20 s for the demo) through the SpareKey app. The call
      opens with the case's latest status and continues as a normal conversation. `GET /api/callbacks` lists the
      booked ones; `POST /api/callbacks/{id}/now` rings one at once (the "Ring now" button on `/voice`).
    - *no*: a voice message with the same status is recorded (`voice_message.created`) and sent to the guest's

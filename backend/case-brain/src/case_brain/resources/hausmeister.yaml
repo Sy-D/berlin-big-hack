@@ -1,0 +1,38 @@
+# Hausmeister (caretaker) per building. DEMO ROSTER: the data pack has no caretakers, so these people are invented
+# for the demo and carry no contact data. Building IDs are the data pack's. Replace with Arbio's partner list when the
+# Hausmeister portal gets its logins (each id becomes one login).
+hausmeister:
+  - id: hm-lindenhof
+    name: Klaus Becker
+    area: Berlin Prenzlauer Berg
+    languages: [de, en]
+    buildings: [bld-c4dd6b9eba2c, bld-650cdd7b0c00] # Lindenhof Vorderhaus, Hinterhaus
+  - id: hm-kanalblick
+    name: Mehmet Yilmaz
+    area: Berlin Neukölln
+    languages: [de, tr, en]
+    buildings: [bld-51c890fc63a9] # Kanalblick
+  - id: hm-wien
+    name: Andrea Pichler
+    area: Wien Mariahilf and Rudolfsheim
+    languages: [de, en]
+    buildings: [bld-9582c4544209, bld-2f30329d5c94] # Hofgarten Residenz, Stadtbahnbogen
+
+# Web search (Tavily) for alternatives when a ticket's job changes: a vendor cancels, falls sick, does not show up or
+# is late, or a Hausmeister marks the ticket blocked. {area} is the property's postcode and city, never a street or
+# a guest. Results are untrusted web text: shown to the Hausmeister as leads, never booked or called automatically.
+search:
+  max_results: 5
+  min_score: 0.3 # Tavily relevance; drops off-topic hits such as a clinic for an electrician query
+  cache_minutes: 15
+  queries:
+    heating_hot_water: ["Heizung Notdienst Installateur {area}", "Heizlüfter kaufen {area}"]
+    broken_item: ["Handwerker Reparatur Notdienst {area}", "Baumarkt {area}"]
+    safety: ["Elektriker Notdienst {area}"]
+    wifi: ["Internet Router Techniker Vor-Ort-Service {area}"]
+    lock_battery: ["Schlüsseldienst Smart Lock {area}"]
+    access: ["Schlüsseldienst Notdienst {area}"]
+    cleanliness: ["Reinigungsfirma Sofortreinigung {area}"]
+    pests: ["Schädlingsbekämpfung Notdienst {area}"]
+    noise_rules: ["Hausverwaltung Notdienst {area}"]
+    default: ["Hausmeisterservice Handwerker Notdienst {area}"]

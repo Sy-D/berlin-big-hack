@@ -10,7 +10,8 @@ dashboard and the operations apps.
 
 What each part does: [`docs/FEATURES.md`](docs/FEATURES.md). Every endpoint: [`docs/ENDPOINTS.md`](docs/ENDPOINTS.md).
 The live pipeline from guest message to building twin: [`docs/BUILDING_TWIN.md`](docs/BUILDING_TWIN.md). The demo,
-step by step: [`docs/DEMO.md`](docs/DEMO.md).
+step by step: [`docs/DEMO.md`](docs/DEMO.md). Hausmeister tickets per building, with a traced history and web
+alternatives: [`docs/HAUSMEISTER.md`](docs/HAUSMEISTER.md).
 
 ## Repository layout
 
@@ -110,6 +111,7 @@ Keys in `backend/case-brain/.env`: `GEMINI_API_KEY` (agents), `GRADIUM_API_KEY` 
 | http://localhost:8000/voice | softphone, guest app invites and calls, booked call-backs |
 | http://localhost:8000/tickets | ticket board |
 | http://localhost:8000/twin/ | 3D building twin of Lindenhof, live |
+| http://localhost:8000/hausmeister | Hausmeister tickets per building: status, trace, web alternatives |
 | http://localhost:8000/docs | case brain API (OpenAPI) |
 | http://localhost:3100/ | SpareKey public assistant |
 | http://localhost:3100/sparekey.html | SpareKey office console |

@@ -92,6 +92,7 @@ PHRASES: dict[str, dict[str, str]] = {
         "goodbye": "Thank you for calling. Goodbye.",
         "offer_callback": "Would you like us to call you back when there is news?",
         "callback_booked": "Alright, we will call you back in about {minutes} minutes.",
+        "callback_booked_soon": "Alright, we will call you back in about {seconds} seconds.",
         "voice_message": "No problem. I will send you a short voice message with the update instead.",
         "outbound": "Hi {name}, this is SpareKey calling about your stay.",
     },
@@ -109,6 +110,7 @@ PHRASES: dict[str, dict[str, str]] = {
         "goodbye": "Danke für Ihren Anruf. Auf Wiederhören.",
         "offer_callback": "Sollen wir Sie zurückrufen, sobald es Neuigkeiten gibt?",
         "callback_booked": "Gut, wir rufen Sie in etwa {minutes} Minuten zurück.",
+        "callback_booked_soon": "Gut, wir rufen Sie in etwa {seconds} Sekunden zurück.",
         "voice_message": "Kein Problem. Ich schicke Ihnen stattdessen eine kurze Sprachnachricht mit dem Stand.",
         "outbound": "Hallo {name}, hier ist SpareKey, wir rufen wegen Ihres Aufenthalts an.",
     },
@@ -124,6 +126,7 @@ PHRASES: dict[str, dict[str, str]] = {
         "goodbye": "Merci de votre appel. Au revoir.",
         "offer_callback": "Voulez-vous que nous vous rappelions dès qu'il y a du nouveau ?",
         "callback_booked": "Très bien, nous vous rappelons dans environ {minutes} minutes.",
+        "callback_booked_soon": "Très bien, nous vous rappelons dans environ {seconds} secondes.",
         "voice_message": "Pas de souci. Je vous envoie plutôt un court message vocal avec les nouvelles.",
         "outbound": "Bonjour {name}, ici SpareKey, nous vous appelons au sujet de votre séjour.",
     },
@@ -139,6 +142,7 @@ PHRASES: dict[str, dict[str, str]] = {
         "goodbye": "Gracias por llamar. Adiós.",
         "offer_callback": "¿Quiere que le llamemos cuando haya novedades?",
         "callback_booked": "De acuerdo, le llamaremos en unos {minutes} minutos.",
+        "callback_booked_soon": "De acuerdo, le llamaremos en unos {seconds} segundos.",
         "voice_message": "No hay problema. Le enviaré un breve mensaje de voz con la novedad.",
         "outbound": "Hola {name}, le llamamos de SpareKey por su estancia.",
     },
@@ -154,6 +158,7 @@ PHRASES: dict[str, dict[str, str]] = {
         "goodbye": "Obrigado pela chamada. Adeus.",
         "offer_callback": "Quer que lhe liguemos de volta quando houver novidades?",
         "callback_booked": "Muito bem, ligamos de volta dentro de cerca de {minutes} minutos.",
+        "callback_booked_soon": "Muito bem, ligamos de volta dentro de cerca de {seconds} segundos.",
         "voice_message": "Sem problema. Envio-lhe antes uma curta mensagem de voz com a novidade.",
         "outbound": "Olá {name}, fala a SpareKey sobre a sua estadia.",
     },
@@ -598,7 +603,10 @@ class CallSession:
         rid, case_id = self.ctx.reservation_id, self._offer_case
         if ans == "yes":
             delay = self.callbacks.schedule(rid, case_id, self.lang, self.ctx.call_id)
-            await self._say(phrase(self.lang, "callback_booked", minutes=str(max(1, round(delay / 60)))))
+            if delay < 90:
+                await self._say(phrase(self.lang, "callback_booked_soon", seconds=str(delay)))
+            else:
+                await self._say(phrase(self.lang, "callback_booked", minutes=str(max(1, round(delay / 60)))))
         else:
             await self._say(phrase(self.lang, "voice_message"))
             task = asyncio.create_task(self.callbacks.voice_message(rid, case_id, self.lang))

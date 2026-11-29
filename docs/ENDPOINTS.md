@@ -52,6 +52,25 @@ Source: `backend/case-brain/src/case_brain/interfaces/http/routers/cases.py`
 | GET | `/api/cases/{case_id}/branches` | Alternative branches the planner considered for a case. |
 | GET | `/api/tickets` | The ticket board: open work per team, scope (reservation, unit, building), owner, next guest update. |
 
+### Hausmeister tickets
+
+Source: `backend/case-brain/src/case_brain/interfaces/http/routers/hausmeister.py`. Every write takes `by`, `reason`
+(the argument), `evidence` (up to 10 of `{kind, ref, quote}`) and `reasoning` (up to 8 steps). See `docs/HAUSMEISTER.md`.
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/api/hausmeister` | The roster: each Hausmeister, their buildings, open and blocked ticket counts. |
+| GET | `/api/hausmeister/statuses` | Ticket statuses and the allowed transitions. |
+| GET | `/api/hausmeister/tickets` | Tickets, filtered by `hausmeister`, `building`, `status` and `include` (active, removed, archived, all). |
+| GET | `/api/hausmeister/tickets/{id}` | One ticket with its full trace: every change with argument, evidence and reasoning. |
+| POST | `/api/hausmeister/tickets` | Open a ticket for a building (the building's Hausmeister unless `hausmeister_id` is given). |
+| POST | `/api/hausmeister/tickets/{id}/status` | Change status; only allowed transitions (409 otherwise). `blocked` starts a web search for alternatives. |
+| POST | `/api/hausmeister/tickets/{id}/update` | Change title, priority, category, note or due date. |
+| POST | `/api/hausmeister/tickets/{id}/reassign` | Hand the ticket to another Hausmeister. |
+| POST | `/api/hausmeister/tickets/{id}/remove` | Remove the ticket (kept in the log, listed with `include=removed`). |
+| POST | `/api/hausmeister/tickets/{id}/archive` | Archive a done, cancelled or removed ticket; archived tickets are read only. |
+| POST | `/api/hausmeister/tickets/{id}/alternatives` | Search the web (Tavily) now for other technicians and help near the building. |
+
 ### Event log and live stream
 
 Source: `backend/case-brain/src/case_brain/interfaces/http/routers/events.py`
@@ -154,6 +173,7 @@ Source: `backend/case-brain/src/case_brain/interfaces/http/routers/pages.py`
 | GET | `/` | Dashboard: chat, run panel, decision tree, graph. |
 | GET | `/trace` | Decision trace page. |
 | GET | `/tickets` | Ticket board page. |
+| GET | `/hausmeister` | Hausmeister board: tickets per caretaker by status, trace, changes, web alternatives. |
 | GET | `/guest` | Guest mode: type or talk to the brain; speech-to-text before it, text-to-speech after it, every step timed. |
 | GET | `/voice` | Softphone: a live call to the guest line over the open media protocol. |
 | GET | `/twin/` | 3D building twin of Lindenhof, live from `/api/cases` and `/api/stream` (built from `frontend/3d-building-twin-lindenhof-sample`; `/twin` redirects here). |

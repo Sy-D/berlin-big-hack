@@ -31,8 +31,15 @@ from case_brain.infrastructure.speech.gradium import SpeechBackend, synthesize_b
 
 log = logging.getLogger("case_brain.calls")
 
-# Demo default: ring back after two minutes. A real line would use the case's next update time.
-CALLBACK_AFTER_S = int(os.environ.get("CALLBACK_AFTER_S", "120"))
+# Demo default: ring back after 20 seconds. A real line would use the case's next update time.
+CALLBACK_AFTER_S = int(os.environ.get("CALLBACK_AFTER_S", "20"))
+
+
+def spoken_delay(seconds: int) -> str:
+    """'20 s' under a minute and a half, otherwise whole minutes ('2 min')."""
+    return f"{seconds} s" if seconds < 90 else f"{round(seconds / 60)} min"
+
+
 TICK_S = 5
 # Steps after which the guest is waiting on someone else, so news will follow.
 OFFER_AFTER = {"create_job", "notify_team", "escalate_to_human", "call_out"}
@@ -128,12 +135,12 @@ class Callbacks:
 
     # ---------------- yes: schedule ----------------
     def schedule(self, rid: str, case_id: str | None, lang: str, call_id: str) -> int:
-        """Book a call-back; returns the delay in seconds (spoken as "in about two minutes")."""
+        """Book a call-back; returns the delay in seconds (spoken as "in about 20 seconds")."""
         cid = "cb-" + uuid.uuid4().hex[:12]
         due = time.time() + CALLBACK_AFTER_S
         self._emit(
             "callback.scheduled",
-            f"Call-back booked in {CALLBACK_AFTER_S // 60 or 1} min at the guest's request",
+            f"Call-back booked in {spoken_delay(CALLBACK_AFTER_S)} at the guest's request",
             {"callback_id": cid, "reservation_id": rid, "due_at": round(due), "language": lang, "from_call": call_id},
             case_id,
             rid,

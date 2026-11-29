@@ -47,7 +47,7 @@ Allow the microphone and notifications on the phone when asked.
    comes from the case. Say "thanks, bye" to end. The call and its turns appear in the case's events.
 6. **The guest calls SpareKey**: on the phone, **Call SpareKey**, then hold the talk button while speaking. Report a new
    problem ("water is leaking under the kitchen sink"). The answer ends with "Would you like us to call you back?":
-   - say **yes**: `/voice` lists the call-back under "Booked call-backs"; it rings after 2 minutes, or press
+   - say **yes**: `/voice` lists the call-back under "Booked call-backs"; it rings after 20 seconds, or press
      **Ring now**. The call opens with the case's latest status.
    - say **no**: a voice message with the status arrives in the app (notification, player on the home screen).
    `make -C backend/case-brain call-check ARGS=--ptt=yes` (or `no`) runs the same flow with a scripted caller.
@@ -57,11 +57,15 @@ Allow the microphone and notifications on the phone when asked.
    evidence. A step the guards held back shows **Approve**; approving it updates every open twin. The header says
    **● LIVE**; without the case brain it plays a recorded day (**REPLAY**). `make twin-check` runs this pipeline
    automatically (`docs/BUILDING_TWIN.md`).
-8. **The team side** (http://localhost:3100/sparekey-staff.html and `/sparekey.html`): the office console and the
+8. **The Hausmeister** (http://localhost:8000/hausmeister). The heating job from step 1 is a ticket for Klaus Becker
+   (Lindenhof). On the tickets page, mark the vendor sick (or `POST /api/jobs/{id}/disruption`): the ticket turns
+   **blocked** and a list of heating services near 10437 Berlin appears, found on the web. Change the status, add a
+   note or reassign it with an argument, evidence and reasoning steps; the trace shows every change.
+9. **The team side** (http://localhost:3100/sparekey-staff.html and `/sparekey.html`): the office console and the
    staff app: tasks by property code, workers by username, username calls to workers,
    follow-ups. Local sign-in shows the email code on screen; the office email is `SPAREKEY_OFFICE_EMAIL` in
    `backend/sparekey-api/.env`.
-9. **Observability**: http://localhost:6006 (Phoenix) has a trace per run with a span per agent (model, tokens,
+10. **Observability**: http://localhost:6006 (Phoenix) has a trace per run with a span per agent (model, tokens,
    tokens per second); http://localhost:8000/api/metrics/inference summarises latency and cost per stage and agent;
    http://localhost:7474 shows the knowledge graph.
 

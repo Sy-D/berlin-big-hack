@@ -189,3 +189,60 @@ class Outbound(BaseModel):
 class Speak(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
     language: str = Field(default="en", pattern=r"^[a-z]{2}$")
+
+
+# ---------------- Hausmeister tickets ----------------
+HM_ID = r"^hm-[a-z0-9-]{2,40}$"
+BUILDING_ID = r"^bld-[\w-]{1,40}$"
+CASE_ID = r"^case-[\w-]{1,35}$"
+
+
+class Evidence(BaseModel):
+    """What a ticket change rests on: `ref` is an event (seq:12), job, photo, case or URL; `quote` a short excerpt."""
+
+    kind: Literal["event", "job", "photo", "web", "note", "case", "inspection"]
+    ref: str = Field(default="", max_length=300)
+    quote: str = Field(default="", max_length=300)
+
+
+class Trace(BaseModel):
+    """Every change carries its argument, the evidence and the reasoning chain from evidence to decision."""
+
+    by: str = Field(pattern=WHO)
+    reason: str = Field(min_length=3, max_length=500)
+    evidence: list[Evidence] = Field(default_factory=list, max_length=10)
+    reasoning: list[str] = Field(default_factory=list, max_length=8)
+
+    def trace(self) -> dict:
+        return {
+            "by": self.by,
+            "reason": self.reason,
+            "evidence": [e.model_dump() for e in self.evidence],
+            "reasoning": [s[:300] for s in self.reasoning],
+        }
+
+
+class HmTicketIn(Trace):
+    title: str = Field(min_length=3, max_length=120)
+    building_id: str = Field(pattern=BUILDING_ID)
+    unit_id: str | None = Field(default=None, pattern=UNIT_ID)
+    case_id: str | None = Field(default=None, pattern=CASE_ID)
+    category: str = Field(default="default", pattern=r"^[a-z_]{2,40}$")
+    priority: Literal["P1", "P2", "P3", "P4"] = "P3"
+    hausmeister_id: str | None = Field(default=None, pattern=HM_ID)
+
+
+class HmStatusIn(Trace):
+    to: Literal["open", "acknowledged", "in_progress", "waiting", "blocked", "done", "cancelled"]
+
+
+class HmUpdateIn(Trace):
+    title: str | None = Field(default=None, min_length=3, max_length=120)
+    priority: Literal["P1", "P2", "P3", "P4"] | None = None
+    category: str | None = Field(default=None, pattern=r"^[a-z_]{2,40}$")
+    note: str | None = Field(default=None, max_length=500)
+    due: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$")
+
+
+class HmReassignIn(Trace):
+    to: str = Field(pattern=HM_ID)

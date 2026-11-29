@@ -64,6 +64,13 @@ How to run it: [`DEMO.md`](DEMO.md). Every endpoint: [`ENDPOINTS.md`](ENDPOINTS.
   thing), owner team, job teams, priority and the next guest update time.
 - **Tickets change themselves.** A vendor who cancels, falls sick, does not show up or is late triggers a
   replacement and an updated guest message (`POST /api/jobs/{id}/disruption`).
+- **Hausmeister tickets.** Each building has a Hausmeister. Work the brain books in a building opens a ticket for
+  them; a vendor drop-out blocks it, a replacement unblocks it, a resolved case closes it. People change status,
+  update, reassign, remove and archive, and every change carries its argument, evidence and reasoning chain, so a
+  ticket can be traced back to the guest message (`docs/HAUSMEISTER.md`, page `/hausmeister`).
+- **Alternatives from the web.** When a ticket's job changes (vendor cancelled, sick, no-show, late, or the ticket
+  is marked blocked) the desk searches Tavily for technicians and help near the property (postcode and city only)
+  and shows the leads as untrusted, never booked or called automatically.
 - **Case lifetime.** Cases stay open until resolved and archived; the conversation ends with the archive.
 - **Field side.** Office console assigns tasks by property code to workers by username; the AI dispatcher
   calls workers in the app; follow-ups and schedules per task.

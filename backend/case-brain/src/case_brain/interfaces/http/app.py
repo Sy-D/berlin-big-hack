@@ -17,6 +17,7 @@ from neo4j.exceptions import Neo4jError
 
 from case_brain.agents import classifier
 from case_brain.application import janitor
+from case_brain.application.hausmeister_desk import HausmeisterDesk
 from case_brain.application.pipeline import Brain
 from case_brain.config import SETTINGS
 from case_brain.infrastructure.event_store import EventStore
@@ -27,6 +28,7 @@ from case_brain.interfaces.http.routers import (
     cases,
     evals,
     events,
+    hausmeister,
     messages,
     metrics,
     pages,
@@ -49,15 +51,18 @@ async def lifespan(app: FastAPI):
     app.state.store = store
     graph().gv = store.active_version()["id"]
     app.state.brain = Brain(store)
+    app.state.hausmeister = HausmeisterDesk(store)
     asyncio.get_running_loop().run_in_executor(None, classifier.warm_up)  # Jev connection ready before message one
     voice.setup(app)
     app.state.eval_task = None
     app.state.eval_last = None
     cycle = asyncio.create_task(_janitor_cycle(app))
     callbacks = asyncio.create_task(app.state.callbacks.run())  # places booked call-backs when they are due
+    desk = asyncio.create_task(app.state.hausmeister.run())  # Hausmeister tickets follow the brain's jobs
     yield
     cycle.cancel()
     callbacks.cancel()
+    desk.cancel()
     await app.state.brain.agents.close()
 
 
@@ -99,6 +104,7 @@ def create_app() -> FastAPI:
         versions,
         system,
         voice,
+        hausmeister,
         pages,
     ):
         app.include_router(module.router)

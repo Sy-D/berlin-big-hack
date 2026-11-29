@@ -227,6 +227,7 @@ function nav(active) {
     ["/", "Ask"],
     ["/trace", "Decision trace"],
     ["/tickets", "Tickets"],
+    ["/hausmeister", "Hausmeister"],
     ["/guest", "Guest"],
     ["/voice", "Call"],
     ["/twin/", "Building twin"],

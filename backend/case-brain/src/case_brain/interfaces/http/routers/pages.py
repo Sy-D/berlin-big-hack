@@ -24,6 +24,11 @@ def tickets_page() -> FileResponse:
     return FileResponse(STATIC / "tickets.html")
 
 
+@router.get("/hausmeister")
+def hausmeister_page() -> FileResponse:
+    return FileResponse(STATIC / "hausmeister.html")
+
+
 @router.get("/guest")
 def guest_page() -> FileResponse:
     """Guest mode: type or talk to the brain; speech-to-text before it, text-to-speech after it, every step timed."""
