@@ -5,89 +5,76 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/static/sparekey-logo.svg" />
     <title>SpareKey · log history</title>
+    <link rel="stylesheet" href="/static/common.css" />
     <style>
-      :root {
-        --bg: #f4f4f1;
-        --card: #fff;
-        --ink: #121212;
-        --mut: #6b6b6b;
-        --line: #e2e2dc;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        font:
-          13px/1.45 Inter,
-          system-ui,
-          sans-serif;
-        background: var(--bg);
-        color: var(--ink);
-      }
-      header {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        padding: 10px 16px;
-        border-bottom: 1px solid var(--line);
-        background: var(--card);
-        flex-wrap: wrap;
-      }
-      h1 {
-        font-size: 15px;
-        margin: 0;
-      }
-      main {
+      .head {
         display: grid;
-        grid-template-columns: minmax(280px, 1fr) 2fr;
+        justify-items: start;
         gap: 12px;
-        padding: 12px 16px;
+        padding-top: 8px;
       }
-      @media (max-width: 900px) {
-        main {
-          grid-template-columns: 1fr;
+      .history {
+        display: grid;
+        grid-template-columns: 320px minmax(0, 1fr);
+        gap: 16px;
+        align-items: start;
+      }
+      @media (max-width: 1000px) {
+        .history {
+          grid-template-columns: minmax(0, 1fr);
         }
       }
-      .card {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 10px 12px;
-        min-width: 0;
+      .history .card {
+        display: grid;
+        gap: 12px;
       }
-      h2 {
-        font-size: 13px;
-        margin: 0 0 8px;
-      }
-      .filters {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        margin-bottom: 8px;
-      }
-      input,
-      select {
-        font: inherit;
-        padding: 4px 6px;
-        border: 1px solid var(--line);
-        border-radius: 6px;
-        background: #fff;
+      .runs {
+        display: grid;
+        grid-auto-rows: max-content;
+        gap: 4px;
+        max-height: 72vh;
+        overflow: auto;
+        overscroll-behavior: contain;
       }
       .run {
         display: block;
         width: 100%;
+        padding: 8px 10px;
+        border-radius: var(--radius-xl);
+        background: var(--white);
+        font: 400 13px/1.4 var(--font-sans);
         text-align: left;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: #fff;
-        padding: 6px 8px;
-        margin-bottom: 6px;
-        font: inherit;
-        cursor: pointer;
+        text-transform: none;
+        white-space: normal;
+        overflow-wrap: anywhere;
       }
-      .run[aria-pressed="true"] {
-        outline: 2px solid var(--ink);
+      .run b {
+        font-weight: 500;
+      }
+      .run .small {
+        margin-top: 2px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+      }
+      .run.cur,
+      .run.cur:hover {
+        background: var(--lime);
+      }
+      .run.cur .small {
+        color: var(--ink);
+      }
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .scroll {
+        overflow: auto;
+        max-height: 72vh;
+        border-radius: var(--radius-xl);
+        background: var(--white);
       }
       table {
         width: 100%;
@@ -96,69 +83,64 @@
       td,
       th {
         border-bottom: 1px solid var(--line);
-        padding: 4px 6px;
+        padding: 6px 10px;
         text-align: left;
         vertical-align: top;
       }
-      th {
-        font-weight: 600;
-        color: var(--mut);
-        font-size: 12px;
-      }
       td.when {
         white-space: nowrap;
-        color: var(--mut);
-      }
-      .small {
-        font-size: 12px;
-        color: var(--mut);
+        font: 400 11px/1.5 var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        color: var(--grey-600);
       }
     </style>
-    <link rel="stylesheet" href="/static/common.css" />
     <script src="/static/common.js"></script>
   </head>
   <body>
-    <header>
-      <h1>
-        <img
-          src="/static/sparekey-logo.svg"
-          alt=""
-          width="22"
-          height="22"
-          style="margin-right: 6px; vertical-align: -5px"
-        /><span>SpareKey</span> log history
-      </h1>
-      <span id="nav"></span>
-      <span class="small">Every event the case brain recorded: runs, decisions, jobs, tickets, calls.</span>
+    <header class="bar">
+      <a class="brand" href="/"
+        ><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" /><span
+          >SpareKey</span
+        ></a
+      >
+      <nav class="navs" id="nav" aria-label="Pages"></nav>
     </header>
-    <main>
-      <section class="card">
-        <h2>Runs</h2>
-        <p class="small">One run per guest message, call turn or scheduled job. Newest first.</p>
-        <div id="runs"></div>
-      </section>
-      <section class="card">
-        <h2 id="logTitle">Event log</h2>
-        <div class="filters">
-          <input id="caseFilter" placeholder="case id (case-…)" maxlength="40" />
-          <input id="typeFilter" placeholder="event type contains…" maxlength="40" />
-          <select id="actorFilter"><option value="">every actor</option></select>
-          <a class="nav" id="traceLink" hidden>Open in decision trace</a>
-        </div>
-        <table>
-          <thead>
-            <tr>
-              <th>When</th>
-              <th>Event</th>
-              <th>Actor</th>
-              <th>Case</th>
-              <th>What happened</th>
-            </tr>
-          </thead>
-          <tbody id="log"></tbody>
-        </table>
-        <p class="small" id="count"></p>
-      </section>
+    <main class="page">
+      <div class="head">
+        <span class="eyebrow">Log history</span>
+        <h1>Every event the case brain recorded</h1>
+      </div>
+      <div class="history">
+        <section class="card">
+          <h2>Runs</h2>
+          <div class="small">One run per guest message, call turn or scheduled job. Newest first.</div>
+          <div class="runs" id="runs"></div>
+        </section>
+        <section class="card">
+          <h2 id="logTitle">Event log</h2>
+          <div class="filters">
+            <input id="caseFilter" placeholder="case id (case-…)" maxlength="40" aria-label="Case id" />
+            <input id="typeFilter" placeholder="event type contains…" maxlength="40" aria-label="Event type" />
+            <select id="actorFilter" aria-label="Actor"><option value="">every actor</option></select>
+            <a class="nav" id="traceLink" hidden>Open in decision trace</a>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Event</th>
+                  <th>Actor</th>
+                  <th>Case</th>
+                  <th>What happened</th>
+                </tr>
+              </thead>
+              <tbody id="log"></tbody>
+            </table>
+          </div>
+          <div class="small" id="count"></div>
+        </section>
+      </div>
     </main>
     <script>
       $("nav").innerHTML = nav("/history");
@@ -170,7 +152,7 @@
         $("runs").innerHTML =
           runs
             .map(
-              (r) => `<button class="run" data-run="${esc(r.run_id)}" aria-pressed="${r.run_id === state.run}">
+              (r) => `<button class="run${r.run_id === state.run ? " cur" : ""}" data-run="${esc(r.run_id)}" aria-pressed="${r.run_id === state.run}">
                 <b>${esc(r.actor || "system")}</b> <span class="small">${esc(when(r.at))} · ${esc(r.events)} events${r.case_id ? " · " + esc(r.case_id) : ""}${r.mode ? " · " + esc(r.mode) : ""}</span>
                 <div>${esc(r.text || "(no message)")}</div></button>`,
             )
