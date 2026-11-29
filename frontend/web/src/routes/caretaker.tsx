@@ -1,8 +1,8 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-// The caretaker view lives on `/` (with the Tickets tab). Keep search params on redirect.
+// The caretaker view lives on `/ops` (with the Tickets tab). Keep search params on redirect.
 export const Route = createFileRoute("/caretaker")({
   beforeLoad: ({ search }) => {
-    throw redirect({ to: "/", search: { panel: "tickets", ...search }, replace: true });
+    throw redirect({ to: "/ops", search: { panel: "tickets", ...search }, replace: true });
   },
 });

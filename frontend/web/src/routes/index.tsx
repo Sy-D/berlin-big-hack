@@ -1,13 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod/mini";
-import { LandingSplitPage } from "@/landing/page";
+import { GuestPage } from "@/guest/page";
 
 const searchSchema = z.object({
-  panel: z.optional(z.enum(["chat", "tickets"])),
+  login: z.optional(z.boolean()),
+  redirect: z.optional(z.string()),
 });
 
-// The operations / caretaker split view: 3D building on the left, Chat | Tickets on the right.
+// Public landing page: the guest flow with the 3D apartment, prompt bar, story and staff Log in dialog.
 export const Route = createFileRoute("/")({
   validateSearch: (search) => searchSchema.parse(search),
-  component: LandingSplitPage,
+  component: GuestPage,
 });

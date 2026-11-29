@@ -76,6 +76,21 @@ Allow the microphone and notifications on the phone when asked.
     tokens per second); http://localhost:8000/api/metrics/inference summarises latency and cost per stage and agent;
     http://localhost:7474 shows the knowledge graph.
 
+## Staff login (`/ops`)
+
+The public landing page is at http://localhost:5173/ (guest flow). Clicking **Log in** in the top-right opens the 2FA sign-in dialog and lands on `/ops` (the caretaker / operations split view). Visiting `/ops`, `/caretaker`, or `/hausmeister` without a full session redirects to `/` and opens the login dialog.
+
+To seed the local demo staff account and generate its TOTP enrollment file:
+
+```bash
+bun run dev:services                  # Postgres on 127.0.0.1:15432
+bun run db:migrate                    # apply schema migrations
+bun run db:seed                       # creates the staff user and writes .env.staff-enrollment.json (gitignored)
+bun run dev                           # starts API (:3000) and web (:5173)
+```
+
+Sign in with `STAFF_EMAIL` and `STAFF_PASSWORD` from `.env` (defaults in `.env.example`), then enter the 6-digit TOTP code generated from the `totpURI` in `.env.staff-enrollment.json` (scan it in any authenticator app or generate a code from its `secret` parameter). Never commit `.env` or `.env.staff-enrollment.json`.
+
 ## If something does not work
 
 | Symptom                                     | Fix                                                                                                                                    |

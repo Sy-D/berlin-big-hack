@@ -50,6 +50,12 @@
   text-decoration: none;
 }
 
+.account {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
 /* The eyebrow tag, lime behind ink. */
 .tag {
   display: inline-flex;
