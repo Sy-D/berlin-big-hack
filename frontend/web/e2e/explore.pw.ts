@@ -237,6 +237,61 @@ test("on the globe a city is one dot sized by its buildings, with a card, and a 
   await watcher.expectClean();
 });
 
+test("dots zoomed out until they would touch are pushed apart", async ({ page }) => {
+  const watcher = await watch(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/proto/explore");
+  await page
+    .getByRole("navigation", { name: "Zoom level" })
+    .getByRole("button", { name: "All cities" })
+    .click();
+  await expect(page.getByTestId("map-layer")).toHaveAttribute("data-ready", "true");
+  const berlin = page.getByRole("button", { name: "Berlin" });
+  const hamburg = page.getByRole("button", { name: "Hamburg" });
+  await expect(berlin).toBeVisible();
+
+  // Out past the globe's own zoom: Berlin and Hamburg end up a few pixels apart on the map.
+  const map = await page.getByTestId("map-layer").boundingBox();
+  if (!map) throw new Error("No map layer");
+  await page.mouse.move(map.x + map.width / 2, map.y + map.height / 2);
+  for (const _ of [1, 2, 3, 4, 5, 6]) {
+    await page.mouse.wheel(0, 400);
+    await page.waitForTimeout(150);
+  }
+  await expectLevel(page, "globe", "All cities");
+  const space = async () => {
+    const [a, b] = await Promise.all([berlin.boundingBox(), hamburg.boundingBox()]);
+    if (!a || !b) return -1;
+    const distance = Math.hypot(
+      a.x + a.width / 2 - (b.x + b.width / 2),
+      a.y + a.height / 2 - (b.y + b.height / 2),
+    );
+    return distance - a.width / 2 - b.width / 2;
+  };
+  await expect.poll(space).toBeGreaterThanOrEqual(3);
+  await watcher.expectClean();
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("each dot has a 44 px target", async ({ page }) => {
+    await page.goto("/proto/explore");
+    await page
+      .getByRole("navigation", { name: "Zoom level" })
+      .getByRole("button", { name: "All cities" })
+      .click();
+    const hamburg = page.getByRole("button", { name: "Hamburg" });
+    await expect(hamburg).toBeVisible();
+    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+    const target = await hamburg.evaluate((dot) => {
+      const after = getComputedStyle(dot, "::after");
+      return [after.width, after.height];
+    });
+    expect(target).toEqual(["44px", "44px"]);
+  });
+});
+
 test("under reduced motion every level change is a cut", async ({ page }) => {
   const watcher = await watch(page);
   await page.emulateMedia({ reducedMotion: "reduce" });

@@ -1,6 +1,7 @@
 import { type JumpToOptions, Map as MapLibre, Marker, setWorkerUrl } from "maplibre-gl";
 import stylesheetUrl from "maplibre-gl/dist/maplibre-gl.css?url";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import { spreadOffsets } from "./spread";
 
 // MapLibre loaded as its own chunk. Three choices keep the production CSP as it is:
 // - The worker is a same-origin file, so MapLibre starts it with `new Worker(url)` and never builds a blob URL.
@@ -119,25 +120,13 @@ export async function createMapScene(
   const spread = () => {
     const shown = [...markers].flatMap((marker) => {
       const radius = marker.getElement().getBoundingClientRect().width / 2;
-      return radius > 0
-        ? [{ marker, radius, point: map.project(marker.getLngLat()), x: 0, y: 0 }]
-        : [];
+      return radius > 0 ? [{ marker, radius, ...map.project(marker.getLngLat()) }] : [];
     });
-    for (const [index, a] of shown.entries()) {
-      for (const b of shown.slice(index + 1)) {
-        const dx = b.point.x - a.point.x;
-        const dy = b.point.y - a.point.y;
-        const distance = Math.hypot(dx, dy);
-        const push = (a.radius + b.radius + DOT_GAP - distance) / 2;
-        if (push <= 0) continue;
-        const [ux, uy] = distance > 0 ? [dx / distance, dy / distance] : [1, 0];
-        a.x -= ux * push;
-        a.y -= uy * push;
-        b.x += ux * push;
-        b.y += uy * push;
-      }
+    const offsets = spreadOffsets(shown, DOT_GAP);
+    for (const [index, { marker }] of shown.entries()) {
+      const offset = offsets[index];
+      if (offset) marker.setOffset([offset.x, offset.y]);
     }
-    for (const { marker, x, y } of shown) marker.setOffset([x, y]);
   };
   map.on("move", spread);
 
