@@ -14,6 +14,8 @@ const apiRoutes = ["/api", "/auth"];
 const apiOrigin = process.env.AUTH_ORIGIN;
 // The case brain (backend/case-brain) under /brain: the Hausmeister dashboard reads its tickets and event stream.
 const brainTarget = process.env.CASE_BRAIN_URL ?? "http://127.0.0.1:8000";
+// The brain's API needs its operator token. The proxy adds it on the server side, so it never reaches the bundle.
+const brainToken = process.env.BRAIN_API_TOKEN;
 
 const renderer = z.enum(["redact", "react-dom"]).default("redact").parse(process.env.RENDERER);
 
@@ -44,6 +46,7 @@ export default defineConfig({
       "/brain": {
         target: brainTarget,
         rewrite: (path: string) => path.replace(/^\/brain/, ""),
+        headers: brainToken ? { authorization: `Bearer ${brainToken}` } : {},
       },
     },
   },
