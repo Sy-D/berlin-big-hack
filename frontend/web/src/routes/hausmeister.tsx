@@ -1,5 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { HausmeisterPage } from "@/hausmeister/page";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-// The Hausmeister dashboard: the caretaker's buildings in 3D, lit by live tickets from the case brain.
-export const Route = createFileRoute("/hausmeister")({ component: HausmeisterPage });
+// The old address of the caretaker dashboard. Redirects to `/` with the Tickets tab and preserves search params.
+export const Route = createFileRoute("/hausmeister")({
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: "/", search: { panel: "tickets", ...search }, replace: true });
+  },
+});

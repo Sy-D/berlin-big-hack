@@ -33,7 +33,7 @@ name the apartment once one is open, and reports about the marked part once a pa
 
 Below the split view the page scrolls on to four sections (`sections.tsx`): a one-line manifesto, three cards for the
 guest, the operator and the technician, six stat tiles marked "Example data", and two calls to action. "Try the guest
-flow" links to `/guest` (`src/guest/README.md`); "Open the Hausmeister view" links to `/hausmeister`. Full screen chat
+flow" links to `/guest` (`src/guest/README.md`); "Open the caretaker view" links to `/caretaker`. Full screen chat
 hides the sections.
 
 The sections move with the pieces in `src/components/motion/`: the manifesto's words turn from grey to ink as it

@@ -3,8 +3,26 @@ import tailwindcss from "@tailwindcss/vite";
 import { redact } from "@tanstack/redact/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
-import { defineConfig, loadEnv, type UserConfig } from "vite";
+import { defineConfig, loadEnv, type Plugin, type UserConfig } from "vite";
 import { z } from "zod";
+
+/** Sonner injects a <style> tag at runtime by default, which violates the strict CSP. We import sonner/dist/styles.css statically and no-op its injector. */
+function stripSonnerStyleInjection(): Plugin {
+  return {
+    name: "strip-sonner-style-injection",
+    transform(code, id) {
+      if (!id.includes("sonner")) return null;
+      if (!code.includes("function __insertCSS")) return null;
+      return {
+        code: code.replace(
+          /function __insertCSS\([^)]*\)\s*\{[^}]*\}/,
+          "function __insertCSS() {}",
+        ),
+        map: null,
+      };
+    },
+  };
+}
 
 const apiTarget = `http://127.0.0.1:${process.env.PORT ?? "3000"}`;
 // Only API prefixes: /ops and /tech are also page routes and must stay with Vite.
@@ -35,6 +53,7 @@ const config = {
   define: { webRenderer: JSON.stringify(renderer) },
   resolve: { tsconfigPaths: true },
   plugins: [
+    stripSonnerStyleInjection(),
     tanstackRouter({
       target: "react",
       autoCodeSplitting: true,

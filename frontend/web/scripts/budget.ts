@@ -39,7 +39,7 @@ const entry = "index.html";
 const routes = [
   { template: "/", source: "index", fixtures: false },
   { template: "/app", source: "app", fixtures: false },
-  { template: "/hausmeister", source: "hausmeister", fixtures: false },
+  { template: "/caretaker", source: "caretaker", fixtures: false },
   { template: "/units", source: "units.index", fixtures: true },
   { template: "/units/$unitId", source: "units.$unitId", fixtures: true },
   { template: "/proto/explore", source: "proto.explore", fixtures: false },
@@ -84,7 +84,7 @@ function startupAssets(route: (typeof routes)[number], routeOnly: boolean) {
       // Owner decision (PR #59, see docs/gates.md): the landing page loads its 3D scene at once when WebGL 2 is
       // available and shows a still otherwise. Skipping this one module also skips the chunks only it pulls in
       // (three.js with GLTFLoader, the demo building layout). No other scene is exempt.
-      // The Hausmeister dashboard draws its buildings with the same scene module, so the same exemption applies.
+      // The caretaker dashboard draws its buildings with the same scene module, so the same exemption applies.
       if (dependency === "src/landing/scene.ts") continue;
       // Owner decision (PR #63, see docs/gates.md): the explorer's map (MapLibre), its close-up scene and its hover
       // cards load after the page is up, each behind a layer or button that already works.

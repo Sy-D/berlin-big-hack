@@ -25,7 +25,7 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { BuildingScene, TemplateId } from "@sparekey/building";
 import { layout as demoLayout } from "./building/building-layout";
-import { type Mark, type MarkStatus, type Part, type PartKind, RISER_UNIT_IDS } from "./parts";
+import { type MarkStatus, type Part, type PartKind, RISER_UNIT_IDS } from "./parts";
 import type { LitUnit, UnitRole } from "./reply";
 
 // The demo building from the landing-immersive scene, drawn on demand, with parts a guest can click. Plain three.js
@@ -36,10 +36,17 @@ import type { LitUnit, UnitRole } from "./reply";
 // the loader fetches them from the model folder, which the CSP (`default-src 'self'`) allows; an image embedded in a
 // GLB would need a blob: URL. See frontend/assets3d/README.md, section Textured dollhouse.
 
+export type GlowStatus = MarkStatus | "in_progress" | "done";
+
+export interface SceneMark {
+  readonly part: Part;
+  readonly status: GlowStatus;
+}
+
 /**
  * The glow colours, read from the brand tokens in base.css (`--color-lit`, `--color-source`, `--color-broken`,
- * `--color-attention`), so the labels and legends over the model match them. Read when a scene starts: the module
- * itself loads outside the browser too (models.test.ts).
+ * `--color-attention`, `--color-done`), so the labels and legends over the model match them. Read when a scene starts:
+ * the module itself loads outside the browser too (models.test.ts).
  */
 function glowPalette() {
   const style = getComputedStyle(document.documentElement);
@@ -55,7 +62,9 @@ function glowPalette() {
     status: {
       broken: token("--color-broken"),
       attention: token("--color-attention"),
-    } satisfies Record<MarkStatus, Color>,
+      in_progress: lit,
+      done: token("--color-done"),
+    } satisfies Record<GlowStatus, Color>,
     /** How each role lights a unit: the unit with the problem, the likely source above, the ceiling to check below. */
     role: {
       affected: { color: lit, amount: 0.8 },
@@ -98,7 +107,7 @@ export const FLOOR_NAMES = [
 ];
 
 export interface SceneView {
-  readonly marks: readonly Mark[];
+  readonly marks: readonly SceneMark[];
   readonly litUnits: readonly LitUnit[];
   readonly riserLit: boolean;
   /** The unit the camera looks into, or null for the whole building. */
@@ -176,7 +185,7 @@ function applyLightMaps(root: Object3D, name: string) {
   });
 }
 
-/** Loads the models the layout places, so a building of one template (the Hausmeister's) fetches only that one. */
+/** Loads the models the layout places, so a building of one template (the caretaker's) fetches only that one. */
 async function loadTemplates(used: ReadonlySet<TemplateId>) {
   // One fetch and one decode per detail texture, although all three models name it.
   Cache.enabled = true;

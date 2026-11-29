@@ -179,8 +179,8 @@ The SpareKey UI (port 3100) can call the brain directly once `CORS_ORIGINS=http:
 - `POST /api/jobs/{job_id}/disruption` reports a vendor drop-out.
 
 The brain identifies guests by Arbio reservation id. The public assistant in `backend/sparekey-api` identifies them
-by property code and case reference; mapping those to reservations is still open. The Hausmeister 3D view in
-`frontend/web` reads `/api/hausmeister` and `/api/stream` (see `docs/HAUSMEISTER.md` at the repository root).
+by property code and case reference; mapping those to reservations is still open. The caretaker 3D view in
+`frontend/web` reads `/api/hausmeister` and `/api/stream` (see `docs/CARETAKER.md` at the repository root).
 
 ## Security and privacy
 

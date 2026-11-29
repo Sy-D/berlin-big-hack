@@ -1,6 +1,6 @@
 import { z } from "zod/mini";
 
-// The case brain's Hausmeister API (backend/case-brain, docs/HAUSMEISTER.md), reached through the /brain prefix: the
+// The case brain's caretaker (Hausmeister) API (backend/case-brain, docs/CARETAKER.md), reached through the /brain prefix: the
 // Vite dev proxy and the host forward it to the case brain. Every response is parsed here, at the boundary.
 const BASE = "/brain/api/hausmeister";
 
@@ -14,6 +14,15 @@ export const STATUSES = [
   "cancelled",
 ] as const;
 export type TicketStatus = (typeof STATUSES)[number];
+export const STATUS_WORDS = {
+  open: "Open",
+  acknowledged: "Acknowledged",
+  in_progress: "In progress",
+  waiting: "Waiting",
+  blocked: "Blocked",
+  done: "Done",
+  cancelled: "Cancelled",
+} as const satisfies Record<TicketStatus, string>;
 
 const evidenceSchema = z.object({ kind: z.string(), ref: z.string(), quote: z.string() });
 const traceSchema = z.object({
@@ -69,7 +78,7 @@ const ticketDetailSchema = z.extend(ticketSchema, { history: z.array(traceSchema
 export type TicketDetail = z.infer<typeof ticketDetailSchema>;
 export type TraceEntry = z.infer<typeof traceSchema>;
 
-const hausmeisterSchema = z.object({
+const caretakerSchema = z.object({
   id: z.string(),
   name: z.string(),
   area: z.string(),
@@ -77,7 +86,7 @@ const hausmeisterSchema = z.object({
   open: z.number(),
   blocked: z.number(),
 });
-export type Hausmeister = z.infer<typeof hausmeisterSchema>;
+export type Caretaker = z.infer<typeof caretakerSchema>;
 const transitionsSchema = z.object({
   transitions: z.record(z.string(), z.array(z.enum(STATUSES))),
 });
@@ -88,9 +97,9 @@ async function get<T>(path: string, schema: z.ZodMiniType<T>): Promise<T> {
   return schema.parse(await response.json());
 }
 
-export const fetchRoster = () => get("", z.array(hausmeisterSchema));
-export const fetchTickets = (hausmeisterId: string) =>
-  get(`/tickets?hausmeister=${encodeURIComponent(hausmeisterId)}`, z.array(ticketSchema));
+export const fetchRoster = () => get("", z.array(caretakerSchema));
+export const fetchTickets = (caretakerId: string) =>
+  get(`/tickets?hausmeister=${encodeURIComponent(caretakerId)}`, z.array(ticketSchema));
 export const fetchTicket = (ticketId: string) =>
   get(`/tickets/${encodeURIComponent(ticketId)}`, ticketDetailSchema);
 export const fetchTransitions = () =>
@@ -107,6 +116,33 @@ export interface TraceInput {
   }[];
 }
 
+export const PRIORITIES = ["P1", "P2", "P3", "P4"] as const;
+export type TicketPriority = (typeof PRIORITIES)[number];
+
+export interface CreateTicketInput extends TraceInput {
+  readonly title: string;
+  readonly building_id: string;
+  readonly unit_id: string | null;
+  readonly category: string;
+  readonly priority: TicketPriority;
+  readonly hausmeister_id?: string;
+}
+
+/** Creates a new caretaker ticket through the case brain. */
+export async function createTicket(input: CreateTicketInput) {
+  const response = await fetch(`${BASE}/tickets`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) {
+    throw new Error(
+      "The ticket was not created. Check the title and reason (at least 3 characters).",
+    );
+  }
+  return ticketDetailSchema.parse(await response.json());
+}
+
 /** A traced status change: the case brain refuses it without a reason (422) or for a move it does not allow (409). */
 export async function changeStatus(ticketId: string, to: TicketStatus, trace: TraceInput) {
   const response = await fetch(`${BASE}/tickets/${encodeURIComponent(ticketId)}/status`, {
@@ -121,9 +157,35 @@ export async function changeStatus(ticketId: string, to: TicketStatus, trace: Tr
   return ticketDetailSchema.parse(await response.json());
 }
 
+/** Adds or updates the caretaker note on a ticket. */
+export async function addTicketNote(ticketId: string, note: string, trace: TraceInput) {
+  const response = await fetch(`${BASE}/tickets/${encodeURIComponent(ticketId)}/update`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ note, ...trace }),
+  });
+  if (!response.ok) {
+    throw new Error("The note was not saved. Add at least three characters.");
+  }
+  return ticketDetailSchema.parse(await response.json());
+}
+
+/** Reassigns a ticket to another caretaker on the roster. */
+export async function reassignTicket(ticketId: string, to: string, trace: TraceInput) {
+  const response = await fetch(`${BASE}/tickets/${encodeURIComponent(ticketId)}/reassign`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ to, ...trace }),
+  });
+  if (!response.ok) {
+    throw new Error("The reassignment was not saved. Add a reason of at least three characters.");
+  }
+  return ticketDetailSchema.parse(await response.json());
+}
+
 const streamEventSchema = z.object({ type: z.string() });
 
-/** Calls `onChange` when any Hausmeister ticket changes (the case brain's event stream). */
+/** Calls `onChange` when any caretaker ticket changes (the case brain's event stream). */
 export function subscribeToTickets(onChange: () => void): () => void {
   const source = new EventSource("/brain/api/stream?after=999999999999");
   const listener = (event: MessageEvent<string>) => {

@@ -55,7 +55,7 @@ Source: `backend/case-brain/src/case_brain/interfaces/http/routers/cases.py`
 ### Hausmeister tickets
 
 Source: `backend/case-brain/src/case_brain/interfaces/http/routers/hausmeister.py`. Every write takes `by`, `reason`
-(the argument), `evidence` (up to 10 of `{kind, ref, quote}`) and `reasoning` (up to 8 steps). See `docs/HAUSMEISTER.md`.
+(the argument), `evidence` (up to 10 of `{kind, ref, quote}`) and `reasoning` (up to 8 steps). See `docs/CARETAKER.md`.
 
 | Method | Path                                         | What it does                                                                                             |
 | ------ | -------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -179,15 +179,15 @@ Source: `backend/case-brain/src/case_brain/interfaces/http/routers/voice.py`
 
 Source: `backend/case-brain/src/case_brain/interfaces/http/routers/pages.py`
 
-| Method | Path           | What it does                                                                                                                         |
-| ------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| GET    | `/`            | Dashboard: chat, run panel, decision tree, graph.                                                                                    |
-| GET    | `/trace`       | Decision trace page.                                                                                                                 |
-| GET    | `/tickets`     | Ticket board page.                                                                                                                   |
-| GET    | `/hausmeister` | Hausmeister board: tickets per caretaker by status, trace, changes, web alternatives.                                                |
-| GET    | `/guest`       | Guest mode: type or talk to the brain; speech-to-text before it, text-to-speech after it, every step timed.                          |
-| GET    | `/voice`       | Softphone: a live call to the guest line over the open media protocol.                                                               |
-| GET    | `/twin/`       | Old link: redirects to the Hausmeister 3D view in the web app (`WEB_APP_URL`, default `http://localhost:5173`, path `/hausmeister`). |
+| Method | Path           | What it does                                                                                                                   |
+| ------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/`            | Dashboard: chat, run panel, decision tree, graph.                                                                              |
+| GET    | `/trace`       | Decision trace page.                                                                                                           |
+| GET    | `/tickets`     | Ticket board page.                                                                                                             |
+| GET    | `/hausmeister` | Hausmeister board: tickets per caretaker by status, trace, changes, web alternatives.                                          |
+| GET    | `/guest`       | Guest mode: type or talk to the brain; speech-to-text before it, text-to-speech after it, every step timed.                    |
+| GET    | `/voice`       | Softphone: a live call to the guest line over the open media protocol.                                                         |
+| GET    | `/twin/`       | Old link: redirects to `WEB_APP_URL` (default `http://localhost:5173`) `/hausmeister`, which goes on to the caretaker 3D view. |
 
 ## SpareKey API (port 3100)
 

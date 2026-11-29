@@ -163,10 +163,10 @@ export function LandingSections() {
             Running the building?
           </h2>
           <p className={styles.ctaBody}>
-            The Hausmeister view lights every flat with an open ticket, in 3D.
+            The caretaker view lights every flat with an open ticket, in 3D.
           </p>
-          <Link className={styles.button} to="/hausmeister">
-            Open the Hausmeister view
+          <Link className={styles.button} to="/caretaker">
+            Open the caretaker view
           </Link>
         </article>
       </section>

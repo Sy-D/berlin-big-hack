@@ -27,13 +27,13 @@ and chases them until it is fixed. SpareKey takes that work over:
 Saturday 10:20, Lindenhof Loft 31 in Berlin (Arbio's data pack). Anna, her partner and their two-year-old have no
 heating; the boiler shows F.28 for the second time in two weeks.
 
-| #   | What happens                                                                                                                               | Where you see it               |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
-| 1   | Anna opens the SpareKey guest terminal and **calls Poppy** (no phone number needed, hold to talk)                                          | guest app, `:3100`             |
-| 2   | Poppy finds her stay, sees the earlier repair, answers with a time: technician today 16:00, a second heater before                         | guest app                      |
-| 3   | The **case brain plans the fix**: triage → investigate (MCP tools) → plan (playbook steps only) → guards → book → write, every step traced | brain dashboard, `:8000`       |
-| 4   | The **job appears on the Hausmeister's device** and Loft 31 lights up in the 3D view                                                       | `:5173/hausmeister`, staff app |
-| 5   | The technician finishes; Poppy asks Anna "Is the heating working again?" "It's fixed" closes the case                                      | guest app                      |
+| #   | What happens                                                                                                                               | Where you see it             |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| 1   | Anna opens the SpareKey guest terminal and **calls Poppy** (no phone number needed, hold to talk)                                          | guest app, `:3100`           |
+| 2   | Poppy finds her stay, sees the earlier repair, answers with a time: technician today 16:00, a second heater before                         | guest app                    |
+| 3   | The **case brain plans the fix**: triage → investigate (MCP tools) → plan (playbook steps only) → guards → book → write, every step traced | brain dashboard, `:8000`     |
+| 4   | The **job appears on the Hausmeister's device** and Loft 31 lights up in the 3D view                                                       | `:5173/caretaker`, staff app |
+| 5   | The technician finishes; Poppy asks Anna "Is the heating working again?" "It's fixed" closes the case                                      | guest app                    |
 
 If the vendor cancels, the ticket turns blocked, alternatives near 10437 Berlin are found on the web, and the guest
 gets an updated time. If two flats in the same building report cold water, both join one building case with one job.
@@ -101,7 +101,7 @@ Design choices that matter for Arbio:
 | MCP servers                 | Data server (reservations, units, jobs, knowledge, graph, ontology) and tools server (web search, ops) used by the agents                    | FastMCP, Tavily                                                    | `backend/case-brain`                                 |
 | **SpareKey API**            | Guest terminal backend, office console, staff app, username calls, Web Push, guest app bridge to the brain                                   | Node, Express, libsql, web-push                                    | `backend/sparekey-api`                               |
 | **TypeScript case API**     | Staff auth with TOTP and Vonage Verify 2FA, guest step-up before a key-box code, case events to ClickHouse                                   | Bun, Hono, Better Auth, Drizzle, PostgreSQL                        | `backend/api`, `backend/packages`                    |
-| **Web app**                 | Landing page (split view: 3D building + chat) and the Hausmeister 3D view lit by live tickets                                                | Vite, React, TanStack Router and Query, React Aria, three.js       | `frontend/web`, `frontend/packages`                  |
+| **Web app**                 | Landing page (split view: 3D building + chat) and the caretaker 3D view lit by live tickets                                                  | Vite, React, TanStack Router and Query, React Aria, three.js       | `frontend/web`, `frontend/packages`                  |
 | Brain dashboard             | Run panel with decision tree and graph, decision trace, ticket board, guest page, softphone, Hausmeister board                               | Plain HTML/JS, SSE                                                 | `frontend/brain-dashboard`                           |
 | Operations apps             | Guest terminal (installable PWA), office console, staff app                                                                                  | Plain HTML/JS                                                      | `frontend/sparekey-web`                              |
 | **Stress lab (evaluation)** | 15 saved stress tests of the case brain as story cards with their full run reports; budget limits and a compliance check for every guardrail | Python (`tools/stress`), plain HTML/JS in the office console       | `frontend/sparekey-web/stress`, `backend/case-brain` |
@@ -182,7 +182,7 @@ is not committed.
 ```sh
 make env        # .env files, shared brain token, Web Push keys (all git-ignored)
 make up         # demo stack: case brain, 2 MCP servers, SpareKey API, Neo4j, Phoenix (7 containers on 127.0.0.1)
-make web-dev    # web app on :5173 (landing page and Hausmeister 3D view)
+make web-dev    # web app on :5173 (landing page and caretaker 3D view)
 make test       # case brain and SpareKey API tests, no keys needed
 ```
 
@@ -199,7 +199,7 @@ Keys go in `backend/case-brain/.env`: `GEMINI_API_KEY` (agents), `GRADIUM_API_KE
 | http://localhost:8000/guest               | guest page: type, talk or send a photo; every step timed          |
 | http://localhost:8000/voice               | softphone: invite the guest, call, booked call-backs              |
 | http://localhost:8000/tickets             | ticket board                                                      |
-| http://localhost:5173/hausmeister         | Hausmeister 3D view lit by live tickets                           |
+| http://localhost:5173/caretaker           | caretaker 3D view lit by live tickets                             |
 | http://localhost:8000/hausmeister         | Hausmeister tickets per building: status, trace, web alternatives |
 | http://localhost:8000/docs                | case brain API (OpenAPI)                                          |
 | http://localhost:6006                     | Phoenix traces                                                    |
@@ -253,7 +253,7 @@ backend/
   api/              TypeScript case API (Bun): auth, Vonage Verify 2FA, cases, ClickHouse events
   packages/         API-side libraries: db, integrations, playbook
 frontend/
-  web/              TypeScript web app (Vite, React): landing page, Hausmeister 3D view
+  web/              TypeScript web app (Vite, React): landing page, caretaker 3D view
   brain-dashboard/  case brain pages: run panel, decision trace, tickets, guest page, softphone
   sparekey-web/     operations pages served by sparekey-api (guest terminal PWA, office, staff)
   sparekey-android/ Android launcher for a hosted deployment
@@ -264,7 +264,7 @@ deploy/
   dev/              dev services for the TypeScript API: PostgreSQL, Mailpit, ClickHouse
   gcp-vm/           Google Cloud deployment (OpenTofu)
 presentation/       2-minute deck with the live apps embedded
-docs/               features, endpoints, Hausmeister, demo, frontend integration, security evidence
+docs/               features, endpoints, caretakers, demo, frontend integration, security evidence
 tools/              brand (logo generator), vendored anti-slop lint plugin
 Makefile            build, test and run everything (`make help`)
 ```

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as AppRouteImport } from "./routes/app";
+import { Route as CaretakerRouteImport } from "./routes/caretaker";
 import { Route as GuestRouteImport } from "./routes/guest";
 import { Route as HausmeisterRouteImport } from "./routes/hausmeister";
 import { Route as ProtoExploreRouteImport } from "./routes/proto.explore";
@@ -26,6 +27,11 @@ const IndexRoute = IndexRouteImport.update({
 const AppRoute = AppRouteImport.update({
   id: "/app",
   path: "/app",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const CaretakerRoute = CaretakerRouteImport.update({
+  id: "/caretaker",
+  path: "/caretaker",
   getParentRoute: () => rootRouteImport,
 } as any);
 const GuestRoute = GuestRouteImport.update({
@@ -62,6 +68,7 @@ const UnitsUnitIdRoute = UnitsUnitIdRouteImport.update({
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/app": typeof AppRoute;
+  "/caretaker": typeof CaretakerRoute;
   "/guest": typeof GuestRoute;
   "/hausmeister": typeof HausmeisterRoute;
   "/proto/explore": typeof ProtoExploreRoute;
@@ -72,6 +79,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/app": typeof AppRoute;
+  "/caretaker": typeof CaretakerRoute;
   "/guest": typeof GuestRoute;
   "/hausmeister": typeof HausmeisterRoute;
   "/proto/explore": typeof ProtoExploreRoute;
@@ -83,6 +91,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
   "/app": typeof AppRoute;
+  "/caretaker": typeof CaretakerRoute;
   "/guest": typeof GuestRoute;
   "/hausmeister": typeof HausmeisterRoute;
   "/proto/explore": typeof ProtoExploreRoute;
@@ -95,6 +104,7 @@ export interface FileRouteTypes {
   fullPaths:
     | "/"
     | "/app"
+    | "/caretaker"
     | "/guest"
     | "/hausmeister"
     | "/proto/explore"
@@ -105,6 +115,7 @@ export interface FileRouteTypes {
   to:
     | "/"
     | "/app"
+    | "/caretaker"
     | "/guest"
     | "/hausmeister"
     | "/proto/explore"
@@ -115,6 +126,7 @@ export interface FileRouteTypes {
     | "__root__"
     | "/"
     | "/app"
+    | "/caretaker"
     | "/guest"
     | "/hausmeister"
     | "/proto/explore"
@@ -126,6 +138,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   AppRoute: typeof AppRoute;
+  CaretakerRoute: typeof CaretakerRoute;
   GuestRoute: typeof GuestRoute;
   HausmeisterRoute: typeof HausmeisterRoute;
   ProtoExploreRoute: typeof ProtoExploreRoute;
@@ -148,6 +161,13 @@ declare module "@tanstack/react-router" {
       path: "/app";
       fullPath: "/app";
       preLoaderRoute: typeof AppRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/caretaker": {
+      id: "/caretaker";
+      path: "/caretaker";
+      fullPath: "/caretaker";
+      preLoaderRoute: typeof CaretakerRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/guest": {
@@ -198,6 +218,7 @@ declare module "@tanstack/react-router" {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRoute,
+  CaretakerRoute: CaretakerRoute,
   GuestRoute: GuestRoute,
   HausmeisterRoute: HausmeisterRoute,
   ProtoExploreRoute: ProtoExploreRoute,

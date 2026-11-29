@@ -81,7 +81,7 @@ up: env ports ## start the whole stack: SpareKey, case brain, MCP servers, Neo4j
 	$(COMPOSE) up -d --build
 	@echo "SpareKey API  http://localhost:$(SPAREKEY_PORT)   (public assistant, office console, staff and guest apps)"
 	@echo "Case brain    http://localhost:$(BRAIN_PORT)   (API docs at /docs)"
-	@echo "3D view       make web-dev, then http://localhost:5173/hausmeister   (Hausmeister buildings, live tickets)"
+	@echo "3D view       make web-dev, then http://localhost:5173/caretaker     (caretaker buildings, live tickets)"
 	@echo "Phoenix       http://localhost:$(PHOENIX_PORT)   (first login admin@localhost / admin)"
 	@echo "Neo4j         http://localhost:$(NEO4J_HTTP_PORT)   (user neo4j, password in $(BRAIN)/.env)"
 
@@ -115,7 +115,7 @@ phone: ## boot the emulator, forward :3100 and :8000 to the laptop, open the gue
 guest-reset: ## forget every guest username, guest call and invite link in the running SpareKey API
 	docker exec -w /app sparekey-sparekey-api-1 node server/reset-guests.js
 
-# ---------------- Hausmeister 3D view (frontend/web, route /hausmeister) ----------------
+# ---------------- Caretaker 3D view (frontend/web, route /caretaker) ----------------
 # The web app draws each building with the Blender apartment (frontend/web/public/models/apartment.glb) and reads
 # tickets from the case brain under /brain. Uses a local Bun when there is one, otherwise Bun 1.4.5 in a container.
 WEB_BUN := $(if $(shell command -v bun),bun,docker run --rm -t -u $$(id -u):$$(id -g) -e HOME=/tmp \
@@ -123,7 +123,7 @@ WEB_BUN := $(if $(shell command -v bun),bun,docker run --rm -t -u $$(id -u):$$(i
 	-p 127.0.0.1:5173:5173 -v "$(CURDIR)":/w -w /w oven/bun:1.4.5-alpine bun)
 
 web-dev: export CASE_BRAIN_URL ?= http://127.0.0.1:$(BRAIN_PORT)
-web-dev: ## web app on :5173 with the Hausmeister 3D view at /hausmeister; /brain goes to the case brain
+web-dev: ## web app on :5173 with the caretaker 3D view at /caretaker; /brain goes to the case brain
 	$(WEB_BUN) run --cwd frontend/web vite --host $(if $(shell command -v bun),127.0.0.1,0.0.0.0) --port 5173
 
 dev: ## case brain, SpareKey and the web app (3D view) side by side, no containers (Ctrl-C stops all)

@@ -1,35 +1,45 @@
+import type * as React from "react";
 import { cn } from "cn";
 import {
-  Popover as PopoverPrimitive,
+  Dialog,
   PreviewTrigger,
   type PopoverProps,
   type PreviewTriggerProps,
 } from "react-aria-components";
+import { Popover } from "./popover";
 
-// shadcn's HoverCard on React Aria: PreviewTrigger opens a non-modal popover on hover, on keyboard focus and on a
-// long press. The first child is the trigger (a React Aria Button or Link), the second is HoverCardContent.
-
-function HoverCard({ delay = 300, closeDelay = 150, ...props }: PreviewTriggerProps) {
+/**
+ * A card that opens on hover, on keyboard focus (after the delay, so tabbing past does not open it; Tab then moves
+ * into the card) and on long press. Children are the trigger, a focusable React Aria element such as a Button or
+ * Link, followed by `HoverCardContent`. Moving between triggers while one card is open skips the delay and the motion.
+ */
+function HoverCard({ delay = 500, closeDelay = 150, ...props }: PreviewTriggerProps) {
   return <PreviewTrigger delay={delay} closeDelay={closeDelay} {...props} />;
 }
 
 function HoverCardContent({
   className,
+  children,
+  "aria-label": ariaLabel,
   placement = "top",
-  offset = 8,
   ...props
-}: Omit<PopoverProps, "className"> & { className?: string | undefined }) {
+}: Omit<PopoverProps, "children" | "className"> & {
+  className?: string | undefined;
+  children: React.ReactNode;
+  "aria-label": string;
+}) {
   return (
-    <PopoverPrimitive
-      data-slot="hover-card-content"
+    <Popover
+      data-slot="hover-card"
       placement={placement}
-      offset={offset}
-      className={cn(
-        "z-50 w-64 rounded-lg bg-popover p-3 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden duration-100 data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-95 data-exiting:animate-out data-exiting:fade-out-0 data-exiting:zoom-out-95 motion-reduce:data-entering:animate-none motion-reduce:data-exiting:animate-none",
-        className,
-      )}
+      offset={8}
+      className={cn("w-64 p-3", className)}
       {...props}
-    />
+    >
+      <Dialog aria-label={ariaLabel} className="flex flex-col gap-3 outline-none">
+        {children}
+      </Dialog>
+    </Popover>
   );
 }
 

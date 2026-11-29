@@ -50,13 +50,15 @@ describe("tickets light the building", () => {
     expect(lit.litUnits.map((u) => u.role)).toEqual(["affected", "affected"]);
   });
 
-  test("closed, removed and other buildings' tickets leave it dark", () => {
-    const lit = lightingFor(front, [
-      ticket({ status: "done" }),
+  test("done glows green; cancelled, removed and other buildings' tickets leave it dark", () => {
+    const doneLit = lightingFor(front, [ticket({ status: "done" })]);
+    expect(doneLit.marks).toEqual([{ part: { kind: "unit", unitId: studio.id }, status: "done" }]);
+    const dark = lightingFor(front, [
+      ticket({ status: "cancelled" }),
       ticket({ removed: true }),
       ticket({ building_id: "bld-elsewhere" }),
     ]);
-    expect(lit).toEqual({ marks: [], litUnits: [], riserLit: false });
+    expect(dark).toEqual({ marks: [], litUnits: [], riserLit: false });
   });
 
   test("a building-wide ticket lights every flat softly; an open P1 counts as red", () => {

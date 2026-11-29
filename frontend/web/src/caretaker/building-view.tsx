@@ -1,8 +1,10 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import type { UnitSummary } from "@/components/search/engine";
+import { UnitCardBody } from "@/components/search/unit-hover-card";
 import type { SceneView, SplitScene } from "@/landing/scene";
-import type { HausmeisterBuilding } from "./buildings-layout";
+import type { CaretakerBuilding } from "./buildings-layout";
 import type { Lighting } from "./overlay";
-import styles from "./hausmeister.module.css";
+import styles from "./caretaker.module.css";
 
 let webgl: boolean | undefined;
 function supportsWebGL() {
@@ -11,16 +13,18 @@ function supportsWebGL() {
 }
 
 interface BuildingViewProps {
-  readonly building: HausmeisterBuilding;
+  readonly building: CaretakerBuilding;
   readonly lighting: Lighting;
   readonly counts: ReadonlyMap<string, number>;
   readonly focusUnitId: string | null;
   readonly reducedMotion: boolean;
   readonly onPickUnit: (unitId: string) => void;
+  /** The hover card for a flat under the pointer. */
+  readonly describeUnit: (unitId: string) => UnitSummary | undefined;
 }
 
 /**
- * One building of the Hausmeister, drawn with the landing page's scene (the same apartment model and glows), lit by
+ * One building of the caretaker, drawn with the landing page's scene (the same apartment model and glows), lit by
  * the live tickets. Without WebGL 2 the flat list beside it does the same job.
  */
 export function BuildingView({
@@ -30,6 +34,7 @@ export function BuildingView({
   focusUnitId,
   reducedMotion,
   onPickUnit,
+  describeUnit,
 }: BuildingViewProps) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -37,8 +42,23 @@ export function BuildingView({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const labelsRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<SplitScene | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [hoveredUnitId, setHoveredUnitId] = useState<string | null>(null);
   const view: SceneView = { ...lighting, focusUnitId, reducedMotion };
   const handlePick = useEffectEvent(onPickUnit);
+  // The card follows the pointer, moved through CSSOM like the labels (the CSP allows no style attributes). It stays
+  // inside the view: right of and below the pointer, or above it near the bottom edge.
+  const handleHover = useEffectEvent((unitId: string | null, x: number, y: number) => {
+    setHoveredUnitId(unitId);
+    const card = cardRef.current;
+    const box = canvasRef.current?.getBoundingClientRect();
+    if (!card || !box || unitId === null) return;
+    const gap = 16;
+    const left = Math.max(8, Math.min(x + gap, box.width - card.offsetWidth - 8));
+    const below = y + gap + card.offsetHeight <= box.height - 8;
+    const top = Math.max(8, below ? y + gap : y - gap - card.offsetHeight);
+    card.style.transform = `translate3d(${left}px,${top}px,0)`;
+  });
   const showView = useEffectEvent((scene: SplitScene) => scene.update(view));
 
   useEffect(() => {
@@ -64,10 +84,16 @@ export function BuildingView({
       if (part) handlePick(part.unitId);
     };
     const handleMove = (event: PointerEvent) => {
-      if (event.pointerType === "mouse") canvas.style.cursor = point(event) ? "pointer" : "";
+      if (event.pointerType !== "mouse") return;
+      const part = point(event);
+      canvas.style.cursor = part ? "pointer" : "";
+      const rect = canvas.getBoundingClientRect();
+      handleHover(part?.unitId ?? null, event.clientX - rect.left, event.clientY - rect.top);
     };
+    const handleLeave = () => handleHover(null, 0, 0);
     canvas.addEventListener("click", handleClick);
     canvas.addEventListener("pointermove", handleMove);
+    canvas.addEventListener("pointerleave", handleLeave);
     void import("@/landing/scene")
       .then(({ createSplitScene }) => createSplitScene(canvas, labels, building))
       .then(
@@ -86,6 +112,7 @@ export function BuildingView({
       observer.disconnect();
       canvas.removeEventListener("click", handleClick);
       canvas.removeEventListener("pointermove", handleMove);
+      canvas.removeEventListener("pointerleave", handleLeave);
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
@@ -98,6 +125,7 @@ export function BuildingView({
   const roles = new Map(lighting.litUnits.map((unit) => [unit.unitId, unit.role]));
   const severity = new Map(lighting.marks.map((mark) => [mark.part.unitId, mark.status]));
   const showModel = immersive && !failed;
+  const hovered = hoveredUnitId === null ? undefined : describeUnit(hoveredUnitId);
   return (
     <section
       className={styles.model}
@@ -120,6 +148,15 @@ export function BuildingView({
                 {counts.get(unit.id) ? <span>{counts.get(unit.id)} open</span> : null}
               </p>
             ))}
+          </div>
+          {/* Pointer only: the flat list beside the model has the same card for keyboard and touch. */}
+          <div
+            ref={cardRef}
+            className={styles.unitCard}
+            data-open={hovered ? true : undefined}
+            aria-hidden="true"
+          >
+            {hovered ? <UnitCardBody unit={hovered} /> : null}
           </div>
         </>
       ) : (
