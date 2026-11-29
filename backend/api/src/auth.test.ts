@@ -844,3 +844,90 @@ test("voice closes expired sessions and sanitizes upstream failures", async () =
     log.mockRestore();
   }
 });
+
+test("mock WhatsApp 2FA routes return 404 when STAFF_2FA_MOCK_CODE is unset", async () => {
+  const pending = await login();
+  expect((await post("/auth/verify/whatsapp/start", {}, pending)).status).toBe(404);
+  expect((await post("/auth/verify/whatsapp", { code: "123456" }, pending)).status).toBe(404);
+});
+
+test("mock WhatsApp 2FA verifies with the configured code, counts failures, and rejects replay", async () => {
+  const mockCode = "654321";
+  const mockApp = createApp({
+    origin,
+    db,
+    secret,
+    edgeHeader: "x-edge-client",
+    countries: ["DE"],
+    limits,
+    screen: async () => false,
+    staff2faMockCode: mockCode,
+    provider: {
+      start: async () => randomUUID(),
+      check: async () => false,
+      cancel: async () => true,
+    },
+    guest: {
+      resolve: async () => null,
+      keyBox: async () => null,
+      unitKeyBox: async () => null,
+    },
+  });
+  const call = (path: string, body?: Record<string, string>, cookie = "") => {
+    const headers = new Headers({ Origin: origin, "x-edge-client": "192.0.2.1" });
+    if (cookie) headers.set("Cookie", cookie);
+    const init: RequestInit = { method: body === undefined ? "GET" : "POST", headers };
+    if (body !== undefined) {
+      headers.set("Content-Type", "application/json");
+      init.body = JSON.stringify(body);
+    }
+    return mockApp.request(path, init);
+  };
+
+  const loginRes = await call("/auth/login", { email, password });
+  expect(loginRes.status).toBe(200);
+  const loginBody = z
+    .object({ state: z.string(), methods: z.array(z.string()) })
+    .parse(await loginRes.json());
+  expect(loginBody.state).toBe("mfa_pending");
+  expect(loginBody.methods).toContain("whatsapp");
+  const pending = sessionCookie(loginRes);
+
+  const sessionRes = await call("/auth/session", undefined, pending);
+  expect(sessionRes.status).toBe(200);
+  const sessionBody = z
+    .object({ state: z.string(), methods: z.array(z.string()) })
+    .parse(await sessionRes.json());
+  expect(sessionBody.methods).toContain("whatsapp");
+
+  const startRes = await call("/auth/verify/whatsapp/start", {}, pending);
+  expect(startRes.status).toBe(200);
+  expect(await startRes.json()).toEqual({
+    sent: true,
+    channel: "whatsapp",
+    to: "+49 ••• ••12",
+  });
+
+  const log = spyOn(console, "info");
+  try {
+    const wrong = await call("/auth/verify/whatsapp", { code: "000000" }, pending);
+    expect(wrong.status).toBe(401);
+    const events = log.mock.calls.map((c) => JSON.parse(z.string().parse(c[0])));
+    expect(events.some((e) => e.event === "auth.mfa_failed")).toBe(true);
+  } finally {
+    log.mockRestore();
+  }
+
+  const u = await db.query.user.findFirst({ where: eq(schema.user.email, email) });
+  const f = u && (await db.query.twoFactor.findFirst({ where: eq(schema.twoFactor.userId, u.id) }));
+  expect(f?.failedVerificationCount).toBe(1);
+
+  const ok = await call("/auth/verify/whatsapp", { code: mockCode }, pending);
+  expect(ok.status).toBe(200);
+  expect(await ok.json()).toEqual({ state: "full" });
+  const full = sessionCookie(ok);
+
+  // Replay with the upgraded full session must return 403.
+  const replay = await call("/auth/verify/whatsapp", { code: mockCode }, full);
+  expect(replay.status).toBe(403);
+});

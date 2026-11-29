@@ -103,14 +103,13 @@ async function setupUser(tx: Transaction, s: StaffSession) {
   if (u.twoFactorEnabled) throw new HTTPException(403);
   return u;
 }
-// Local demo only: DEMO_TOTP_CODE (6 digits) is accepted in place of the authenticator code, and only when the
-// app runs on a localhost origin. It is never active on a deployed origin.
-const demoTotpCode = /^\d{6}$/.test(process.env.DEMO_TOTP_CODE ?? "")
-  ? process.env.DEMO_TOTP_CODE
-  : undefined;
-
-export function staffAuth(db: Database, origin: string, secret: string, screen = compromised) {
-  const demoTotp = new URL(origin).hostname === "localhost" ? demoTotpCode : undefined;
+export function staffAuth(
+  db: Database,
+  origin: string,
+  secret: string,
+  screen = compromised,
+  mockWhatsappCode?: string,
+) {
   const authFor = (tx: Transaction) =>
     betterAuth({
       appName: "SpareKey",
@@ -181,9 +180,20 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
       .where(owner(s.userId));
     return true;
   }
+  async function methodsFor(tx: Transaction, userId: string) {
+    const methods = ["totp", "backup"];
+    const enrolled = await tx.query.phoneFactor.findFirst({
+      columns: { channel: true },
+      where: eq(schema.phoneFactor.userId, userId),
+    });
+    if (enrolled) methods.push(enrolled.channel);
+    if (mockWhatsappCode && !methods.includes("whatsapp")) methods.push("whatsapp");
+    return methods;
+  }
   return {
     oldFactor,
     recordFailure,
+    methodsFor,
     async seed(email: string, password: string) {
       const body = credentials.parse({ email, password }),
         hash = await newHash(body.password);
@@ -233,14 +243,7 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
           .find((v) => v?.startsWith("__Host-sparekey.two_factor="));
         if (!cookie) await discardInternalSession(tx, result);
         const state = cookie ? "mfa_pending" : "enroll_required";
-        const methods = cookie ? ["totp", "backup"] : [];
-        const enrolled =
-          cookie &&
-          (await tx.query.phoneFactor.findFirst({
-            columns: { channel: true },
-            where: eq(schema.phoneFactor.userId, existing.id),
-          }));
-        if (enrolled) methods.push(enrolled.channel);
+        const methods = cookie ? await methodsFor(tx, existing.id) : [];
         return {
           userId: existing.id,
           token: await issue(tx, existing.id, state, cookie),
@@ -256,10 +259,6 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
         body: { code },
         asResponse: true as const,
       };
-      if (method === "totp" && demoTotp !== undefined && code === demoTotp) {
-        await tx.delete(staffSession).where(eq(staffSession.id, s.id));
-        return issue(tx, s.userId, "full");
-      }
       let step: number | null = null;
       if (method === "totp") {
         const f = await factor(tx, s.userId);
@@ -281,6 +280,22 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
         await tx.update(schema.twoFactor).set({ lastTotpStep: step }).where(owner(s.userId));
       }
       await discardInternalSession(tx, response);
+      await tx.delete(staffSession).where(eq(staffSession.id, s.id));
+      return issue(tx, s.userId, "full");
+    },
+    async verifyWhatsapp(tx: Transaction, s: StaffSession, code: string) {
+      if (!mockWhatsappCode) throw new HTTPException(404);
+      if (s.state !== "mfa_pending") throw new HTTPException(403);
+      const f = await factor(tx, s.userId);
+      if (!f || (f.lockedUntil && f.lockedUntil.getTime() > Date.now())) return null;
+      if (!timingSafeEqual(Buffer.from(code), Buffer.from(mockWhatsappCode))) {
+        await recordFailure(tx, s.userId);
+        return null;
+      }
+      await tx
+        .update(schema.twoFactor)
+        .set({ lockedUntil: null, failedVerificationCount: 0 })
+        .where(owner(s.userId));
       await tx.delete(staffSession).where(eq(staffSession.id, s.id));
       return issue(tx, s.userId, "full");
     },

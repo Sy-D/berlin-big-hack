@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { CaseEventWriter } from "@sparekey/integrations";
 import { caseRoutes, type RouteEnv } from "./case-routes";
 import { guestReservation, resolveGuest, resolveGuestToken } from "./reservations";
-import { and, eq, ne, schema, type Database, type Transaction } from "@sparekey/db";
+import { and, eq, ne, schema, sql, type Database, type Transaction } from "@sparekey/db";
 import {
   credentials,
   loginPassword,
@@ -62,6 +62,7 @@ interface Config {
   screen?: (password: string) => Promise<boolean>;
   /** The fetch the map proxy uses for OpenFreeMap. Tests pass a stand-in. */
   mapFetch?: typeof fetch;
+  staff2faMockCode?: string | undefined;
 }
 async function input<T extends z.ZodType>(c: Context, validator: T) {
   const value = await c.req.json().catch(() => null);
@@ -101,7 +102,7 @@ function enrollBinding(s: StaffSession, data: z.infer<typeof enrollment>): Bindi
 }
 export function createApp(config: Config) {
   const { db, origin } = config,
-    staff = staffAuth(db, origin, config.secret, config.screen);
+    staff = staffAuth(db, origin, config.secret, config.screen, config.staff2faMockCode);
   const verify = challenges(db, config.provider, config.secret, config.countries, config.limits);
   const app = new Hono<ApiEnvironment>();
   app.use("*", async (c, next) => {
@@ -180,7 +181,12 @@ export function createApp(config: Config) {
     return c.json({ state: result.state, methods: result.methods });
   });
   app.get("/auth/session", async (c) =>
-    c.json(await withStaff(c, async (_tx, s) => ({ state: s.state }))),
+    c.json(
+      await withStaff(c, async (tx, s) => ({
+        state: s.state,
+        ...(s.state === "mfa_pending" && { methods: await staff.methodsFor(tx, s.userId) }),
+      })),
+    ),
   );
   app.get("/auth/protected", async (c) =>
     c.json(
@@ -204,6 +210,44 @@ export function createApp(config: Config) {
         z.strictObject({ code: method === "totp" ? pin : z.string().min(1).max(64) }),
       );
       return rotate(c, await withStaff(c, (tx, s) => staff.verify(tx, s, method, body.code)));
+    });
+  }
+  if (config.staff2faMockCode) {
+    const hmac = (value: string) => createHmac("sha256", config.secret).update(value).digest("hex");
+    app.post("/auth/verify/whatsapp/start", async (c) => {
+      await input(c, z.strictObject({}));
+      const clientIp = ip(c);
+      await withStaff(c, async (tx, s) => {
+        if (s.state !== "mfa_pending") throw new HTTPException(403);
+        const f = await tx.query.twoFactor.findFirst({
+          where: eq(schema.twoFactor.userId, s.userId),
+        });
+        if (!f || (f.lockedUntil && f.lockedUntil.getTime() > Date.now())) {
+          throw new HTTPException(403);
+        }
+        const buckets: [string, number][] = [
+          ["global", config.limits.global],
+          ["account:" + hmac(s.userId), config.limits.account],
+          ["ip:" + hmac(clientIp), config.limits.ip],
+        ];
+        for (const [bucket, max] of buckets) {
+          const updated = await tx
+            .insert(schema.spend)
+            .values({ day: sql`(now() at time zone 'UTC')::date`, bucket, count: 1 })
+            .onConflictDoUpdate({
+              target: [schema.spend.day, schema.spend.bucket],
+              set: { count: sql`${schema.spend.count}+1` },
+              setWhere: sql`${schema.spend.count}<${max}`,
+            })
+            .returning({ count: schema.spend.count });
+          if (!updated.length) throw new HTTPException(429, { message: "auth.sms_cap_reached" });
+        }
+      });
+      return c.json({ sent: true, channel: "whatsapp", to: "+49 ••• ••12" });
+    });
+    app.post("/auth/verify/whatsapp", async (c) => {
+      const { code } = await input(c, z.strictObject({ code: pin }));
+      return rotate(c, await withStaff(c, (tx, s) => staff.verifyWhatsapp(tx, s, code)));
     });
   }
   app.post("/auth/change/password", async (c) => {

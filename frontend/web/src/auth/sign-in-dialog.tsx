@@ -5,7 +5,7 @@ import { Modal } from "./modal";
 import { SignInFlow } from "./sign-in-flow";
 
 function Steps({ auth, onDone }: { auth: StaffAuth; onDone: () => void }) {
-  const [session, setSession] = useState<SessionState>();
+  const [session, setSession] = useState<{ state: SessionState; methods: string[] }>();
   // The newest callback without making it a dependency: the session is asked once per opening.
   const done = useRef(onDone);
   useEffect(() => {
@@ -13,10 +13,10 @@ function Steps({ auth, onDone }: { auth: StaffAuth; onDone: () => void }) {
   });
   useEffect(() => {
     let current = true;
-    void auth.session().then((found) => {
+    void auth.sessionDetails().then((found) => {
       if (!current) return;
       // Already signed in, for example in another tab: go on without asking again.
-      if (found === "full") done.current();
+      if (found.state === "full") done.current();
       else setSession(found);
     });
     return () => {
@@ -24,7 +24,9 @@ function Steps({ auth, onDone }: { auth: StaffAuth; onDone: () => void }) {
     };
   }, [auth]);
   // The check takes a few milliseconds; the frame keeps its size meanwhile.
-  return session ? <SignInFlow auth={auth} session={session} onDone={onDone} /> : null;
+  return session ? (
+    <SignInFlow auth={auth} session={session.state} methods={session.methods} onDone={onDone} />
+  ) : null;
 }
 
 /**

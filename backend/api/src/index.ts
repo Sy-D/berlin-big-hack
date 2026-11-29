@@ -53,6 +53,7 @@ const server = voiceServer(
     },
     provider: vonage(config.VONAGE_APPLICATION_ID, config.VONAGE_PRIVATE_KEY),
     guest: reservationAccess(db, config.DEMO_KEY_BOX_CODE),
+    staff2faMockCode: config.STAFF_2FA_MOCK_CODE,
   }),
 );
 export default { ...server, hostname: config.API_HOST };
