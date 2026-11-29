@@ -47,81 +47,46 @@
         font-weight: 600;
       }
 
-      /* Page heading and app bar */
-      .ph {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 8px 12px;
+      /* Layout: the workflow reads top to bottom. 01 scenarios, then 02 run beside 03 branches, then 04 the
+         graph across the full width, then the quieter inspection row. */
+      .row-main {
+        display: grid;
+        grid-template-columns: 420px minmax(0, 1fr);
+        grid-template-rows: 720px 800px;
+        gap: var(--sp-4);
       }
-      .ext {
-        display: inline-flex;
-        align-items: center;
-        min-height: 32px;
-        padding: 0 10px;
-        border-radius: var(--radius-lg);
-        background: var(--grey-100);
-        font: 400 12px/1 var(--font-mono);
-        text-transform: uppercase;
-        text-decoration: none;
-        white-space: nowrap;
-        transition: box-shadow var(--dur) var(--ease-out);
+      .graphcard {
+        grid-column: 1 / -1;
       }
-      #status {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px;
-      }
-      .pill {
-        display: inline-flex;
-        align-items: center;
-        min-height: 22px;
-        padding: 0 8px;
-        border-radius: var(--radius-md);
-        background: var(--grey-100);
-        font: 400 11px/1 var(--font-mono);
-        text-transform: uppercase;
-        white-space: nowrap;
-      }
-      .pill.on {
-        background: var(--green-soft);
-        color: var(--green);
-      }
-      .pill.off {
-        background: var(--red-soft);
-        color: var(--red);
-      }
-      @media (hover: hover) {
-        .ext:hover {
-          color: var(--ink);
-          box-shadow: var(--hover-overlay);
-        }
-      }
-      @media (max-width: 760px) {
-        /* Nine status chips wrap to several rows; a sticky bar would cover the page. */
-        .bar {
-          position: static;
-        }
-      }
-
-      /* Layout */
-      .row-main,
       .row-low {
         display: grid;
-        grid-template-columns: 440px minmax(0, 1.2fr) minmax(0, 1fr);
-        gap: 16px;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+        gap: var(--sp-4);
+        align-items: start;
       }
-      .row-main {
-        height: 760px;
-      }
-      /* The lower row grows with the right column; the two lists keep their own scroll. */
-      .row-low > .card {
-        max-height: 760px;
+      /* Long lists keep their own scroll, so an empty card stays short and a full one stays in view. */
+      .row-low > .card,
+      #evo {
+        max-height: 640px;
       }
       .row-main > .card,
       .row-low .card {
         overflow: auto;
         min-height: 0;
+      }
+      .section-head {
+        display: grid;
+        gap: var(--sp-1);
+        padding-top: var(--sp-6);
+      }
+      .card > .step {
+        margin-bottom: var(--sp-4);
+      }
+      .key {
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
       }
       .stack {
         display: flex;
@@ -140,28 +105,30 @@
         flex: 1 0 auto;
       }
       .card h2 {
-        margin: 0 0 12px;
+        margin: 0 0 var(--sp-3);
       }
       .head {
         display: flex;
         justify-content: space-between;
-        align-items: baseline;
-        gap: 4px 12px;
+        align-items: center;
+        gap: var(--sp-2) var(--sp-3);
         flex-wrap: wrap;
-        margin-bottom: 12px;
+        margin-bottom: var(--sp-4);
       }
       .head h2 {
         margin: 0;
       }
       .head.next {
-        margin-top: 20px;
+        margin-top: var(--sp-6);
+        margin-bottom: var(--sp-3);
+        align-items: baseline;
       }
       .row {
         display: flex;
-        gap: 8px;
+        gap: var(--sp-2);
         flex-wrap: wrap;
         align-items: center;
-        margin-top: 12px;
+        margin-top: var(--sp-3);
       }
       textarea {
         width: 100%;
@@ -195,19 +162,35 @@
       /* Scenario cards */
       .gold {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-        gap: 8px;
+        grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+        gap: var(--sp-2);
       }
       .gcard {
         display: flex;
         flex-direction: column;
-        gap: 4px;
-        padding: 12px 14px;
+        gap: 6px;
+        padding: var(--sp-3) var(--sp-4);
         border-radius: var(--radius-xl);
         background: var(--white);
         text-align: left;
         cursor: pointer;
-        transition: box-shadow var(--dur) var(--ease-out);
+        transition-property: box-shadow, background-color;
+        transition-duration: var(--dur);
+        transition-timing-function: var(--ease-out);
+      }
+      /* Meta line: id, turns and guest in one quiet mono row above the title. */
+      .gcard > span:first-child {
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+      .gcard > span:first-child .small {
+        font-size: inherit;
+      }
+      .gcard .gtitle {
+        flex: 1;
+        line-height: 1.4;
+        text-wrap: pretty;
       }
       @media (hover: hover) {
         .gcard:hover {
@@ -220,14 +203,16 @@
       .gcard.sel .small {
         color: var(--ink);
       }
-      .gcard .gid {
-        font: 500 12px/1.5 var(--font-mono);
+      #mine > .small {
+        grid-column: 1 / -1;
       }
-      .gcard .gtitle {
-        font-size: 14px;
+      .gcard .gid {
+        color: var(--ink);
+        font-weight: 500;
       }
       .gscore {
-        font: 400 11px/1.5 var(--font-mono);
+        font: 400 var(--fs-label) / 1.5 var(--font-mono);
+        letter-spacing: 0.02em;
         text-transform: uppercase;
         font-variant-numeric: tabular-nums;
       }
@@ -239,7 +224,7 @@
       }
       .gcard .del {
         align-self: flex-end;
-        min-height: 28px;
+        min-height: 32px;
         padding: 0 8px;
         font-size: 11px;
         background: var(--grey-100);
@@ -247,9 +232,15 @@
 
       /* Scenario builder */
       .builder {
-        margin-top: 16px;
-        padding-top: 12px;
+        margin-top: var(--sp-4);
+        padding-top: var(--sp-4);
         border-top: 1px solid var(--grey-200);
+      }
+      .builder > summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--sp-2);
       }
       .bgrid {
         display: grid;
@@ -310,7 +301,10 @@
       .chatcard {
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: var(--sp-3);
+      }
+      .chatcard > .step {
+        margin-bottom: 0;
       }
       .chat-head {
         display: flex;
@@ -323,6 +317,18 @@
       }
       .chat-head #cName {
         font-weight: 500;
+      }
+      #runBtn {
+        flex: none;
+      }
+      /* An empty chat says what fills it. */
+      .chat:empty::before {
+        content: "The conversation plays here once you run a scenario.";
+        margin: auto;
+        max-width: 28ch;
+        color: var(--grey-600);
+        text-align: center;
+        text-wrap: balance;
       }
       .avatar {
         display: grid;
@@ -343,8 +349,8 @@
         flex: 1;
         display: flex;
         flex-direction: column;
-        gap: 8px;
-        min-height: 260px;
+        gap: var(--sp-2);
+        min-height: 220px;
         overflow: auto;
         padding: 12px;
         border-radius: var(--radius-xl);
@@ -400,7 +406,7 @@
         gap: 4px;
         margin-top: 4px;
         color: var(--grey-600);
-        font: 400 11px/1.4 var(--font-mono);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
         font-variant-numeric: tabular-nums;
       }
       .msg.sys {
@@ -645,6 +651,10 @@
       #branches text {
         font-family: var(--font-sans);
       }
+      /* The script asks for 700; Inter ships up to 600 here. */
+      #branches text[font-weight="700"] {
+        font-weight: 600;
+      }
 
       /* Knowledge graph */
       .legend {
@@ -667,7 +677,7 @@
         vertical-align: 0;
       }
       .legend button.fam {
-        min-height: 24px;
+        min-height: 28px;
         gap: 0;
         padding: 0 8px;
         border-radius: var(--radius-md);
@@ -801,16 +811,44 @@
         align-items: center;
         margin-bottom: 12px;
       }
+      /* Actor chips: grey, with the actor's lane colour as a dot (set as --c by the script). */
       .chip {
         display: inline-flex;
         align-items: center;
+        gap: 6px;
         min-height: 22px;
         padding: 0 8px;
         border-radius: var(--radius-md);
-        color: var(--white);
-        font: 400 11px/1 var(--font-mono);
+        background: var(--white);
+        color: var(--ink);
+        font: 400 var(--fs-label) / 1 var(--font-mono);
+        letter-spacing: 0.02em;
         text-transform: uppercase;
         white-space: nowrap;
+      }
+      .chip::before {
+        content: "";
+        flex: none;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--c, var(--grey-400));
+      }
+      .hint-ev {
+        margin-top: var(--sp-1);
+      }
+      .card:has(#events:not(:empty)) .hint-ev {
+        display: none;
+      }
+      .case-row {
+        padding: var(--sp-2);
+        border-radius: var(--radius-lg);
+        color: var(--ink);
+        font-size: var(--fs-body);
+        cursor: pointer;
+      }
+      .case-row + .case-row {
+        margin-top: 2px;
       }
       .arrow {
         color: var(--grey-400);
@@ -912,11 +950,32 @@
         .row-main,
         .row-low {
           grid-template-columns: minmax(0, 1fr);
-          height: auto;
+          grid-template-rows: none;
         }
-        .row-main > *,
-        .row-low > * {
-          min-height: 420px;
+        .row-main > .chatcard {
+          min-height: 560px;
+        }
+        .row-main > .graphcard {
+          height: 620px;
+        }
+      }
+      /* Phones: the twelve scenarios scroll sideways, so step 02 is one swipe away instead of two screens. */
+      @media (max-width: 640px) {
+        #gold {
+          grid-template-columns: none;
+          grid-auto-flow: column;
+          grid-auto-columns: 78%;
+          margin: 0 calc(-1 * var(--card-pad));
+          padding: 0 var(--card-pad) 4px;
+          overflow-x: auto;
+          scroll-snap-type: x mandatory;
+          scroll-padding: 0 var(--card-pad);
+        }
+        #gold .gcard {
+          scroll-snap-align: start;
+        }
+        .row-main > .graphcard {
+          height: 560px;
         }
       }
       @media (max-width: 560px) {
@@ -948,6 +1007,14 @@
         .player select {
           font-size: 16px;
         }
+        .seg button,
+        .player button,
+        .player select,
+        .legend button.fam,
+        .bturn button,
+        #versions button {
+          min-height: var(--btn-h);
+        }
       }
     </style>
   </head>
@@ -960,37 +1027,54 @@
       >
       <nav class="navs" id="nav" aria-label="Pages"></nav>
       <div class="bar-end">
-        <span id="status"></span>
-        <a class="ext" href="http://localhost:6006" target="_blank" rel="noopener"
-          >Traces (Phoenix) ↗</a
-        >
-        <a class="ext" href="http://localhost:7474" target="_blank" rel="noopener"
-          >Neo4j browser ↗</a
-        >
+        <details class="sysmenu">
+          <summary aria-label="System status">
+            <span class="dot" id="statusDot"></span><span id="statusSum">System</span>
+          </summary>
+          <div class="sysmenu-pop">
+            <span class="label">System status</span>
+            <ul class="sys-list" id="status"></ul>
+            <div class="sysmenu-links">
+              <a class="ext" href="http://localhost:6006" target="_blank" rel="noopener"
+                >Traces (Phoenix) ↗</a
+              >
+              <a class="ext" href="http://localhost:7474" target="_blank" rel="noopener"
+                >Neo4j browser ↗</a
+              >
+            </div>
+          </div>
+        </details>
       </div>
     </header>
     <main class="page">
-      <div class="ph">
-        <span class="eyebrow">Ask</span>
+      <div class="page-head">
         <h1>Case brain</h1>
+        <p class="lead">
+          Pick a scenario and run it. Then read each decision, what backs it, and how the knowledge
+          graph grew.
+        </p>
       </div>
-      <section class="card scen">
+      <section class="card scen" aria-labelledby="stepPick">
         <div class="head">
-          <h2>Golden scenarios</h2>
+          <div class="step">
+            <span class="step-n">01</span>
+            <h2 id="stepPick">Pick a scenario</h2>
+          </div>
           <span class="small"
-            >The reference set the brain is scored on (docs/GOLDEN.md). Pick one to play it in the
-            chat and check the result.</span
+            >Golden scenarios are the reference set the brain is scored on (docs/GOLDEN.md).</span
           >
         </div>
         <div class="gold" id="gold"></div>
         <div class="head next">
-          <h2>Your scenarios</h2>
-          <span class="small">Written here, saved on the server, not scored by the eval.</span>
+          <h3>Your scenarios</h3>
+          <span class="small"
+            >Written here and saved on the server. The eval does not score them.</span
+          >
         </div>
         <div class="gold" id="mine"></div>
         <details class="builder" id="builder">
           <summary>
-            <b>New scenario</b> <span class="small">write a new interaction, run it, save it</span>
+            <b>New scenario</b> <span class="small">Write a new interaction, run it, save it.</span>
           </summary>
           <div class="bgrid">
             <label for="bTitle"
@@ -1026,7 +1110,11 @@
       </section>
 
       <div class="row-main">
-        <section class="card chatcard" id="runCard">
+        <section class="card chatcard" id="runCard" aria-labelledby="stepRun">
+          <div class="step">
+            <span class="step-n">02</span>
+            <h2 id="stepRun">Run it</h2>
+          </div>
           <div class="chat-head">
             <div class="avatar" id="cAvatar" aria-hidden="true">SK</div>
             <div class="who">
@@ -1052,11 +1140,11 @@
               placeholder="Write as the guest…"
               aria-label="Message"
             ></textarea>
-            <button id="send" class="primary" disabled>Send</button>
+            <button id="send" disabled>Send</button>
           </div>
           <div class="photoRow" id="photoRow">
             <label class="small"
-              >Attach a photo of the damage (guest only)
+              >Photo of the damage (guest only)
               <input type="file" id="photo" accept="image/*" capture="environment"
             /></label>
             <span id="photoPrev"></span>
@@ -1073,24 +1161,35 @@
           </div>
         </section>
 
-        <section class="card stack">
+        <section class="card stack" aria-labelledby="stepBranches">
           <div class="head">
-            <h2>Decision branches</h2>
-            <span class="small"
-              >✔ reference found in the knowledge graph · ! found but outdated · ✖ missing or
-              pruned</span
+            <div class="step">
+              <span class="step-n">03</span>
+              <h2 id="stepBranches">Decision branches</h2>
+            </div>
+            <span class="key"
+              >✔ found in the graph · ! found but outdated · ✖ missing or pruned</span
             >
           </div>
           <div class="sum" id="bsum"></div>
           <div id="branches" class="small">
-            Run a scenario or pick a case to see each decision and what backs it.
+            <div class="empty">
+              <b>No decisions yet</b>
+              <span
+                >Run a scenario or pick a case. Each decision shows up here with the facts,
+                precedents and checks that back it.</span
+              >
+            </div>
           </div>
           <div id="bsel" class="small"></div>
         </section>
 
-        <section class="card stack">
+        <section class="card stack graphcard" aria-labelledby="stepGraph">
           <div class="head">
-            <h2>Knowledge graph</h2>
+            <div class="step">
+              <span class="step-n">04</span>
+              <h2 id="stepGraph">Knowledge graph</h2>
+            </div>
             <div class="seg">
               <button
                 id="gMapBtn"
@@ -1106,7 +1205,7 @@
           <div class="legend" id="legend"></div>
           <div class="player" id="player" aria-label="Graph player">
             <button id="pFirst" title="Back to the start" aria-label="Back to the start">⏮</button>
-            <button id="pPlay" class="primary" title="Play the case through time">▶ Play</button>
+            <button id="pPlay" title="Play the case through time">▶ Play</button>
             <button id="pNext" title="Next event" aria-label="Next event">⏭</button>
             <input
               type="range"
@@ -1135,20 +1234,40 @@
         </section>
       </div>
 
+      <div class="section-head">
+        <h2>Inspect the run</h2>
+        <p class="small">
+          The cases, every event in order, and how each decision and the graph changed.
+        </p>
+      </div>
       <div class="row-low">
         <section class="card">
           <h2>Cases</h2>
-          <div id="cases" class="small">No cases yet.</div>
+          <div id="cases" class="small">
+            <div class="empty">
+              <b>No cases yet</b><span>Each guest problem a run handles opens a case here.</span>
+            </div>
+          </div>
         </section>
         <section class="card">
           <h2>Route of events</h2>
           <div id="route"></div>
           <div id="events"></div>
+          <div class="empty hint-ev">
+            <b>No events yet</b>
+            <span
+              >Run a scenario or pick a case. Every step the brain took shows here; click one to
+              highlight it in the graph.</span
+            >
+          </div>
         </section>
         <div class="col">
           <section class="card grow" id="evo">
             <h2>Decision evolution</h2>
-            <div class="small">Run a scenario to open a case.</div>
+            <div class="empty">
+              <b>No case open</b
+              ><span>Run a scenario to see how the case changed, event by event.</span>
+            </div>
           </section>
           <section class="card">
             <div class="head">
@@ -1212,8 +1331,13 @@
 
       // ---------------- status ----------------
       async function status() {
-        const s = await api("/api/status");
-        $("status").innerHTML = [
+        const s = await api("/api/status").catch(() => null);
+        if (!s) {
+          $("statusDot").className = "dot down";
+          $("statusSum").textContent = "Status unavailable";
+          return;
+        }
+        const items = [
           ["LLM " + (s.llm ? s.model : "off (fallback)"), s.llm],
           [
             "reasoning: " +
@@ -1226,9 +1350,17 @@
           ["Tavily", s.tavily],
           ["Phoenix", s.phoenix],
           ["graph version " + (s.graph_version || "?"), true],
-        ]
-          .map(([t, on]) => `<span class="pill ${on ? "on" : "off"}">${esc(t)}</span>`)
-          .join(" ");
+        ];
+        // Services that are off by configuration are grey, not red: red is kept for a status that cannot be read.
+        const on = items.filter(([, x]) => x).length;
+        $("status").innerHTML = items
+          .map(
+            ([t, x]) =>
+              `<li><span class="dot ${x ? "on" : ""}"></span><span>${esc(t)}</span><span class="state">${x ? "on" : "off"}</span></li>`,
+          )
+          .join("");
+        $("statusDot").className = `dot ${on === items.length ? "on" : s.llm ? "part" : ""}`;
+        $("statusSum").textContent = `${s.llm ? "" : "Offline · "}${on} of ${items.length} on`;
       }
 
       // ---------------- scenarios: golden (scored) and custom (written here) ----------------
@@ -2030,13 +2162,13 @@
           if (route[route.length - 1] !== e.actor) route.push(e.actor);
         });
         $("route").innerHTML = route
-          .map((a) => `<span class="chip" style="background:${actorColor(a)}">${esc(a)}</span>`)
+          .map((a) => `<span class="chip" style="--c:${actorColor(a)}">${esc(a)}</span>`)
           .join('<span class="arrow">→</span>');
         $("events").innerHTML = runEvents
           .filter((e) => e.type !== "agent.started")
           .map((e) => {
             const r = readable(e);
-            return `<div class="ev" data-id="${e.id}"><span class="seq">#${e.seq}</span><span><span class="chip" style="background:${actorColor(e.actor)}">${esc(e.actor)}</span><div class="type">${esc(e.type)}</div></span>
+            return `<div class="ev" data-id="${e.id}"><span class="seq">#${e.seq}</span><span><span class="chip" style="--c:${actorColor(e.actor)}">${esc(e.actor)}</span><div class="type">${esc(e.type)}</div></span>
   <span>${r.line}${r.detail ? `<details><summary class="small">details</summary>${r.detail}</details>` : ""}</span></div>`;
           })
           .join("");
@@ -3163,10 +3295,10 @@
           ? cs
               .map(
                 (c) =>
-                  `<div style="padding:5px 0;border-bottom:1px solid var(--line);cursor:pointer" data-case="${c.id}"><b>${esc(c.id)}</b> ${esc(c.case_type || "")} · ${esc(c.priority || "")} · ${esc(c.status)} · scope ${esc(c.scope)}<div class="small">${c.reservations.map(esc).join(", ")} · jobs ${c.jobs.length}${c.budget_eur != null ? ` · ${Math.round(c.committed_eur)}/${Math.round(c.budget_eur)} EUR` : ""}</div></div>`,
+                  `<div class="case-row" data-case="${c.id}"><b>${esc(c.id)}</b> ${esc(c.case_type || "")} · ${esc(c.priority || "")} · ${esc(c.status)} · scope ${esc(c.scope)}<div class="small">${c.reservations.map(esc).join(", ")} · jobs ${c.jobs.length}${c.budget_eur != null ? ` · ${Math.round(c.committed_eur)}/${Math.round(c.budget_eur)} EUR` : ""}</div></div>`,
               )
               .join("")
-          : "No cases yet.";
+          : '<div class="empty"><b>No cases yet</b><span>Each guest problem a run handles opens a case here.</span></div>';
       }
       $("cases").addEventListener("click", async (e) => {
         const d = e.target.closest("[data-case]");

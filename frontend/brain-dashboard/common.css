@@ -44,7 +44,25 @@
     --violet: #5b3fb0;
     --violet-soft: #eeeafb;
 
+    /* Type scale. Every font-size on the pages comes from these six steps. */
+    --fs-label: 11px; /* mono uppercase labels, table heads, chips */
+    --fs-meta: 12px; /* captions, hints, secondary lines */
+    --fs-body: 14px;
+    --fs-h3: 16px; /* card headings */
+    --fs-h2: 20px; /* section headings */
+    --fs-h1: 32px; /* page title */
+
+    /* Spacing rhythm on a 4px grid. */
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --sp-6: 24px;
+    --sp-8: 32px;
+    --card-pad: 24px;
+
     --z-sticky: 10;
+    --z-menu: 50;
     --z-overlay: 100;
 
     /* Names the pages used before the restyle, mapped to the tokens. */
@@ -60,6 +78,12 @@
   @media (min-width: 1024px) {
     :root {
       --section-pad: 128px;
+    }
+  }
+  @media (max-width: 640px) {
+    :root {
+      --fs-h1: 28px;
+      --card-pad: 16px;
     }
   }
 }
@@ -202,11 +226,13 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-size-adjust: 100%;
+    /* Only the weights in fonts/ ship: never let the browser fake a bold or an italic. */
+    font-synthesis: none;
   }
   body {
     margin: 0;
     font:
-      14px/1.5 var(--font-sans),
+      var(--fs-body) / 1.5 var(--font-sans),
       system-ui,
       sans-serif;
     background: var(--white);
@@ -222,16 +248,20 @@
     margin: 0;
   }
   h1 {
-    font-size: 24px;
-    line-height: 1.2;
+    font-size: var(--fs-h1);
+    line-height: 1.1;
+    letter-spacing: -0.01em;
   }
   h2 {
-    font-size: 18px;
-    line-height: 1.4;
+    font-size: var(--fs-h2);
+    line-height: 1.2;
   }
   h3 {
-    font-size: 16px;
-    line-height: 1.5;
+    font-size: var(--fs-h3);
+    line-height: 1.3;
+  }
+  p {
+    margin: 0;
   }
   /* Inter ships 400, 500 and 600 only: keep bold at 600 so the browser never fakes it. */
   b,
@@ -251,6 +281,14 @@
   :focus-visible {
     outline: 2px solid var(--ink);
     outline-offset: 2px;
+  }
+  /* On an ink fill the ink outline merges with the button: add a lime halo between the two. */
+  .primary:focus-visible,
+  button.primary:focus-visible {
+    box-shadow: 0 0 0 2px var(--lime);
+  }
+  summary {
+    cursor: pointer;
   }
   button,
   input,
@@ -323,12 +361,15 @@
   input[type="range"] {
     accent-color: var(--ink);
   }
-  /* 16px inputs keep iOS Safari from zooming in on focus. */
+  /* 16px inputs keep iOS Safari from zooming in on focus; 40px is the smallest thumb target. */
   @media (pointer: coarse) {
     input,
     select,
     textarea {
       font-size: 16px;
+    }
+    button {
+      min-height: var(--btn-h);
     }
   }
   [hidden] {
@@ -353,17 +394,19 @@
     top: 0;
     z-index: var(--z-sticky);
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 8px 24px;
+    gap: var(--sp-2) var(--sp-6);
     min-height: 64px;
-    padding: 12px max(3vw, 16px);
+    padding: var(--sp-3) max(3vw, 16px);
     background: var(--white);
+    /* A 1px grey line keeps the sticky bar apart from the content scrolling under it. */
+    box-shadow: 0 1px 0 var(--grey-100);
   }
   .brand {
     display: inline-flex;
+    flex: none;
     align-items: center;
-    gap: 8px;
+    gap: var(--sp-2);
     font: 400 18px/1 var(--font-display);
     text-decoration: none;
   }
@@ -372,18 +415,20 @@
   }
   .navs {
     display: flex;
-    flex-wrap: wrap;
     gap: 2px;
+    min-width: 0;
   }
   .nav {
     display: inline-flex;
+    flex: none;
     align-items: center;
     min-height: 32px;
-    padding: 0 10px;
-    border-radius: var(--radius-md);
+    padding: 0 var(--sp-3);
+    border-radius: var(--radius-lg);
     color: var(--grey-600);
-    font-size: 14px;
+    font-size: var(--fs-body);
     text-decoration: none;
+    white-space: nowrap;
     transition-property: color, background-color;
     transition-duration: var(--dur);
     transition-timing-function: var(--ease-out);
@@ -394,33 +439,249 @@
       background: var(--grey-100);
     }
   }
+  /* The current page is ink on grey: lime is kept for selection inside the content. */
   .nav.cur,
   .nav.cur:hover {
     color: var(--ink);
-    background: var(--lime);
+    background: var(--grey-100);
   }
   .bar-end {
     margin-left: auto;
     display: flex;
-    flex-wrap: wrap;
+    flex: none;
     align-items: center;
-    gap: 8px;
+    gap: var(--sp-2);
+  }
+  /* Phones: brand and status on the first row, the page links scroll sideways on the second. */
+  @media (max-width: 760px) {
+    header.bar {
+      flex-wrap: wrap;
+      padding-bottom: var(--sp-2);
+    }
+    .navs {
+      order: 3;
+      flex: 1 0 100%;
+      margin: 0 calc(-1 * max(3vw, 16px));
+      padding: 0 max(3vw, 16px) 2px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .navs::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  /* External tool link in the bar: a small secondary button with the ↗ in the label. */
+  .ext {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 var(--sp-3);
+    border-radius: var(--radius-lg);
+    background: var(--grey-100);
+    font: 400 var(--fs-meta) / 1 var(--font-mono);
+    text-transform: uppercase;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: box-shadow var(--dur) var(--ease-out);
+  }
+  @media (hover: hover) {
+    .ext:hover {
+      color: var(--ink);
+      box-shadow: var(--hover-overlay);
+    }
+  }
+
+  /* System status menu: one summary chip, the details on demand. A native <details>, so the keyboard works. */
+  .sysmenu {
+    position: relative;
+  }
+  .sysmenu > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-height: 32px;
+    padding: 0 var(--sp-3);
+    border-radius: var(--radius-lg);
+    background: var(--grey-100);
+    font: 400 var(--fs-meta) / 1 var(--font-mono);
+    text-transform: uppercase;
+    white-space: nowrap;
+    list-style: none;
+    user-select: none;
+    transition: box-shadow var(--dur) var(--ease-out);
+  }
+  .sysmenu > summary::-webkit-details-marker {
+    display: none;
+  }
+  .sysmenu > summary::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    margin-left: 2px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform var(--dur) var(--ease-out);
+  }
+  .sysmenu[open] > summary::after {
+    transform: translateY(1px) rotate(-135deg);
+  }
+  @media (hover: hover) {
+    .sysmenu > summary:hover {
+      box-shadow: var(--hover-overlay);
+    }
+  }
+  .sysmenu-pop {
+    position: absolute;
+    top: calc(100% + var(--sp-2));
+    right: 0;
+    z-index: var(--z-menu);
+    display: grid;
+    gap: var(--sp-3);
+    width: min(320px, calc(100vw - 32px));
+    padding: var(--sp-4);
+    border-radius: var(--radius-xl);
+    background: var(--white);
+    /* The one floating surface: a menu needs depth to read as above the page. */
+    box-shadow:
+      0 0 0 1px rgb(18 18 18 / 0.06),
+      0 4px 12px rgb(18 18 18 / 0.08),
+      0 16px 32px -8px rgb(18 18 18 / 0.12);
+    transform-origin: top right;
+  }
+  .sysmenu[open] .sysmenu-pop {
+    animation: menu-in 180ms var(--ease-out);
+  }
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      transform: scale(0.97) translateY(-4px);
+    }
+  }
+  .sysmenu-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    padding-top: var(--sp-3);
+    border-top: 1px solid var(--grey-100);
+  }
+  .dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--grey-400);
+  }
+  .dot.on {
+    background: var(--green);
+  }
+  .dot.part {
+    background: var(--amber);
+  }
+  .dot.down {
+    background: var(--red);
+  }
+  .sys-list {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .sys-list li {
+    display: grid;
+    grid-template-columns: 8px minmax(0, 1fr) auto;
+    gap: var(--sp-2);
+    align-items: center;
+    padding: 6px 0;
+    font-size: var(--fs-body);
+  }
+  /* The script writes service names in lower case; show them in sentence case. */
+  .sys-list li > span:nth-child(2) {
+    display: block;
+  }
+  .sys-list li > span:nth-child(2)::first-letter {
+    text-transform: uppercase;
+  }
+  .sys-list .state {
+    color: var(--grey-600);
+    font: 400 var(--fs-label) / 1 var(--font-mono);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
   }
 
   /* Page frame and surfaces: filled, no borders, no shadows. */
   .page {
     width: var(--container);
     margin: 0 auto;
-    padding: 16px 0 64px;
+    padding: var(--sp-6) 0 64px;
     display: grid;
-    gap: 16px;
+    gap: var(--sp-4);
+  }
+  /* Page title and one lead sentence. */
+  .page-head {
+    display: grid;
+    gap: var(--sp-2);
+    padding: var(--sp-2) 0 var(--sp-4);
+  }
+  .lead {
+    max-width: 65ch;
+    color: var(--grey-600);
+    font: 400 var(--fs-h3) / 1.5 var(--font-display);
+    text-wrap: pretty;
   }
   .card {
     --field: var(--white);
     background: var(--grey-100);
     border-radius: var(--radius-card);
-    padding: 20px;
+    padding: var(--card-pad);
     min-width: 0;
+  }
+  .card h2 {
+    font-size: var(--fs-h3);
+    line-height: 1.3;
+  }
+  /* Workflow step: a mono number tag, then the section heading. */
+  .step {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+  }
+  .step h2 {
+    font-size: var(--fs-h2);
+    line-height: 1.2;
+  }
+  .step-n {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    min-width: 28px;
+    height: 24px;
+    padding: 0 6px;
+    border-radius: var(--radius-md);
+    background: var(--ink);
+    color: var(--white);
+    font: 400 var(--fs-label) / 1 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Empty state: what belongs here and how to get it. Sized so the filled state does not jump far. */
+  .empty {
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: var(--sp-1);
+    min-height: 120px;
+    padding: var(--sp-4) var(--sp-6);
+    border-radius: var(--radius-xl);
+    background: var(--white);
+    color: var(--grey-600);
+    font-size: var(--fs-body);
+    text-wrap: pretty;
+  }
+  .empty b {
+    color: var(--ink);
+    font-weight: 500;
   }
   .well {
     --field: var(--grey-100);
@@ -436,12 +697,13 @@
     border-radius: var(--radius-md);
     background: var(--lime);
     color: var(--ink);
-    font: 400 12px/1 var(--font-mono);
+    font: 400 var(--fs-meta) / 1 var(--font-mono);
     text-transform: uppercase;
   }
   .label {
     color: var(--grey-600);
-    font: 400 11px/1.4 var(--font-mono);
+    font: 400 var(--fs-label) / 1.4 var(--font-mono);
+    letter-spacing: 0.02em;
     text-transform: uppercase;
   }
 
@@ -478,7 +740,8 @@
     border-radius: var(--radius-md);
     background: var(--grey-200);
     color: var(--ink);
-    font: 400 11px/1 var(--font-mono);
+    font: 400 var(--fs-label) / 1 var(--font-mono);
+    letter-spacing: 0.02em;
     text-transform: uppercase;
     white-space: nowrap;
   }
@@ -562,7 +825,8 @@
     text-align: left;
     vertical-align: bottom;
     color: var(--grey-600);
-    font: 400 11px/1.3 var(--font-mono);
+    font: 400 var(--fs-label) / 1.3 var(--font-mono);
+    letter-spacing: 0.02em;
     text-transform: uppercase;
     white-space: nowrap;
   }
@@ -577,7 +841,7 @@
     color: var(--grey-600);
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-meta);
     color: var(--grey-600);
   }
   .bad {

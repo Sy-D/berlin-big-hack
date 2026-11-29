@@ -7,29 +7,31 @@
     <title>SpareKey · tickets</title>
     <link rel="stylesheet" href="/static/common.css" />
     <style>
-      .head {
-        display: grid;
-        justify-items: start;
-        gap: 12px;
-        padding-top: 8px;
-      }
       #asof {
         font-variant-numeric: tabular-nums;
       }
 
       /* KPI tiles: filled, mono tabular values. Alert fills red, warn tints the value amber. */
+      /* Two labelled groups: the ticket states first, then the brain's quality and cost. */
       .tiles {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
-        gap: 8px;
+        gap: var(--sp-2);
+      }
+      .tiles-h {
+        grid-column: 1 / -1;
+        padding-top: var(--sp-2);
+      }
+      .tiles-h:not(:first-child) {
+        padding-top: var(--sp-4);
       }
       .tile {
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        gap: 10px;
-        min-height: 88px;
-        padding: 12px 14px;
+        gap: var(--sp-3);
+        min-height: 92px;
+        padding: var(--sp-3) var(--sp-4);
         border-radius: var(--radius-xl);
         background: var(--grey-100);
       }
@@ -39,8 +41,25 @@
         white-space: nowrap;
       }
       .tile .k {
-        font: 400 13px/1.3 var(--font-display);
+        display: block;
+        font: 400 var(--fs-meta) / 1.35 var(--font-display);
         color: var(--grey-600);
+      }
+      @media (max-width: 640px) {
+        .tiles {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .tile {
+          min-height: 80px;
+          padding: 10px 12px;
+        }
+        .tile .v {
+          font-size: 18px;
+        }
+      }
+      /* The script writes labels in lower case; show them in sentence case. */
+      .tile .k::first-letter {
+        text-transform: uppercase;
       }
       .tile.alert {
         background: var(--red-soft);
@@ -56,21 +75,25 @@
       /* Ticket board: on the white page, so the row hairlines read clearly. */
       .board {
         display: grid;
-        gap: 12px;
+        gap: var(--sp-3);
         min-width: 0;
+        padding-top: var(--sp-6);
       }
       .board-head {
         display: flex;
         flex-wrap: wrap;
         align-items: baseline;
-        gap: 4px 16px;
+        gap: var(--sp-1) var(--sp-4);
       }
       #rules,
       #actMsg {
-        font-family: var(--font-mono);
-        font-size: 11px;
         font-variant-numeric: tabular-nums;
+      }
+      #rules::first-letter {
         text-transform: uppercase;
+      }
+      #actMsg:empty {
+        display: none;
       }
 
       /* Filters: one segmented control, the pressed segment in ink. */
@@ -221,7 +244,7 @@
         display: flex;
         justify-content: flex-start;
         width: 100%;
-        min-height: 28px;
+        min-height: 32px;
         padding: 4px 8px;
         white-space: normal;
         text-align: left;
@@ -230,7 +253,7 @@
         font-size: 11px;
       }
       button.mini {
-        min-height: 22px;
+        min-height: 28px;
         padding: 0 6px;
         margin-left: 4px;
         border-radius: var(--radius-md);
@@ -246,12 +269,16 @@
       .side {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-        gap: 16px;
+        gap: var(--sp-4);
         align-items: start;
+        padding-top: var(--sp-6);
       }
       .side .card {
         display: grid;
-        gap: 12px;
+        gap: var(--sp-3);
+      }
+      .side .card h2 {
+        margin: 0;
       }
       .team {
         display: grid;
@@ -335,14 +362,14 @@
       <div class="bar-end"><span class="label" id="asof"></span></div>
     </header>
     <main class="page">
-      <div class="head">
-        <span class="eyebrow">Tickets</span>
-        <h1>Every guest problem, by state and SLA</h1>
+      <div class="page-head">
+        <h1>Tickets</h1>
+        <p class="lead">Every guest problem, by state and SLA. The numbers refresh live.</p>
       </div>
       <div class="tiles" id="tiles"></div>
       <section class="board" aria-labelledby="boardTitle">
         <div class="board-head">
-          <h2 id="boardTitle">Tickets</h2>
+          <h2 id="boardTitle">Ticket board</h2>
           <div class="small" id="rules"></div>
         </div>
         <div class="filters" id="filters" role="group" aria-label="Filter tickets by state"></div>
@@ -362,7 +389,7 @@
           </div>
           <div id="evalBox" class="small">loading…</div>
           <div class="qbtns">
-            <button type="button" id="evalRun">Run golden eval</button>
+            <button type="button" class="primary" id="evalRun">Run golden eval</button>
             <button type="button" id="janDry">Janitor: preview</button>
             <button type="button" id="janRun">Janitor: prune now</button>
             <button type="button" id="compact">Compact memory</button>
@@ -434,6 +461,7 @@
         const tile = (v, label, cls = "") =>
           `<div class="tile ${cls}"><span class="v">${v ?? "–"}</span><span class="k">${label}</span></div>`;
         $("tiles").innerHTML = [
+          '<h3 class="tiles-h label">Tickets now</h3>',
           tile(k.open, "open tickets"),
           tile(k.p1_open, "P1 open", k.p1_open ? "alert" : ""),
           tile(k.stuck, "stuck", k.stuck ? "alert" : ""),
@@ -443,6 +471,7 @@
           tile(k.waiting_guest, "waiting on the guest"),
           tile(k.resolved, "resolved"),
           tile(fmtMin(k.median_first_reply_min), "median first reply"),
+          '<h3 class="tiles-h label">Brain quality and cost</h3>',
           tile(
             k.reference_coverage_pct == null ? "–" : k.reference_coverage_pct + "%",
             "decisions with references",

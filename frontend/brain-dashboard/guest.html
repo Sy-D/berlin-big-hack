@@ -44,12 +44,39 @@
         gap: 8px;
         padding: 4px 0;
       }
+      .guest-head {
+        display: grid;
+        gap: var(--sp-1);
+        padding: var(--sp-4) 0 var(--sp-2);
+      }
+      .guest-head h1 {
+        font-size: 24px;
+      }
+      .guest-head .lead {
+        font-size: var(--fs-body);
+      }
+      /* Empty conversation: three steps that teach the page. */
       .hint {
+        display: grid;
+        gap: var(--sp-2);
         margin: auto;
-        max-width: 420px;
+        max-width: 380px;
+        padding: var(--sp-6);
+        border-radius: var(--radius-card);
+        background: var(--grey-100);
         color: var(--grey-600);
-        text-align: center;
         text-wrap: pretty;
+      }
+      .hint b {
+        color: var(--ink);
+        font: 400 var(--fs-h3) / 1.3 var(--font-display);
+      }
+      .hint ol {
+        display: grid;
+        gap: var(--sp-1);
+        margin: 0;
+        padding-left: 20px;
+        color: var(--ink);
       }
       .msg {
         max-width: 85%;
@@ -330,7 +357,10 @@
         cursor: pointer;
       }
       #status {
-        font-family: var(--font-mono);
+        display: inline-block;
+      }
+      #status::first-letter {
+        text-transform: uppercase;
       }
     </style>
   </head>
@@ -344,18 +374,28 @@
       <nav class="navs" id="nav" aria-label="Pages"></nav>
     </header>
     <main>
+      <div class="guest-head">
+        <h1>Guest simulator</h1>
+        <p class="lead">Write or talk to the case brain the way a guest would.</p>
+      </div>
       <label class="stay"
         ><span class="label">Your stay</span
         ><select id="rsv" aria-label="Your stay"></select
       ></label>
       <div id="vms" class="vms" hidden></div>
       <div id="log">
-        <p class="hint">
-          Guest mode. Pick your stay, then type, or hold the talk button (or the space bar) while
-          you speak. Your speech becomes text (Gradium), the case brain answers, and the reply is
-          read back to you. Press Photo to send a picture of the problem: the brain stores it,
-          describes it and links it to the flat's history.
-        </p>
+        <div class="hint">
+          <b>Start a conversation</b>
+          <ol>
+            <li>Pick your stay above.</li>
+            <li>Type a message, or hold Talk (or the space bar) while you speak.</li>
+            <li>Press Photo to send a picture of the problem.</li>
+          </ol>
+          <p>
+            The brain answers and reads the reply aloud. A photo is stored, described and linked to
+            the flat's history.
+          </p>
+        </div>
       </div>
       <div class="row composer">
         <button id="mic" title="Hold to talk, release to send (or hold the space bar)">

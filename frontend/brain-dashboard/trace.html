@@ -7,12 +7,6 @@
     <title>SpareKey · decision trace</title>
     <link rel="stylesheet" href="/static/common.css" />
     <style>
-      .head {
-        display: grid;
-        justify-items: start;
-        gap: 12px;
-        padding-top: 8px;
-      }
       .trace {
         display: grid;
         grid-template-columns: 280px minmax(0, 1fr) 340px;
@@ -31,7 +25,17 @@
       }
       .trace .card {
         display: grid;
-        gap: 12px;
+        gap: var(--sp-3);
+      }
+      .trace .card h2 {
+        margin: 0;
+      }
+      /* The meter title carries the guest message: two lines at most. */
+      #runTitle {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
       }
       .detail-card {
         position: sticky;
@@ -55,7 +59,8 @@
       .run {
         display: block;
         width: 100%;
-        padding: 8px 10px;
+        min-height: 0;
+        padding: var(--sp-2) var(--sp-3);
         border-radius: var(--radius-xl);
         background: var(--white);
         font: 400 13px/1.4 var(--font-sans);
@@ -178,7 +183,7 @@
       form.rails input,
       form.rails select {
         width: 100%;
-        min-height: 32px;
+        min-height: 36px;
         padding: 4px 10px;
         font-family: var(--font-mono);
         font-size: 13px;
@@ -234,15 +239,15 @@
       >
       <nav class="navs" id="nav" aria-label="Pages"></nav>
       <div class="bar-end">
-        <a class="nav" href="http://localhost:6006" target="_blank" rel="noopener"
+        <a class="ext" href="http://localhost:6006" target="_blank" rel="noopener"
           >Phoenix spans ↗</a
         >
       </div>
     </header>
     <main class="page">
-      <div class="head">
-        <span class="eyebrow">Decision trace</span>
-        <h1>What each run decided, and what backs it</h1>
+      <div class="page-head">
+        <h1>Decision trace</h1>
+        <p class="lead">What each run decided, and what backs it.</p>
       </div>
       <div class="trace">
         <div class="col">
@@ -269,7 +274,12 @@
         <div class="col">
           <section class="card">
             <h2 id="runTitle">Token and cost meter</h2>
-            <div id="meter" class="small">Pick a run.</div>
+            <div id="meter" class="small">
+              <div class="empty">
+                <b>No run picked</b
+                ><span>Pick a run on the left to see its time, tokens and cost.</span>
+              </div>
+            </div>
           </section>
           <section class="card">
             <h2>Decision path</h2>
@@ -286,13 +296,25 @@
           </section>
           <section class="card">
             <h2>Decisions and what backs them</h2>
-            <div id="decisions" class="small">–</div>
+            <div id="decisions" class="small">
+              <div class="empty">
+                <b>No decisions yet</b
+                ><span>The decisions of the picked run and the facts behind them.</span>
+              </div>
+            </div>
           </section>
         </div>
 
         <section class="card detail-card">
           <h2 id="detTitle">Event details</h2>
-          <div id="detail" class="small">Click a row in the decision path.</div>
+          <div id="detail" class="small">
+            <div class="empty">
+              <b>Nothing selected</b
+              ><span
+                >Click a row in the decision path to read what was passed, in plain words.</span
+              >
+            </div>
+          </div>
         </section>
       </div>
     </main>
