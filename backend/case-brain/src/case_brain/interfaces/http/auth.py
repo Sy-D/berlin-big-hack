@@ -4,7 +4,8 @@ BRAIN_API_TOKEN gates the operator API: every `/api/*` route except those that c
 webhook signatures, single-use stream grants, the SpareKey shared token, VOICE_ADMIN_TOKEN). Callers send
 `Authorization: Bearer <token>`. EventSource, <img> and <audio> cannot send headers, so GET and HEAD requests may
 carry the token in the `brain_api_token` cookie instead. State-changing methods need the header, which a cross-site
-form or image cannot add.
+form or image cannot add. Same-site pages on other ports (localhost:3100) do send the cookie on GETs, but the browser
+withholds the response from them because CORS never allows credentials (app.py); keep it that way.
 """
 
 import hmac

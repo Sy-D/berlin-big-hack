@@ -35,17 +35,17 @@ browser     ─► softphone /voice ─┘   (one Transport each)  └◄─ 20 
    is stripped of formatting, spoken with a voice in the guest's language (en, de, fr, es, pt; others hear
    English), and paced in 20 ms frames.
 4. **Turn-taking** (`application/voice/turn_taking.py`):
-   - *Let the caller finish.* At a pause, Smart Turn v3.2 (pipecat-ai, BSD-2, 8.7 MB ONNX on CPU, 23 languages)
+   - _Let the caller finish._ At a pause, Smart Turn v3.2 (pipecat-ai, BSD-2, 8.7 MB ONNX on CPU, 23 languages)
      listens to the last 8 s of audio and says whether the caller sounds finished. Without the model file
      (`make smart-turn` fetches it) a transcript check stands in: a sentence ending in "and", "because", "um",
      "weil" … is not finished. An unfinished turn is held until more words come or `TURN_MAX_HOLD_S` (1.6 s) of
      silence passes.
-   - *Only real interruptions stop the agent.* Two or more words that are not acknowledgements stop playback
+   - _Only real interruptions stop the agent._ Two or more words that are not acknowledgements stop playback
      and clear the channel buffer. "mhm", "ok", "ja genau" do not, and they do not become a turn.
-   - *Ignore its own voice.* Words that repeat what the agent is saying, while it speaks and for 1.2 s after (STT
+   - _Ignore its own voice._ Words that repeat what the agent is saying, while it speaks and for 1.2 s after (STT
      lag), are its audio coming back through the caller's speaker and are dropped. Browser clients also ask for
      echo cancellation.
-   - *Stay in sync.* Turns that arrive while the brain works are answered together. A reply the caller has
+   - _Stay in sync._ Turns that arrive while the brain works are answered together. A reply the caller has
      already talked past is not spoken (`call.reply_dropped`); the case has the message and the next answer
      builds on it.
 5. **Push-to-talk.** The guest app, the dashboard softphone and the guest page use "hold to talk" (button or
@@ -55,10 +55,10 @@ browser     ─► softphone /voice ─┘   (one Transport each)  └◄─ 20 
 6. **Call-back offer.** Once per call, when the open case has work handed to someone else (a booked job,
    `notify_team`, `escalate_to_human`, `call_out`), the answer ends with "Would you like us to call you back when
    there is news?". The next turn decides (`application/voice/callbacks.py`):
-   - *yes*: `callback.scheduled`, rung after `CALLBACK_AFTER_S` (20 s for the demo) through the SpareKey app. The call
+   - _yes_: `callback.scheduled`, rung after `CALLBACK_AFTER_S` (20 s for the demo) through the SpareKey app. The call
      opens with the case's latest status and continues as a normal conversation. `GET /api/callbacks` lists the
      booked ones; `POST /api/callbacks/{id}/now` rings one at once (the "Ring now" button on `/voice`).
-   - *no*: a voice message with the same status is recorded (`voice_message.created`) and sent to the guest's
+   - _no_: a voice message with the same status is recorded (`voice_message.created`) and sent to the guest's
      SpareKey app (push notification "Voice message from SpareKey", player on the home screen). Guests who have not
      joined the app find it on `/guest` for their stay.
    - A call-back that cannot ring (app offline, not joined) becomes a voice message, so the guest always hears.
@@ -184,7 +184,7 @@ the open protocol above needs no code here at all.
   first audio after 0.3 s, full synthesis 1.8 s.
 
 - **Browser:** `make up` at the repository root, set `GRADIUM_API_KEY` in `backend/case-brain/.env`, open http://localhost:8000/voice, pick a reservation, press Call.
-- **Speech check:** `curl -X POST localhost:8000/api/speech/tts -H 'content-type: application/json' -d '{"text":"Hallo","language":"de"}' -o hi.wav`
+- **Speech check:** (from `backend/case-brain`) `curl -X POST localhost:8000/api/speech/tts -H @<(printf 'authorization: Bearer %s\n' "$(sed -n 's/^BRAIN_API_TOKEN=//p' .env)") -H 'content-type: application/json' -d '{"text":"Hallo","language":"de"}' -o hi.wav`
 - **Phone:** expose port 8000 (`ngrok http 8000`), set `VOICE_PUBLIC_URL`, configure the channel's answer webhook
   as `POST <VOICE_PUBLIC_URL>/api/channels/<channel>/answer`. `GET /api/channels` shows what is ready.
 

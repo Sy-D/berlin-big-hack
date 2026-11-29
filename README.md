@@ -110,6 +110,9 @@ make -C backend/case-brain smart-turn   # optional: Smart Turn v3.2 end-of-turn 
 Keys in `backend/case-brain/.env`: `GEMINI_API_KEY` (agents), `GRADIUM_API_KEY` (speech), optionally
 `TAVILY_API_KEY` (web search) and `OPENROUTER_API_KEY` (fast classifier).
 
+The :8000 pages ask once per browser tab for the case brain's API token: paste `BRAIN_API_TOKEN` from
+`backend/case-brain/.env` (`make env` creates it).
+
 | URL                                       | What                                                                |
 | ----------------------------------------- | ------------------------------------------------------------------- |
 | http://localhost:8000/                    | case brain dashboard: chat, decision tree, graph                    |

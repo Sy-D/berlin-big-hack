@@ -63,6 +63,11 @@ the server side (`frontend/web/vite.config.ts`). On the GCP VM, Caddy forwards o
 everything else under `/brain`. That includes `/brain/api/stream`: the stream carries every case's events, so the
 hosted Hausmeister view has no live updates until a stream scoped to Hausmeister events exists.
 
+Caddy's token proves the proxy, not the user: anyone who reaches the VM can call the forwarded routes. They include
+ticket create, update, reassign, remove and archive, and `POST …/alternatives`, which runs a paid web search. Today
+only Cloud Armor's throttle limits them. Before a case brain is hosted behind this route, put IAP or a session check
+in front of it, or narrow the matcher to what the web app calls (`GET` routes and `POST …/tickets/{id}/status`).
+
 `tests/test_api_auth.py` covers the attacks: no token (503), a short token (503), a wrong token or missing `Bearer`
 scheme (401), the cookie on a POST (401), signed Vonage and self-hosted webhooks without the operator token (204), a
 forged Vonage signature (403), and voice admin routes with the admin token unset (503) or with the operator token in
