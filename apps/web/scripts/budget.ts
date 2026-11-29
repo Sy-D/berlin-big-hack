@@ -41,6 +41,7 @@ const routes = [
   { template: "/app", source: "app", fixtures: false },
   { template: "/units", source: "units.index", fixtures: true },
   { template: "/units/$unitId", source: "units.$unitId", fixtures: true },
+  { template: "/ops", source: "ops", fixtures: false },
 ];
 
 function routeComponent(source: string) {

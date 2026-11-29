@@ -392,6 +392,23 @@ test("two reservations share one widened ticket and confirm independently", asyn
   );
 }, 12_000);
 
+test("the staff list offers only accounts with a second factor, without contact details", async () => {
+  const auth = staffAuth(db, origin, secret, async () => false);
+  const invited = await auth.invite(
+    randomUUID() + "@example.test",
+    randomBytes(24).toString("hex"),
+  );
+  expect((await request("/api/ops/staff")).status).toBe(401);
+  const response = await request("/api/ops/staff", { cookie: session });
+  expect(response.status).toBe(200);
+  const body = z
+    .strictObject({ staff: z.array(z.strictObject({ id: z.string(), name: z.string() })) })
+    .parse(await response.json());
+  const ids = body.staff.map(({ id }) => id);
+  expect(ids).toContain(userId);
+  expect(ids).not.toContain(invited.userId);
+});
+
 test("a reopened ticket starts a new acknowledgment cycle", async () => {
   const { a, buildingId } = await seedDemo(db, phones);
   const report = await open(a.token, "No hot water");

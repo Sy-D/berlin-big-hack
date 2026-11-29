@@ -25,6 +25,10 @@ function Shell() {
   const bare = useLocation({
     select: (location) => location.pathname === "/",
   });
+  // The operator board needs the full desktop width for its columns.
+  const wide = useLocation({
+    select: (location) => location.pathname.startsWith("/ops"),
+  });
   if (bare) {
     return (
       <div data-renderer={webRenderer}>
@@ -33,7 +37,10 @@ function Shell() {
     );
   }
   return (
-    <div className="mx-auto max-w-3xl px-6 pb-16" data-renderer={webRenderer}>
+    <div
+      className={`mx-auto px-6 pb-16 ${wide ? "max-w-screen-2xl" : "max-w-3xl"}`}
+      data-renderer={webRenderer}
+    >
       <header className="flex flex-wrap items-center justify-between gap-3 border-b py-4">
         <span className="font-heading text-sm font-semibold">Spare Key</span>
         <nav aria-label="Main" className="flex flex-wrap items-center gap-1">
@@ -42,6 +49,9 @@ function Shell() {
           </Link>
           <Link to="/units" className={navLink}>
             Units
+          </Link>
+          <Link to="/ops" className={navLink}>
+            Board
           </Link>
         </nav>
       </header>

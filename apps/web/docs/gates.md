@@ -57,3 +57,20 @@ bun run test
 ```
 
 The Playwright server reads the CSP from the production Caddyfile and applies it to the built assets. The overview test checks the exact response header. CI publishes a trace artifact for a failing renderer job. The test server reserves `POST /api/vitals` as an expected 404 until the application endpoint exists.
+
+## Operator board
+
+The board on `/ops` needs the real API and Postgres, so it has its own Playwright config. `scripts/serve-ops.ts` serves the built app on port 4191 under the production CSP and answers `/api/*` and `/auth/*` with `createApp` from `apps/api`. On start it resets the database named in `OPS_E2E_DATABASE_URL` (the name must end in `_test`), migrates it, seeds an operator with TOTP, a technician with TOTP ("Demo technician") and the demo building, and writes the generated credentials to `node_modules/.cache/ops-e2e/credentials.json` (mode 0600, untracked).
+
+```sh
+RENDERER=redact bun run build   # or react-dom
+OPS_E2E_DATABASE_URL=postgresql://…/spare_key_ops_test bun run test:ops
+```
+
+The test signs in through `/auth/login` and `/auth/verify/totp`, has guest A (unit 4) and guest B (unit 7) report through `POST /api/guest/cases`, and checks that the card appears without a reload with plain-text scope ("Unit 4") and reason, that the widening waits for an approval with its `because:` line, that the approval comes before the ticket columns on a 390 px screen, that approving turns the scope to "Units 4 and 7", that a reload shows the same board, and that "Assign to Demo technician" moves the card to the technician column with the technician named as assignee. It runs axe after each step and fails on any CSP violation, console error or unexpected 4xx/5xx response. A second test opens `/ops` without a session and expects the redirect to `/sign-in`.
+
+| Gate              | Temporary change                                                                  | Result                                                                                                                   |
+| ----------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Live board        | Removed the board refetch on stream events in `use-board-stream.ts` (2026-11-29). | The test exited 1: the "Needs operations" column still had 0 cards after guest A reported.                               |
+| Zod under the CSP | Ran the board before `src/ops/zod.ts` set `jitless` (2026-11-29).                 | The fixture recorded a `script-src` violation from Zod's `new Function` probe. The test exited 1.                        |
+| Axe               | Used React Aria's `isPending` on the board buttons (2026-11-29).                  | After a decision, axe reported `role-img-alt` for the announcer's `div role="img"` whose label had been removed. Exit 1. |
