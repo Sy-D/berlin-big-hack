@@ -6,6 +6,9 @@ import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { z } from "zod";
 
+const apiTarget = `http://127.0.0.1:${process.env.PORT ?? "3000"}`;
+const apiRoutes = ["/api", "/auth", "/guest", "/ops", "/tech"];
+
 const renderer = z.enum(["redact", "react-dom"]).default("redact").parse(process.env.RENDERER);
 
 export default defineConfig({
@@ -24,5 +27,8 @@ export default defineConfig({
     babel({ presets: [reactCompilerPreset()] }),
     renderer === "redact" && redact(),
   ],
+  server: {
+    proxy: Object.fromEntries(apiRoutes.map((route) => [route, { target: apiTarget, ws: true }])),
+  },
   build: { manifest: true },
 });

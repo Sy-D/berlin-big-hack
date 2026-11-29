@@ -23,12 +23,15 @@ ClickHouse writer reads `CLICKHOUSE_URL`, which requires an HTTPS endpoint.
 The seed command creates the demo staff account and writes its authenticator URI and
 recovery codes to the gitignored enrollment file named by `ENROLLMENT_FILE`.
 
-Run the API and web app in separate terminals from the repository root:
+Start the API and the web app together from the repository root:
 
 ```sh
-bun apps/api/src/index.ts
-bun run --cwd apps/web vite --host 127.0.0.1
+bun run dev
 ```
+
+`scripts/dev.ts` runs the API in watch mode and the Vite dev server. Vite forwards `/api`,
+`/auth`, `/guest`, `/ops` and `/tech` (including WebSockets) to the API on `PORT`
+(default 3000). Ctrl+C stops both.
 
 The example environment binds the API to `127.0.0.1:3000`. Send the configured
 `AUTH_ORIGIN` in the Origin header on API POST requests. Browser auth requires an HTTPS
