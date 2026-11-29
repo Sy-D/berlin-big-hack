@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ThinkingOrb } from "thinking-orbs";
+import { BuildingStage } from "./building/building-stage";
 import { PromptInput } from "./prompt-input";
 import {
   FIELD_EXAMPLES,
@@ -151,79 +152,93 @@ export function LandingPromptNeonPage() {
       </header>
 
       <main>
-        <section
-          ref={heroRef}
-          className={styles.hero}
-          aria-labelledby="hero-heading"
-          data-chatting={chatting || undefined}
+        <BuildingStage
+          reported={turns.some((turn) => turn.plan?.inBuilding === true)}
+          chatting={chatting}
         >
-          <div ref={copyRef} className={styles.heroCopy}>
-            <h1 id="hero-heading" className={styles.heading}>
-              Hi, what needs fixing in your apartment?
-            </h1>
-            <p className={styles.subtitle}>
-              Spare Key turns your message into a playbook ticket and stays on it until you confirm
-              it&apos;s fixed.
-            </p>
-          </div>
+          <section
+            ref={heroRef}
+            className={styles.hero}
+            aria-labelledby="hero-heading"
+            data-chatting={chatting || undefined}
+          >
+            <div ref={copyRef} className={styles.heroCopy}>
+              <h1 id="hero-heading" className={styles.heading}>
+                Hi, what needs fixing in your apartment?
+              </h1>
+              <p className={styles.subtitle}>
+                Spare Key turns your message into a playbook ticket and stays on it until you
+                confirm it&apos;s fixed.
+              </p>
+            </div>
 
-          {chatting ? (
-            <div ref={logRef} className={styles.chatLog} aria-live="polite">
-              <div className={styles.chatLogInner}>
-                {turns.map((turn) => (
-                  <div key={turn.id} className={styles.chatTurn}>
-                    <p className={styles.chatUser} data-turn={turn.id}>
-                      {turn.prompt}
-                    </p>
-                    {turn.plan ? (
-                      <TriageCard
-                        plan={turn.plan}
-                        latest={turn.id === lastId}
-                        onReset={handleReset}
-                      />
-                    ) : (
-                      <p className={styles.thinking} role="status" data-testid="thinking">
-                        <ThinkingOrb state="working" size={20} theme="light" aria-hidden="true" />
-                        <span>Reading your report…</span>
+            {chatting ? (
+              <div ref={logRef} className={styles.chatLog} aria-live="polite">
+                <div className={styles.chatLogInner}>
+                  {turns.map((turn) => (
+                    <div key={turn.id} className={styles.chatTurn}>
+                      <p className={styles.chatUser} data-turn={turn.id}>
+                        {turn.prompt}
                       </p>
-                    )}
-                  </div>
-                ))}
+                      {turn.plan ? (
+                        <TriageCard
+                          plan={turn.plan}
+                          latest={turn.id === lastId}
+                          onReset={handleReset}
+                        />
+                      ) : (
+                        <p className={styles.thinking} role="status" data-testid="thinking">
+                          <ThinkingOrb state="working" size={20} theme="light" aria-hidden="true" />
+                          <span>Reading your report…</span>
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
+            ) : null}
+
+            <div ref={barRef} className={styles.heroSearch}>
+              <PromptInput
+                inputRef={inputRef}
+                value={draft}
+                onChange={setDraft}
+                onSubmit={submitProblem}
+                examples={FIELD_EXAMPLES}
+                placeholder={chatting ? "Add a detail or a new problem" : undefined}
+              />
             </div>
-          ) : null}
 
-          <div ref={barRef} className={styles.heroSearch}>
-            <PromptInput
-              inputRef={inputRef}
-              value={draft}
-              onChange={setDraft}
-              onSubmit={submitProblem}
-              examples={FIELD_EXAMPLES}
-              placeholder={chatting ? "Add a detail or a new problem" : undefined}
-            />
-          </div>
-
-          {chatting ? null : (
-            <div className={styles.heroBelow}>
-              <div className={styles.suggest} role="group" aria-label="Example guest reports">
-                {SUGGESTION_PROMPTS.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    className={styles.chip}
-                    onClick={() => submitProblem(prompt)}
-                  >
-                    {prompt}
-                  </button>
-                ))}
+            {chatting ? null : (
+              <div className={styles.heroBelow}>
+                <div className={styles.suggest} role="group" aria-label="Example guest reports">
+                  {SUGGESTION_PROMPTS.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      className={styles.chip}
+                      onClick={() => submitProblem(prompt)}
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
-        </section>
+            )}
+          </section>
+        </BuildingStage>
       </main>
     </div>
   );
+}
+
+function followInBuilding(event: React.MouseEvent<HTMLAnchorElement>) {
+  const target = document.getElementById("building");
+  if (!target) {
+    return;
+  }
+  event.preventDefault();
+  target.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" });
 }
 
 interface TriageCardProps {
@@ -272,6 +287,11 @@ function TriageCard({ plan, latest, onReset }: TriageCardProps) {
 
       {latest ? (
         <div className={styles.stageControls}>
+          {plan.inBuilding ? (
+            <a className={styles.followLink} href="#building" onClick={followInBuilding}>
+              Follow in the building
+            </a>
+          ) : null}
           <button type="button" className={styles.secondaryAction} onClick={onReset}>
             New report
           </button>

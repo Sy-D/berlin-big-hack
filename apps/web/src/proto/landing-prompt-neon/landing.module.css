@@ -620,6 +620,17 @@
   gap: 12px;
 }
 
+.followLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 .secondaryAction {
   min-height: 44px;
   padding: 10px 18px;

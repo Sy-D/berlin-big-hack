@@ -88,6 +88,52 @@ test("a report turns the search into a chat: orb, then the triage card, under th
   expect(cspMessages).toEqual([]);
 });
 
+test("the building story: 3D scene loads, the key-box demo counts down, the guest confirms", async ({
+  page,
+}) => {
+  const cspMessages = collectCspMessages(page);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/proto/landing-prompt-neon");
+
+  // A riser report lights unit 4 and links to the building.
+  await page.getByRole("button", { name: "No hot water in the shower" }).click();
+  await page.getByRole("link", { name: "Follow in the building" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Two cold showers, one building ticket" }),
+  ).toBeInViewport();
+
+  // Wide screens draw the three.js scene (no stills).
+  await expect(page.locator("[data-immersive][data-ready]")).toBeAttached();
+  await expect(page.locator("main canvas")).toBeVisible();
+
+  await page
+    .getByRole("heading", { name: "Straight to the bathroom stopcock" })
+    .scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "Verify" }).click();
+  await expect(page.getByTestId("key-box-code")).toHaveText("4819#");
+  await expect(page.getByText(/Hidden again in \d+ s/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Still cold" }).click();
+  await expect(page.getByText("Job reopened")).toBeVisible();
+  await page.getByRole("button", { name: "Ask again" }).click();
+  await page.getByRole("button", { name: "Yes", exact: true }).click();
+  await expect(page.getByText("Fixed and confirmed")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open the app" })).toHaveAttribute("href", "/");
+
+  expect(errors).toEqual([]);
+  expect(cspMessages).toEqual([]);
+});
+
+test("phones get stills instead of the 3D scene", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/proto/landing-prompt-neon");
+  await expect(page.locator("main canvas")).toHaveCount(0);
+  await expect(
+    page.getByRole("img", { name: "Units 4 and 7 lit along the shared hot-water riser" }),
+  ).toBeAttached();
+});
+
 test("the mic is disabled with a reason when the browser has no speech recognition", async ({
   page,
 }) => {
