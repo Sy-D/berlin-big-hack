@@ -18,7 +18,7 @@ help: ## list targets
 
 env: ## create .env from the example and generate local secrets (Neo4j, Phoenix, API tokens)
 	@test -f .env || (cp .env.example .env && echo "created backend/case-brain/.env")
-	@set_key() { if grep -q "^$$1=" .env; then perl -pi -e "s/^$$1=.*/$$1=$$2/" .env; else echo "$$1=$$2" >> .env; fi; }; \
+	@set_key() { if grep -q "^$$1=" .env; then K="$$1" V="$$2" perl -pi -e 's/^\Q$$ENV{K}\E=.*/$$ENV{K}=$$ENV{V}/' .env; else printf '%s=%s\n' "$$1" "$$2" >> .env; fi; }; \
 	for k in NEO4J_PASSWORD PHOENIX_SECRET PHOENIX_ADMIN_SECRET BRAIN_API_TOKEN; do \
 	  grep -qE "^$$k=.+" .env || set_key $$k "$$(openssl rand -hex 24)"; done; \
 	grep -qE "^VOICE_ADMIN_TOKEN=.+" .env || set_key VOICE_ADMIN_TOKEN "$$(sed -n 's/^BRAIN_API_TOKEN=//p' .env)"

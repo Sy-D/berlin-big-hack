@@ -5,298 +5,81 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/static/sparekey-logo.svg" />
     <title>SpareKey · guest</title>
-    <style>
-      :root {
-        --bg: #f4f4f1;
-        --card: #fff;
-        --ink: #121212;
-        --mut: #6b6b6b;
-        --line: #e2e2dc;
-        --brand: #ddf299;
-        --red: #c8372d;
-        --green: #16794f;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      html,
-      body {
-        height: 100%;
-      }
-      body {
-        margin: 0;
-        font:
-          14px/1.45 Inter,
-          system-ui,
-          sans-serif;
-        background: var(--bg);
-        color: var(--ink);
-        display: flex;
-        flex-direction: column;
-      }
-      header {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        padding: 10px 16px;
-        border-bottom: 1px solid var(--line);
-        background: var(--card);
-        flex-wrap: wrap;
-      }
-      a.nav {
-        color: var(--mut);
-        text-decoration: none;
-        padding: 4px 8px;
-        border-radius: 6px;
-      }
-      a.nav.cur {
-        background: var(--brand);
-        color: var(--ink);
-      }
-      main {
-        flex: 1;
-        min-height: 0;
-        width: 100%;
-        max-width: 640px;
-        margin: 0 auto;
-        padding: 12px 16px;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
-      select,
-      input,
-      button {
-        font: inherit;
-        padding: 9px 12px;
-        border-radius: 10px;
-        border: 1px solid var(--line);
-        background: var(--card);
-        color: var(--ink);
-      }
-      select {
-        width: 100%;
-      }
-      #log {
-        flex: 1;
-        min-height: 0;
-        overflow: auto;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        padding: 4px 0;
-      }
-      .msg {
-        max-width: 85%;
-        padding: 9px 12px;
-        border-radius: 12px;
-        white-space: pre-wrap;
-      }
-      .me {
-        align-self: flex-end;
-        background: var(--brand);
-      }
-      .bot {
-        align-self: flex-start;
-        background: var(--card);
-        border: 1px solid var(--line);
-      }
-      .tl {
-        align-self: stretch;
-        font-size: 11px;
-        color: var(--mut);
-        background: var(--card);
-        border: 1px dashed var(--line);
-        border-radius: 10px;
-        padding: 8px 10px;
-        display: grid;
-        gap: 3px;
-      }
-      .tl .sum {
-        color: var(--ink);
-        margin-bottom: 2px;
-      }
-      .tl .r {
-        display: grid;
-        grid-template-columns: minmax(90px, 34%) 1fr 46px;
-        gap: 8px;
-        align-items: center;
-      }
-      .tl .r.sub {
-        padding-left: 12px;
-        font-size: 10.5px;
-      }
-      .tl .r.sub .bar i {
-        opacity: 0.6;
-      }
-      .tl .lab {
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        color: var(--ink);
-      }
-      .tl .r.sub .lab {
-        color: var(--mut);
-      }
-      .tl .bar {
-        height: 8px;
-        background: var(--bg);
-        border-radius: 4px;
-        overflow: hidden;
-      }
-      .tl .bar i {
-        display: block;
-        height: 100%;
-        background: var(--green);
-        border-radius: 4px;
-      }
-      .tl .bar i.slow {
-        background: #c27c0e;
-      }
-      .tl .bar i.vslow {
-        background: var(--red);
-      }
-      .tl .ms {
-        text-align: right;
-        font-variant-numeric: tabular-nums;
-        color: var(--ink);
-      }
-      .tl .note {
-        padding-left: 12px;
-        font-size: 10.5px;
-      }
-      .tl .live {
-        color: var(--ink);
-      }
-      .row {
-        display: flex;
-        gap: 8px;
-      }
-      #text {
-        flex: 1;
-        min-width: 0;
-      }
-      .vms {
-        display: grid;
-        gap: 6px;
-        padding: 10px 12px;
-        border: 1px solid #c9b8e6;
-        border-radius: 10px;
-        background: #f7f2ff;
-        font-size: 13px;
-      }
-      .vms audio {
-        width: 100%;
-        height: 32px;
-      }
-      #mic {
-        touch-action: none;
-        user-select: none;
-      }
-      #mic.rec {
-        background: var(--red);
-        color: #fff;
-        border-color: var(--red);
-      }
-      #send {
-        background: var(--ink);
-        color: #fff;
-      }
-      #pick {
-        cursor: pointer;
-        font: inherit;
-        padding: 9px 12px;
-        border-radius: 10px;
-        border: 1px solid var(--line);
-        background: var(--card);
-        color: var(--ink);
-      }
-      #pick input {
-        display: none;
-      }
-      .attach {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 12px;
-        color: var(--mut);
-      }
-      .attach[hidden] {
-        display: none;
-      }
-      .attach img,
-      .msg img,
-      .seen img {
-        max-width: 140px;
-        max-height: 110px;
-        border-radius: 8px;
-        border: 1px solid var(--line);
-        object-fit: cover;
-        display: block;
-      }
-      .seen {
-        align-self: flex-start;
-        max-width: 92%;
-        display: grid;
-        grid-template-columns: auto 1fr;
-        gap: 10px;
-        background: #f5f8ff;
-        border: 1px solid #d6e1fb;
-        border-radius: 12px;
-        padding: 10px;
-        font-size: 12.5px;
-      }
-      .seen .warn {
-        color: var(--red);
-        font-weight: 600;
-      }
-      .seen .mut {
-        color: var(--mut);
-      }
-      .opts {
-        display: flex;
-        justify-content: space-between;
-        gap: 8px;
-        color: var(--mut);
-        font-size: 12px;
-        flex-wrap: wrap;
-      }
-      .hint {
-        color: var(--mut);
-        text-align: center;
-        margin: auto;
-        max-width: 420px;
-      }
-    </style>
+    <link rel="stylesheet" href="/static/common.css" />
+    <link rel="stylesheet" href="/static/guest.css" />
   </head>
   <body>
-    <header><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" style="margin-right: 6px; vertical-align: -5px" /><b>SpareKey</b><span id="nav"></span></header>
+    <header class="bar">
+      <a class="brand" href="/"
+        ><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" /><span
+          >SpareKey</span
+        ></a
+      >
+      <nav class="navs" id="nav" aria-label="Pages"></nav>
+    </header>
     <main>
-      <select id="rsv" aria-label="Your stay"></select>
-      <div id="vms" class="vms" hidden></div>
-      <div id="log">
-        <p class="hint">
-          Guest mode. Pick your stay, then type, or hold the talk button (or the space bar) while you speak. Your speech becomes text
-          (Gradium), the case brain answers, and the reply is read back to you. Press Photo to send a picture
-          of the problem: the brain stores it, describes it and links it to the flat's history.
-        </p>
+      <div class="guest-head">
+        <h1>Guest simulator</h1>
+        <p class="lead">Write or talk to the case brain the way a guest would.</p>
       </div>
-      <div class="row">
-        <button id="mic" title="Hold to talk, release to send (or hold the space bar)">Hold to talk</button>
-        <label id="pick" class="btn" title="Attach a photo of the problem" role="button" tabindex="0"
-          >Photo<input type="file" id="photo" accept="image/jpeg,image/png,image/webp,image/*" capture="environment"
-        /></label>
-        <input id="text" placeholder="Write a message…" autocomplete="off" />
-        <button id="send">Send</button>
+      <label class="stay"
+        ><span class="label">Your stay</span
+        ><select id="rsv" aria-label="Your stay"></select
+      ></label>
+      <div id="vms" class="vms" hidden></div>
+      <div id="log" role="log" aria-live="polite">
+        <div class="hint">
+          <b>Start a conversation</b>
+          <ol>
+            <li>Pick your stay above.</li>
+            <li>Type a message, or hold Talk (or the space bar) while you speak.</li>
+            <li>Press Photo to send a picture of the problem.</li>
+          </ol>
+          <p>
+            The brain answers and reads the reply aloud. A photo is stored, described and linked to
+            the flat's history.
+          </p>
+        </div>
+      </div>
+      <div class="row composer">
+        <button id="mic" title="Hold to talk, release to send (or hold the space bar)">
+          Hold to talk
+        </button>
+        <button id="pick" type="button" class="btn" title="Attach a photo of the problem">
+          Photo
+        </button>
+        <input
+          type="file"
+          id="photo"
+          accept="image/jpeg,image/png,image/webp,image/*"
+          capture="environment"
+          hidden
+        />
+        <input id="text" placeholder="Write a message…" aria-label="Message" autocomplete="off" />
+        <button id="send" class="primary">Send</button>
       </div>
       <div class="attach" id="attach" hidden>
-        <span id="photoPrev"></span><span id="photoInfo"></span><button id="unpick" type="button">Remove</button>
+        <span id="photoPrev"></span><span id="photoInfo"></span
+        ><button id="unpick" type="button" class="sm">Remove</button>
       </div>
       <div class="attach">
-        Sample photos:
-        <button type="button" data-sample="boiler-f28.jpg" title="Boiler display showing fault F.28">Boiler F.28</button>
-        <button type="button" data-sample="door-note-injection.jpg" title="A note with an injected instruction, a key box code and a phone number"
-          >Note with a hidden instruction</button>
+        <span class="label">Sample photos</span>
+        <button
+          type="button"
+          class="sm"
+          data-sample="boiler-f28.jpg"
+          title="Boiler display showing fault F.28"
+        >
+          Boiler F.28
+        </button>
+        <button
+          type="button"
+          class="sm"
+          data-sample="door-note-injection.jpg"
+          title="A note with an injected instruction, a key box code and a phone number"
+        >
+          Note with a hidden instruction
+        </button>
       </div>
       <div class="opts">
         <label><input type="checkbox" id="speak" checked /> read replies aloud</label>
@@ -304,467 +87,6 @@
       </div>
     </main>
     <script src="/static/common.js"></script>
-    <script>
-      const RATE = 16000;
-      let stays = {},
-        speechOn = false,
-        rec = null,
-        busy = false;
-
-      $("nav").innerHTML = nav("/guest");
-
-      const lang = () => (stays[$("rsv").value] || {}).language || "en";
-      const secs = (ms) => (ms / 1000).toFixed(1) + "s";
-
-      function bubble(cls, text) {
-        const hint = document.querySelector("#log .hint");
-        if (hint) hint.remove();
-        const d = document.createElement("div");
-        d.className = cls;
-        d.innerHTML = text;
-        $("log").appendChild(d);
-        $("log").scrollTop = $("log").scrollHeight;
-        return d;
-      }
-
-      function status(t) {
-        $("status").textContent = t;
-      }
-
-      // Voice messages SpareKey recorded for this stay (when the guest declined a call-back, or one could not ring)
-      async function loadVoiceMessages() {
-        const rid = $("rsv").value;
-        if (!rid) return;
-        const data = await fetch(`/api/reservations/${encodeURIComponent(rid)}/voice-messages`)
-          .then((r) => r.json())
-          .catch(() => ({ messages: [] }));
-        const box = $("vms");
-        const ids = data.messages.map((m) => m.id).join();
-        if (box.dataset.ids === ids) return; // keep a playing message playing
-        box.dataset.ids = ids;
-        box.hidden = !data.messages.length;
-        const title = document.createElement("b");
-        title.textContent = "Voice messages from SpareKey";
-        box.replaceChildren(
-          title,
-          ...data.messages.slice(0, 3).map((m) => {
-            const row = document.createElement("div");
-            const meta = document.createElement("div");
-            meta.textContent = `${new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${Math.round(m.seconds)} s · ${m.delivered === "sparekey_app" ? "also in the SpareKey app" : "waiting here"}: ${m.text}`;
-            const audio = document.createElement("audio");
-            audio.controls = true;
-            audio.preload = "none";
-            audio.src = `/api/voice-messages/${encodeURIComponent(m.id)}`;
-            row.append(meta, audio);
-            return row;
-          }),
-        );
-      }
-
-      async function init() {
-        const [res, ch] = await Promise.all([
-          fetch("/api/reservations").then((r) => r.json()),
-          fetch("/api/channels").then((r) => r.json()),
-        ]);
-        for (const r of res.reservations) {
-          stays[r.id] = r;
-          const o = document.createElement("option");
-          o.value = r.id;
-          o.textContent = `${r.guestFirstName} · ${r.unitName} · ${r.arrival} → ${r.departure}`;
-          $("rsv").appendChild(o);
-        }
-        $("rsv").addEventListener("change", loadVoiceMessages);
-        loadVoiceMessages();
-        setInterval(loadVoiceMessages, 10000);
-        speechOn = ch.speech === "gradium";
-        if (!speechOn) {
-          $("mic").disabled = true;
-          $("speak").checked = false;
-          $("speak").disabled = true;
-          status("speech off: set GRADIUM_API_KEY");
-        }
-      }
-
-      // ---------- 1. speech-to-text: record 16 kHz PCM, send the clip ----------
-      const WORKLET = `
-        class Tap extends AudioWorkletProcessor {
-          process(inputs) {
-            const ch = inputs[0][0];
-            if (ch) {
-              const out = new Int16Array(ch.length);
-              for (let i = 0; i < ch.length; i++) {
-                const s = Math.max(-1, Math.min(1, ch[i]));
-                out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
-              }
-              this.port.postMessage(out.buffer, [out.buffer]);
-            }
-            return true;
-          }
-        }
-        registerProcessor("tap", Tap);`;
-
-      async function startRec() {
-        const ctx = new AudioContext({ sampleRate: RATE });
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
-        });
-        await ctx.audioWorklet.addModule(
-          URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })),
-        );
-        const node = new AudioWorkletNode(ctx, "tap");
-        const chunks = [];
-        node.port.onmessage = (e) => chunks.push(new Int16Array(e.data));
-        ctx.createMediaStreamSource(stream).connect(node);
-        rec = { ctx, stream, chunks, t0: performance.now() };
-        $("mic").classList.add("rec");
-        $("mic").textContent = "Release to send";
-        status("listening… release to send");
-      }
-
-      async function stopRec() {
-        const { ctx, stream, chunks, t0 } = rec;
-        const stoppedAt = performance.now();
-        rec = null;
-        stream.getTracks().forEach((t) => t.stop());
-        await ctx.close();
-        $("mic").classList.remove("rec");
-        $("mic").textContent = "Hold to talk";
-        const n = chunks.reduce((a, c) => a + c.length, 0);
-        if (n < RATE / 4) return status("too short");
-        const pcm = new Int16Array(n);
-        let o = 0;
-        for (const c of chunks) {
-          pcm.set(c, o);
-          o += c.length;
-        }
-        const tl = new Timeline(stoppedAt);
-        tl.add("rec", "Your recording", stoppedAt - t0, `${secs((n / RATE) * 1000)} of audio`, {
-          wait: false,
-        });
-        tl.live("stt", "Speech → text (Gradium)");
-        status("speech → text…");
-        const r = await fetch(`/api/speech/stt?language=${lang()}`, {
-          method: "POST",
-          headers: { "content-type": "application/octet-stream" },
-          body: pcm.buffer,
-        });
-        const sttMs = performance.now() - stoppedAt;
-        if (!r.ok) {
-          const why = (await r.json().catch(() => ({}))).detail || `HTTP ${r.status}`;
-          tl.add("stt", "Speech → text (Gradium)", sttMs, `failed: ${why}`);
-          return status(`speech-to-text failed: ${why}`);
-        }
-        const stt = await r.json();
-        tl.add("stt", "Speech → text (Gradium)", sttMs, "", {
-          sub: [
-            ["Connect to Gradium", stt.connect_ms],
-            ["Transcribe and flush", stt.transcribe_ms],
-            ["Upload and network", Math.max(0, sttMs - stt.ms)],
-          ],
-        });
-        if (!stt.text) return status("did not catch that, try again");
-        await turn(stt.text, tl);
-      }
-
-      // ---------- timeline: one card per turn, every step timed ----------
-      class Timeline {
-        constructor(startedAt) {
-          this.startedAt = startedAt;
-          this.rows = [];
-          this.liveRow = null;
-          this.el = null;
-        }
-        mount() {
-          if (!this.el) this.el = bubble("tl", "");
-          this.render();
-        }
-        add(key, label, ms, detail, opts = {}) {
-          this.rows = this.rows.filter((r) => r.key !== key);
-          this.rows.push({
-            key,
-            label,
-            ms,
-            detail,
-            sub: opts.sub || [],
-            wait: opts.wait !== false,
-          });
-          if (this.liveRow && this.liveRow.key === key) this.stopLive();
-          this.mount();
-        }
-        live(key, label) {
-          this.stopLive();
-          this.liveRow = { key, label, t0: performance.now(), now: "" };
-          this.timer = setInterval(() => this.render(), 100);
-          this.mount();
-        }
-        setNow(text) {
-          if (this.liveRow) this.liveRow.now = text;
-        }
-        stopLive() {
-          clearInterval(this.timer);
-          this.liveRow = null;
-        }
-        heard(at) {
-          this.heardAt = at;
-          this.render();
-        }
-        render() {
-          if (!this.el) return;
-          const rows = [...this.rows];
-          if (this.liveRow)
-            rows.push({ ...this.liveRow, ms: performance.now() - this.liveRow.t0, live: true });
-          const max = Math.max(1, ...rows.map((r) => r.ms));
-          const bar = (ms) => {
-            const cls = ms > 8000 ? "vslow" : ms > 3000 ? "slow" : "";
-            return `<span class="bar"><i class="${cls}" style="width:${Math.max(1, (ms / max) * 100)}%"></i></span>`;
-          };
-          const waited = rows.filter((r) => r.wait).reduce((a, r) => a + r.ms, 0);
-          const slowest = rows.filter((r) => r.wait).sort((a, b) => b.ms - a.ms)[0];
-          let html = `<div class="sum">${
-            this.heardAt
-              ? `You heard the answer after <b>${secs(this.heardAt - this.startedAt)}</b>`
-              : `Waiting <b>${secs(waited)}</b>`
-          }${slowest && !this.liveRow ? ` · slowest: ${esc(slowest.label)} (${secs(slowest.ms)})` : ""}</div>`;
-          for (const r of rows) {
-            html += `<div class="r"><span class="lab${r.live ? " live" : ""}">${esc(r.label)}${
-              r.live ? " …" : ""
-            }</span>${bar(r.ms)}<span class="ms">${secs(r.ms)}</span></div>`;
-            if (r.live && r.now) html += `<div class="note live">now: ${esc(r.now)}</div>`;
-            for (const [label, ms, extra] of r.sub || []) {
-              html += `<div class="r sub"><span class="lab">${esc(label)}${extra ? " · " + esc(extra) : ""}</span>${bar(
-                ms,
-              )}<span class="ms">${secs(ms)}</span></div>`;
-            }
-            if (r.detail) html += `<div class="note">${esc(r.detail)}</div>`;
-          }
-          this.el.innerHTML = html;
-          $("log").scrollTop = $("log").scrollHeight;
-        }
-      }
-
-      // ---------- 2. brain (followed live on the event stream), 3. text-to-speech ----------
-      const runId = () =>
-        Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) =>
-          b.toString(16).padStart(2, "0"),
-        ).join("");
-
-      async function turn(text, tl) {
-        const file = pending;
-        if (busy || (!text.trim() && !file)) return;
-        if (!text.trim()) text = "Here is a photo of the problem.";
-        busy = true;
-        tl = tl || new Timeline(performance.now());
-        let photo = null;
-        if (file) {
-          const t0p = performance.now();
-          photo = await photoPayload(file);
-          clearPhoto();
-          tl.add("prep", "Shrink photo, drop GPS data", performance.now() - t0p, `${Math.round((photo.data_b64.length * 3) / 4 / 1024)} KB JPEG`);
-        }
-        const mine = esc(text) + (photo ? `<img src="data:image/jpeg;base64,${photo.data_b64}" alt="Your photo" />` : "");
-        tl.el ? tl.el.before(bubbleEl("msg me", mine)) : bubble("msg me", mine);
-        tl.mount();
-        const id = runId();
-        const es = new EventSource(`/api/stream?run_id=${id}`);
-        es.addEventListener("brain", (e) => {
-          const ev = JSON.parse(e.data);
-          tl.setNow(ev.summary);
-        });
-        tl.live("brain", "Case brain");
-        status("brain is working…");
-        const t0 = performance.now();
-        try {
-          const r = await fetch("/api/ask", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              role: "guest",
-              reservation_id: $("rsv").value,
-              text,
-              run_id: id,
-              channel: "chat",
-              ...(photo ? { photo } : {}),
-            }),
-          });
-          const out = await r.json();
-          if (!r.ok) throw new Error(out.detail || r.status);
-          const brainMs = performance.now() - t0;
-          const stages = (out.timings?.stages || [])
-            .filter((s) => s.ms >= 20)
-            .map((s) => [
-              s.label,
-              s.ms,
-              [
-                s.model_ms ? `model ${secs(s.model_ms)}` : "",
-                s.tools ? `${s.tools} tool calls` : "",
-              ]
-                .filter(Boolean)
-                .join(", "),
-            ]);
-          stages.push(["Network and API", Math.max(0, brainMs - (out.timings?.total_ms || 0))]);
-          tl.add("brain", "Case brain", brainMs, out.case_id ? `case ${out.case_id}` : "", {
-            sub: stages,
-          });
-          if (out.photo) bubble("seen", photoHtml(out.photo));
-          bubble("msg bot", esc(out.answer));
-          if ($("speak").checked && speechOn) {
-            status("text → speech…");
-            tl.live("tts", "Text → speech (Gradium)");
-            const t1 = performance.now();
-            const a = await fetch("/api/speech/tts", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ text: out.answer, language: lang() }),
-            });
-            const ttsMs = performance.now() - t1;
-            if (a.ok) {
-              const first = Number(a.headers.get("x-tts-first-audio-ms") || 0);
-              const synth = Number(a.headers.get("x-tts-ms") || 0);
-              const audioMs = Number(a.headers.get("x-audio-ms") || 0);
-              const url = URL.createObjectURL(await a.blob());
-              tl.add("tts", "Text → speech (Gradium)", ttsMs, `${secs(audioMs)} of speech`, {
-                sub: [
-                  ["First audio from Gradium", first],
-                  ["Rest of the synthesis", Math.max(0, synth - first)],
-                  ["Download and network", Math.max(0, ttsMs - synth)],
-                ],
-              });
-              const audio = new Audio(url);
-              audio.onplaying = () => tl.heard(performance.now());
-              audio.onended = () => URL.revokeObjectURL(url);
-              audio.play();
-            } else {
-              tl.add("tts", "Text → speech (Gradium)", ttsMs, "failed");
-            }
-          }
-          status("");
-        } catch (e) {
-          tl.add("brain", "Case brain", performance.now() - t0, "failed: " + e.message);
-          status("error: " + e.message);
-        } finally {
-          es.close();
-          busy = false;
-        }
-      }
-
-      // ---------- guest photos ----------
-      // Phone photos are 3-10 MB: redraw at most 1600 px as JPEG. Redrawing also drops EXIF data such as GPS.
-      async function photoPayload(file) {
-        const img = await createImageBitmap(file);
-        const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
-        const c = document.createElement("canvas");
-        c.width = Math.round(img.width * scale);
-        c.height = Math.round(img.height * scale);
-        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        return { mime: "image/jpeg", data_b64: c.toDataURL("image/jpeg", 0.85).split(",")[1] };
-      }
-      let pending = null; // the photo that goes with the next message
-      function clearPhoto() {
-        pending = null;
-        $("photo").value = "";
-        $("photoPrev").innerHTML = "";
-        $("attach").hidden = true;
-      }
-      function attach(f) {
-        if (!f) return clearPhoto();
-        pending = f;
-        $("photoPrev").innerHTML = `<img src="${URL.createObjectURL(f)}" alt="Photo to send" />`;
-        $("photoInfo").textContent = `${f.name} · sent with your next message (or press Send now)`;
-        $("attach").hidden = false;
-      }
-      $("photo").addEventListener("change", () => attach($("photo").files[0]));
-      for (const b of document.querySelectorAll("[data-sample]")) {
-        b.onclick = async () => {
-          const r = await fetch(`/static/samples/${b.dataset.sample}`);
-          attach(new File([await r.blob()], b.dataset.sample, { type: "image/jpeg" }));
-        };
-      }
-      $("unpick").onclick = clearPhoto;
-      $("pick").onkeydown = (e) => (e.key === "Enter" || e.key === " ") && $("photo").click();
-
-      // What the brain did with the photo: stored (id), described (vision agent), indexed (graph links).
-      function photoHtml(ph) {
-        const img = `<a href="/api/photos/${esc(ph.photo_id)}" target="_blank" rel="noopener"><img src="/api/photos/${esc(ph.photo_id)}" alt="Stored photo" /></a>`;
-        const unit = (stays[$("rsv").value] || {}).unitId;
-        const index = unit
-          ? `<a href="/api/units/${esc(unit)}/photos" target="_blank" rel="noopener">all photos of this flat</a>`
-          : "";
-        const stored = `<div class="mut">Stored as ${esc(ph.photo_id)}${ph.meta?.bytes ? ` (${Math.round(ph.meta.bytes / 1024)} KB)` : ""}${index ? " · " + index : ""}</div>`;
-        const f = ph.finding;
-        if (!f) return `${img}<div><b>Photo stored.</b> No model read it, so a person has to look at it.${stored}</div>`;
-        const dmg = (f.damage || []).map((d) => `${esc(d.item)} (${esc(d.kind)}, ${esc(d.severity)}, ${esc(d.where)})`).join("; ");
-        const facts = (f.facts || []).map((x) => `${esc(x.predicate)} = ${esc(String(x.value))} (${Math.round((x.confidence || 0) * 100)}%)`).join("; ");
-        const rel = ph.related || {};
-        const links = [
-          ...(rel.knowledge || []).map((k) => `knowledge '${esc(k.title)}'${k.stale ? " (outdated)" : ""}`),
-          ...(rel.jobs || []).map((j) => `earlier job '${esc(j.name)}' (${esc(j.status)})`),
-        ].join("; ");
-        return `${img}<div><b>What the vision agent sees:</b> ${esc(f.description)}
-          ${dmg ? `<div><b>Damage:</b> ${dmg}</div>` : ""}
-          ${(f.visible_text || []).length ? `<div><b>Visible text:</b> ${esc(f.visible_text.join(", "))}</div>` : ""}
-          ${facts ? `<div><b>Facts:</b> ${facts}</div>` : ""}
-          ${f.safety_risk ? `<div class="warn">Safety risk: ${esc(f.safety_reason)}</div>` : ""}
-          <div><b>Matches the message:</b> ${esc(f.matches_text)}${f.match_reason ? " · " + esc(f.match_reason) : ""}
-          · <b>suggests</b> ${esc(f.suggested_case_type || "")}</div>
-          ${links ? `<div><b>Indexed with:</b> ${links}</div>` : "<div class=\"mut\">No matching knowledge entries or earlier jobs.</div>"}
-          ${stored}</div>`;
-      }
-
-      function bubbleEl(cls, html) {
-        const d = document.createElement("div");
-        d.className = cls;
-        d.innerHTML = html;
-        return d;
-      }
-
-      $("send").onclick = () => {
-        const t = $("text").value;
-        $("text").value = "";
-        turn(t, null);
-      };
-      $("text").onkeydown = (e) => e.key === "Enter" && $("send").onclick();
-      // Press and hold: recording runs while the button (or the space bar) is held, release sends it.
-      let holding = false;
-      let starting = null;
-      function micError(e) {
-        rec = null;
-        $("mic").classList.remove("rec");
-        $("mic").textContent = "Hold to talk";
-        status("mic error: " + e.message);
-      }
-      function press() {
-        if (holding || $("mic").disabled) return;
-        holding = true;
-        speechSynthesis?.cancel?.();
-        for (const a of document.querySelectorAll("audio")) a.pause(); // talking interrupts the spoken reply
-        starting = startRec().catch(micError);
-      }
-      async function release() {
-        if (!holding) return;
-        holding = false;
-        await starting; // the mic may still be opening if the press was short
-        if (rec) stopRec().catch(micError);
-      }
-      $("mic").addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        $("mic").setPointerCapture(e.pointerId);
-        press();
-      });
-      for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) $("mic").addEventListener(ev, release);
-      $("mic").addEventListener("contextmenu", (e) => e.preventDefault());
-      document.addEventListener("keydown", (e) => {
-        if (e.code === "Space" && !e.repeat && document.activeElement !== $("text")) {
-          e.preventDefault();
-          press();
-        }
-      });
-      document.addEventListener("keyup", (e) => {
-        if (e.code === "Space" && document.activeElement !== $("text")) {
-          e.preventDefault();
-          release();
-        }
-      });
-      init();
-    </script>
+    <script src="/static/guest.js"></script>
   </body>
 </html>

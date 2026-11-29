@@ -4,6 +4,9 @@ const maxFloors = 8;
 const maxUnitsPerFloor = 6;
 const maxUnits = maxFloors * maxUnitsPerFloor;
 const id = z.string().min(1).max(128);
+/** The unit templates the web app draws (frontend/web/public/models/textured). */
+export const TEMPLATE_IDS = ["apartment", "studio", "two_room"] as const;
+export type TemplateId = (typeof TEMPLATE_IDS)[number];
 const unitSchema = z.strictObject({
   id,
   floor: z
@@ -14,7 +17,7 @@ const unitSchema = z.strictObject({
     .int()
     .min(0)
     .max(maxUnitsPerFloor - 1),
-  templateId: id,
+  templateId: z.enum(TEMPLATE_IDS),
   sharedAssetIds: z.array(id).max(3),
 });
 const assetSchema = z.strictObject({
@@ -35,6 +38,7 @@ export const buildingInputSchema = z
   })
   .superRefine(({ building, units, sharedAssets }, ctx) => {
     const slots = new Set<string>();
+    const columnTemplates = new Map<number, TemplateId>();
     const unitsById = new Map(units.map((unit) => [unit.id, unit]));
     const assetsById = new Map(sharedAssets.map((asset) => [asset.id, asset]));
 
@@ -51,6 +55,16 @@ export const buildingInputSchema = z
         ctx.addIssue({ code: "custom", path: ["units", index], message: "Unit slot is occupied" });
       }
       slots.add(slot);
+      // A column is as wide as its template, so every storey in it must use the same one.
+      const columnTemplate = columnTemplates.get(unit.position) ?? unit.templateId;
+      if (columnTemplate !== unit.templateId) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["units", index, "templateId"],
+          message: "Units in one position must share a template",
+        });
+      }
+      columnTemplates.set(unit.position, columnTemplate);
       if (unit.floor >= building.floors) {
         ctx.addIssue({
           code: "custom",

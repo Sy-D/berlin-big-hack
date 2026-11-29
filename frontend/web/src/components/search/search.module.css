@@ -1,0 +1,43 @@
+/* Press feedback from the Tendigo dashboard: in fast (110 ms, ease-out, scale 0.96), out with a light spring
+   (420 ms) so the release is felt. */
+.press {
+  transition-property: color, background-color, box-shadow, scale;
+  transition-duration: 150ms, 150ms, 150ms, 420ms;
+  transition-timing-function:
+    cubic-bezier(0.23, 1, 0.32, 1), cubic-bezier(0.23, 1, 0.32, 1), cubic-bezier(0.23, 1, 0.32, 1),
+    cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.press:active {
+  scale: 0.96;
+  transition-duration: 110ms;
+  transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+}
+/* A menu opens on press start, so :active hardly shows on its trigger. The same press plays once as the menu
+   opens, and the trigger keeps a pressed background while its menu is open. */
+.press[data-open] {
+  animation: press-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  background-color: var(--color-grey-200);
+}
+/* A facet with a chosen value stays lime, like the selected building tab. */
+.active {
+  background-color: var(--color-lime);
+}
+.press.active[data-open] {
+  background-color: var(--color-lime-deep);
+}
+@keyframes press-pop {
+  from {
+    scale: 0.96;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .press {
+    transition-property: color, background-color, box-shadow;
+  }
+  .press:active {
+    scale: none;
+  }
+  .press[data-open] {
+    animation: none;
+  }
+}

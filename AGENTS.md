@@ -43,6 +43,10 @@ in `docs/SECURITY.md`, delete the violation). Never commit a real-looking secret
 - TypeScript strict. No `any`. Smallest solution that fully solves the problem; follow existing conventions.
 - Tests check behaviour and outcomes (a row exists, a redirect landed), not implementation details.
 - Every user-facing flow ships an end-to-end test that performs the user's job against the built app.
+- Under the redact renderer, do not use React Aria Components collection components (ListBox, ComboBox, Select, Menu,
+  TagGroup, GridList, Table); use the react-aria/react-stately hooks. They build their collection in a document of
+  their own, which redact does not support, and crash on mount. `no-restricted-imports` in `.oxlintrc.json` enforces
+  it; `frontend/web/src/components/ui/combobox.tsx`, `menu.tsx` and `tag-group.tsx` are the hook-based versions.
 
 Drizzle ORM 0.45.4 ships conflicting declarations and references optional dialects this workspace does not install. TypeScript checks all workspace source and its use of dependency types. Remove `skipLibCheck` when the dependency declarations compile under the workspace options.
 

@@ -1,0 +1,171 @@
+main {
+        width: min(94vw, 760px);
+        margin: 0 auto;
+        padding: var(--sp-6) 0 64px;
+        display: grid;
+        gap: var(--sp-3);
+      }
+      .card {
+        display: grid;
+        gap: var(--sp-4);
+      }
+      .card > p {
+        margin: 0;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      select {
+        flex: 1;
+        min-width: 0;
+      }
+      button.call {
+        background: var(--ink);
+        color: var(--white);
+      }
+      button.hang {
+        background: var(--red);
+        color: var(--white);
+      }
+      @media (hover: hover) {
+        button.call:hover,
+        button.hang:hover {
+          box-shadow: var(--hover-overlay-dark);
+        }
+      }
+      #state {
+        color: var(--grey-600);
+        text-wrap: pretty;
+      }
+      .ring {
+        display: none;
+        justify-self: center;
+        width: 260px;
+        height: 260px;
+        margin: -16px 0;
+        pointer-events: none;
+        user-select: none;
+      }
+      /* The ring shows while the call is live, which is when the talk button is visible. */
+      .card:has(#talk:not([hidden])) .ring {
+        display: block;
+      }
+      button.talk {
+        width: 100%;
+        min-height: 56px;
+        font-size: var(--fs-h3);
+        background: var(--ink);
+        color: var(--white);
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      button.talk.on {
+        background: var(--lime);
+        color: var(--ink);
+        box-shadow: 0 0 0 6px rgb(221 242 153 / 0.45);
+      }
+      .chan {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        padding-top: var(--sp-3);
+        border-top: 1px solid var(--grey-200);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+      }
+      .chan:empty {
+        display: none;
+      }
+      .chan span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 22px;
+        padding: 0 8px;
+        border-radius: var(--radius-md);
+        background: var(--white);
+        color: var(--grey-600);
+      }
+      .chan span::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--grey-400);
+      }
+      .chan span.on {
+        background: var(--green-soft);
+        color: var(--green);
+      }
+      .chan span.on::before {
+        background: currentColor;
+      }
+      #sparekeyCard h2 + p {
+        margin: -6px 0 0;
+      }
+      .invite:has(> a[hidden]),
+      #sparekeyState:empty,
+      #cbs:empty {
+        display: none;
+      }
+      #sparekeyState,
+      #inviteLink {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      #cbs {
+        display: grid;
+        gap: 8px;
+        padding: 12px 14px;
+        border-radius: var(--radius-xl);
+        background: var(--white);
+        color: var(--ink);
+      }
+      #cbs b {
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
+        text-transform: uppercase;
+        color: var(--grey-600);
+      }
+      #cbs div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      #cbs button {
+        min-height: 32px;
+        padding: 0 10px;
+        font-size: var(--fs-meta);
+      }
+      .card:has(#log:empty) {
+        display: none;
+      }
+      #log {
+        display: grid;
+        gap: 6px;
+        max-height: 55vh;
+        overflow: auto;
+        overscroll-behavior: contain;
+      }
+      .line {
+        padding: 8px 12px;
+        border-radius: var(--radius-xl);
+        max-width: 85%;
+        text-wrap: pretty;
+      }
+      .guest {
+        background: var(--ink);
+        color: var(--white);
+        justify-self: end;
+      }
+      .agent {
+        background: var(--white);
+      }
+    

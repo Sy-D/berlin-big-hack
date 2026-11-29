@@ -142,17 +142,18 @@ Smoke checks:
 
 Local negative checks run on 2026-11-28 using temporary directories. The directories were deleted after the runs. The synthetic key was committed only to a temporary Git repository.
 
-| Gate                      | Command                                                                                                                                                | Exit code | Result                                                                           |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | -------------------------------------------------------------------------------- |
-| Gitleaks 8.30.1           | `gitleaks git --redact --config .gitleaks.toml "$fixture"` (repository config, random synthetic AWS-style key committed to a temporary Git repository) | 1         | Detected one leak (`aws-access-token`); temporary repository deleted.            |
-| Semgrep 1.187.0           | `SEMGREP_SEND_METRICS=off semgrep scan --error --config p/owasp-top-ten --config p/typescript --config p/secrets "$fixture"`                           | 1         | Flagged a TypeScript options object that disabled TLS certificate verification.  |
-| Trivy 0.76.2              | `trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 "$fixture"`                                                          | 1         | Reported high-severity check DS-0002 for a Dockerfile ending with the root user. |
-| Bun 1.4.5                 | `bun install --ignore-scripts --lockfile-only && bun audit --audit-level=high`                                                                         | 1         | Reported two high-severity advisories for the fixture lockfile's Lodash version. |
-| Oxlint 1.95.0 + anti-slop | `bun run lint` with a temporary `frontend/packages/shared/src/slop-fixture.ts` (`(x as string) as unknown as number`, `unknown` parameter)             | 1         | Six anti-slop diagnostics; fixture deleted afterwards.                           |
-| Oxfmt                     | `bun run fmt:check` with a temporary badly formatted `frontend/packages/shared/src/fmt-fixture.ts`                                                     | 1         | Reported the unformatted file; fixture deleted.                                  |
-| TypeScript                | `bun run check` with a temporary `frontend/packages/shared/src/type-fixture.ts` assigning a string to `number`                                         | 1         | Reported one type error; fixture deleted.                                        |
-| Bun test                  | `bun test` with a temporary failing `frontend/packages/shared/src/fail-fixture.test.ts`                                                                | 1         | One failing test; fixture deleted.                                               |
-| Lint under Bun            | `bun run lint` with a non-Node `PATH` and the anti-slop fixture (after `[run] bun = true`)                                                             | 1         | The TypeScript plugin loaded under Bun and reported the violations.              |
+| Gate                      | Command                                                                                                                                                    | Exit code | Result                                                                           |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------- |
+| Gitleaks 8.30.1           | `gitleaks git --redact --config .gitleaks.toml "$fixture"` (repository config, random synthetic AWS-style key committed to a temporary Git repository)     | 1         | Detected one leak (`aws-access-token`); temporary repository deleted.            |
+| Semgrep 1.187.0           | `SEMGREP_SEND_METRICS=off semgrep scan --error --config p/owasp-top-ten --config p/typescript --config p/secrets "$fixture"`                               | 1         | Flagged a TypeScript options object that disabled TLS certificate verification.  |
+| Trivy 0.76.2              | `trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 "$fixture"`                                                              | 1         | Reported high-severity check DS-0002 for a Dockerfile ending with the root user. |
+| Bun 1.4.5                 | `bun install --ignore-scripts --lockfile-only && bun audit --audit-level=high`                                                                             | 1         | Reported two high-severity advisories for the fixture lockfile's Lodash version. |
+| Oxlint 1.95.0 + anti-slop | `bun run lint` with a temporary `frontend/packages/shared/src/slop-fixture.ts` (`(x as string) as unknown as number`, `unknown` parameter)                 | 1         | Six anti-slop diagnostics; fixture deleted afterwards.                           |
+| Oxfmt                     | `bun run fmt:check` with a temporary badly formatted `frontend/packages/shared/src/fmt-fixture.ts`                                                         | 1         | Reported the unformatted file; fixture deleted.                                  |
+| TypeScript                | `bun run check` with a temporary `frontend/packages/shared/src/type-fixture.ts` assigning a string to `number`                                             | 1         | Reported one type error; fixture deleted.                                        |
+| Bun test                  | `bun test` with a temporary failing `frontend/packages/shared/src/fail-fixture.test.ts`                                                                    | 1         | One failing test; fixture deleted.                                               |
+| Lint under Bun            | `bun run lint` with a non-Node `PATH` and the anti-slop fixture (after `[run] bun = true`)                                                                 | 1         | The TypeScript plugin loaded under Bun and reported the violations.              |
+| Oxlint redact imports     | `bun run --cwd frontend/web lint` with a temporary `frontend/web/src/planted-violation.tsx` importing `ComboBox` from `react-aria-components` (2026-11-29) | 1         | One `no-restricted-imports` error naming the hooks rule; fixture deleted.        |
 
 The Compose Trivy check scans `deploy/dev/compose.yaml` as YAML with
 `deploy/dev/local-services.rego`. On 2026-11-28, a temporary copy with PostgreSQL
@@ -175,12 +176,74 @@ The CSP allows one inline stylesheet by hash: React Aria's iOS scroll lock, `* {
 
 If a React Aria upgrade changes the injected text, the hash stops matching and the iOS test fails. Recompute the hash from the new text before merging the upgrade.
 
+## Map tiles and the CSP
+
+The zoom explorer (`/proto/explore`) draws a MapLibre map with OpenFreeMap tiles. The owner approved loosening the
+CSP for the map if it needed that. It does not: the Caddyfile policy is unchanged, and `style-src-attr` stays `'none'`.
+
+| What MapLibre needs    | What would have widened the CSP             | What the explorer does instead                                                                                             |
+| ---------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| A web worker           | `worker-src blob:` for the inlined worker   | `setWorkerUrl` with the same-origin `maplibre-gl-worker.mjs`. A same-origin URL starts as `new Worker(url)`, with no blob. |
+| Style, tiles, glyphs   | `connect-src https://tiles.openfreemap.org` | `transformRequest` rewrites every OpenFreeMap URL to `/api/map/`, so `connect-src 'self'` holds.                           |
+| Control icons          | `img-src data:`                             | No built-in controls. The page draws its own zoom buttons and attribution.                                                 |
+| Marker and canvas size | `style-src-attr 'unsafe-inline'`            | Not needed: MapLibre sets these through the CSSOM, which the policy allows.                                                |
+
+`GET /api/map/*` (`backend/api/src/map-proxy.ts`) is the only route that fetches from outside. It accepts one host,
+`tiles.openfreemap.org`, and only what the positron style loads:
+
+- the style and the TileJSON
+- vector tiles at zoom 0–14 and shaded-relief PNGs at zoom 0–6, with x and y below 2^z. Out of range, OpenFreeMap
+  answers 200 with an empty body.
+- vector tiles only under the timestamp that the current TileJSON names. An invented timestamp still returns a full
+  tile upstream, so every invented one would be a forced miss.
+- glyphs for the three Noto Sans stacks the style uses, in 256-code-point blocks
+- the sprite
+
+A raw `%2F` is refused before decoding. The path is then percent-decoded once and matched by zod against anchored
+patterns. Anything else is a 404 with `no-store`, and the upstream is never called. The proxy also:
+
+- times out after 8 s, including a body that stalls; that is a 502 with `no-store`
+- rejects redirects, any status but 200, and content types outside the resource's list (for example `text/html`)
+- reads at most 2 MB of a body and stops there
+- shares one upstream fetch among parallel misses for the same path
+- spends a global budget of 120 upstream fetches, regaining 30 per second. Past it the answer is a 503 with `no-store`.
+- caches at most 64 MB in memory, oldest entries first. Each entry counts its body, its key and 256 bytes of
+  overhead, so empty tiles cannot grow the cache without bound.
+- sets its own `Content-Type` and `Cache-Control`, and passes no upstream header on
+
+It rewrites no response body, so no `Host` or forwarded header can steer a URL. `backend/api/src/map-proxy.test.ts`
+covers the allowlist, the ranges, the timestamp, the cache, the shared misses, the budget and the failure paths with
+an injected `fetch`. `auth.test.ts` checks the route through `createApp`: 200 with `public, max-age=86400` behind the
+global `no-store` middleware. On 2026-11-29, with the route line deleted from `app.ts`, that test exited 1 (404
+instead of 200); with the line restored, all 37 tests passed.
+
+`frontend/web/e2e/explore.pw.ts` serves the built app under the Caddyfile CSP with this proxy in front of the real
+OpenFreeMap. It fails on any of these:
+
+- a `securitypolicyviolation` event
+- a console error or a "Content Security Policy" message from the page or from MapLibre's workers
+- a page error
+
+On 2026-11-29 (Chromium, Playwright 1.65.1) the gate was seen to fail. The page proxied the style but let the
+TileJSON, glyphs and sprites go straight to `tiles.openfreemap.org`. The 1280x720 explorer test then exited 1 with
+`connect-src` reports ("Connecting to 'https://tiles.openfreemap.org/backup_planet' violates ... default-src 'self'")
+and MapLibre `AJAXError`s. With the rewrite restored, the test passed.
+
 ## Aikido findings
 
 | Finding | Severity | Affected component | Status | Evidence |
 | ------- | -------- | ------------------ | ------ | -------- |
 
 On 2026-11-28, a temporary local Hono middleware returned HTTP 503 before the authentication routes. All 10 PostgreSQL HTTP integration tests failed. Removing the middleware restored all 10 tests, including session rotation, single-use recovery, concurrent verification, factor replacement, quotas, cancellation and Origin enforcement. The middleware was removed before commit.
+
+## Gitleaks exceptions
+
+| Fingerprint                                                                                                                   | Why it is not a secret                                                                                                                                               | Review                                                                                      | Removal                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `1feb88f…:tests/native-workers.test.js:generic-api-key:12` (branch `poppy-agent`)                                             | Android signing-certificate hash (`android:apk-key-hash:…`). It identifies the app's signing key and is public by design (Digital Asset Links). It grants no access. | Value inspected masked on 2026-11-29; the author was asked to replace it with a fake value. | Delete the `.gitleaksignore` line when that commit is no longer reachable from any ref. |
+| `4b6a8ab…:backend/sparekey-api/tests/native-workers.test.js:generic-api-key:12` (branch `feat/sparekey-suite-3d-hausmeister`) | Same line as above, moved into `backend/sparekey-api`: the identical public Android signing-certificate hash.                                                        | Line content compared against the reviewed finding (identical) on 2026-11-29.               | Delete the line when that commit is no longer reachable from any ref.                   |
+
+Only exact fingerprints go into `.gitleaksignore`. No path, rule or regex allowlists.
 
 ## Lockfile for dependency scanners
 

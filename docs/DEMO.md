@@ -8,7 +8,7 @@ Phoenix. The guest's phone is either an Android emulator or a second Chrome wind
 ```bash
 make env                 # .env files, brain API and shared tokens, Web Push keys (keys stay in ignored files)
 make up                  # build and start 7 containers on 127.0.0.1
-make web-dev             # web app on :5173 with the Hausmeister 3D view (second terminal)
+make web-dev             # web app on :5173 with the caretaker 3D view (second terminal)
 make guest-reset         # optional: forget guest usernames from earlier runs
 ```
 
@@ -62,10 +62,10 @@ Allow the microphone and notifications on the phone when asked.
      **Ring now**. The call opens with the case's latest status.
    - say **no**: a voice message with the status arrives in the app (notification, player on the home screen).
      `make -C backend/case-brain call-check ARGS=--ptt=yes` (or `no`) runs the same flow with a scripted caller.
-7. **The building in 3D** (http://localhost:5173/hausmeister, after `make web-dev`). Klaus Becker's Lindenhof
+7. **The building in 3D** (http://localhost:5173/caretaker, after `make web-dev`). Klaus Becker's Lindenhof
    buildings are drawn with the Blender apartment model. Open it next to `/guest` and report a cold radiator as a
    Lindenhof guest (Loft 31, Balcony 21 or Studio 11): when the brain books the job, that flat turns amber, or red
-   when the ticket is blocked or urgent, without reloading, and the shared riser lights up. Click the flat to filter
+   when the ticket is blocked or urgent, without reloading, and the shared riser lights up. Click the flat, or type its name in the search above the building, to filter
    its tickets; open one to see the job, the web alternatives and the trace, and change its status with an argument
    and reasoning steps.
 8. **The Hausmeister board** (http://localhost:8000/hausmeister). The same ticket in the plain board, which also

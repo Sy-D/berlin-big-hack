@@ -6,7 +6,7 @@
 | `dev/`    | `compose.yaml`: SpareKey dev services (PostgreSQL 17, Mailpit, ClickHouse) and the Trivy policy for it | in use (`make sk-services`) |
 | `gcp-vm/` | OpenTofu for the SpareKey deployment on Google Cloud                                                   | see its README              |
 
-Both images build from the repository root, because each backend serves pages from `frontend/`. The Hausmeister
+Both images build from the repository root, because each backend serves pages from `frontend/`. The caretaker
 3D view is part of the web app (`make web-dev`); the case brain redirects the old `/twin/` link to it:
 
 ```bash

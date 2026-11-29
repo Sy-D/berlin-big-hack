@@ -1,8 +1,14 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { CaretakerRightPanel, type RightPanelTab } from "@/caretaker/tickets-panel";
 import type { ChatThread } from "@/components/chat/chat-panel";
+import { depth, explore, type ExploreEvent, initialState } from "@/explore/levels";
+import { buildingOf } from "@/explore/places";
 import { Chat, type Turn } from "./chat";
 import { ModelPanel } from "./model-panel";
+import type { SceneMark } from "./scene";
+import { LandingSections } from "./sections";
 import { type Mark, type MarkStatus, type Part, partKey, partLabel, toggleMark } from "./parts";
 import {
   type ChatRequest,
@@ -39,23 +45,36 @@ function litBy(turns: readonly Turn[]): Lit {
   return reply ? { litUnits: reply.litUnits, riserLit: reply.riserLit } : NOTHING_LIT;
 }
 
-/** Split view: the building on one side, the chat on the other. Parts marked in the model travel with the message. */
+/** Split view: the building on one side, the chat or caretaker tickets on the other. */
 export function LandingSplitPage() {
+  const search = useSearch({ from: "/" });
+  const navigate = useNavigate({ from: "/" });
+  const panel: RightPanelTab = search.panel ?? "chat";
+  const setPanel = useCallback(
+    (next: RightPanelTab) => {
+      void navigate({ search: (prev) => ({ ...prev, panel: next }), replace: true });
+    },
+    [navigate],
+  );
+  const [ticketMarks, setTicketMarks] = useState<readonly SceneMark[]>([]);
   const reducedMotion = useSyncExternalStore(
     subscribeToMotion,
     () => matchMedia(reducedMotionQuery).matches,
   );
+  const [exploreState, dispatchExplore] = useReducer(explore, initialState);
   const [marks, setMarks] = useState<readonly Mark[]>([]);
   const [status, setStatus] = useState<MarkStatus>("broken");
-  const [selectedUnitId, setSelectedUnitId] = useState("4");
-  const [focusUnitId, setFocusUnitId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [turns, setTurns] = useState<readonly Turn[]>([]);
   const [earlier, setEarlier] = useState<readonly Earlier[]>([]);
   const [full, setFull] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const nextId = useRef(1);
   const timer = useRef(0);
   const lit = litBy(turns);
+  const selectedUnitId = exploreState.unitId;
+  const focusUnitId = depth(exploreState.level) >= depth("apartment") ? exploreState.unitId : null;
+  const building = buildingOf(exploreState.buildingId);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -71,9 +90,18 @@ export function LandingSplitPage() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  function handleExplore(event: ExploreEvent) {
+    const next = explore(exploreState, event);
+    dispatchExplore(event);
+    if (next.buildingId !== exploreState.buildingId) {
+      clearTimeout(timer.current);
+      setMarks([]);
+      setTurns([]);
+    }
+  }
+
   function focusUnit(unitId: string) {
-    setSelectedUnitId(unitId);
-    setFocusUnitId(unitId);
+    dispatchExplore({ type: "selectUnit", unitId });
   }
 
   function toggle(part: Part) {
@@ -108,14 +136,19 @@ export function LandingSplitPage() {
       const reply = planReply(request);
       setTurns((current) => current.map((turn) => (turn.id === id ? { ...turn, reply } : turn)));
       // Step back to the whole building, so every lit unit is in view.
-      if (reply.tickets.length > 0) setFocusUnitId(null);
+      if (reply.tickets.length > 0) dispatchExplore({ type: "goTo", level: "building" });
     }, THINKING_MS);
   }
 
   function setFullScreen(next: boolean) {
     const flip = () => flushSync(() => setFull(next));
-    if (reducedMotion || !document.startViewTransition) flip();
-    else document.startViewTransition(flip);
+    if (reducedMotion || !document.startViewTransition) {
+      flip();
+      return;
+    }
+    // A second toggle (Escape right after Full screen) skips the running transition, and its `ready` promise rejects.
+    // The state has already flipped, so the skipped animation needs no handling.
+    document.startViewTransition(flip).ready.catch(() => undefined);
   }
 
   function closeChat() {
@@ -160,43 +193,62 @@ export function LandingSplitPage() {
     <div className={styles.page} data-full={full || undefined}>
       <header className={styles.topBar}>
         <h1 className={styles.brand}>SpareKey</h1>
-        <span className={styles.demoTag}>Demo building, Torstrasse 112</span>
-        {/* Account slot, top right: the Log in button and dialog land here (feat/auth-ui). */}
+        <Link className={styles.barLink} to="/proto/explore">
+          Explore
+        </Link>
         <div className={styles.account} data-slot="account" />
       </header>
-      <main className={styles.split}>
-        <ModelPanel
-          view={{ marks, ...lit, focusUnitId, reducedMotion }}
-          selectedUnitId={selectedUnitId}
-          status={status}
-          onStatusChange={setStatus}
-          onSelectUnit={focusUnit}
-          onToggle={toggle}
-          onPick={handlePick}
-          onShowBuilding={() => setFocusUnitId(null)}
-        />
-        <Chat
-          turns={turns}
-          draft={draft}
-          onDraftChange={setDraft}
-          marks={marks}
-          onRemoveMark={(mark) =>
-            setMarks((current) =>
-              current.filter((other) => partKey(other.part) !== partKey(mark.part)),
-            )
-          }
-          onSend={send}
-          examples={examplesFor({ focusUnitId, marks })}
-          threads={earlier.map((entry) => entry.thread)}
-          onOpenThread={reopen}
-          onRemoveThread={(id) =>
-            setEarlier((current) => current.filter((entry) => entry.thread.id !== id))
-          }
-          full={full}
-          onToggleFull={() => setFullScreen(!full)}
-          onClose={closeChat}
-          reducedMotion={reducedMotion}
-        />
+      <main>
+        <div className={styles.split}>
+          <ModelPanel
+            exploreState={exploreState}
+            onExplore={handleExplore}
+            view={{ marks: [...ticketMarks, ...marks], ...lit, focusUnitId, reducedMotion }}
+            selectedUnitId={selectedUnitId}
+            status={status}
+            onStatusChange={setStatus}
+            onSelectUnit={focusUnit}
+            onToggle={toggle}
+            onPick={handlePick}
+            onShowBuilding={() => dispatchExplore({ type: "goTo", level: "building" })}
+          />
+          <CaretakerRightPanel
+            panel={panel}
+            onPanelChange={setPanel}
+            focusUnitId={focusUnitId}
+            onFocusUnit={(unitId) => {
+              if (unitId) focusUnit(unitId);
+              else dispatchExplore({ type: "goTo", level: "building" });
+            }}
+            onTicketMarksChange={setTicketMarks}
+          >
+            <Chat
+              buildingName={building.name}
+              inputRef={inputRef}
+              turns={turns}
+              draft={draft}
+              onDraftChange={setDraft}
+              marks={marks}
+              onRemoveMark={(mark) =>
+                setMarks((current) =>
+                  current.filter((other) => partKey(other.part) !== partKey(mark.part)),
+                )
+              }
+              onSend={send}
+              examples={examplesFor({ focusUnitId, marks })}
+              threads={earlier.map((entry) => entry.thread)}
+              onOpenThread={reopen}
+              onRemoveThread={(id) =>
+                setEarlier((current) => current.filter((entry) => entry.thread.id !== id))
+              }
+              full={full}
+              onToggleFull={() => setFullScreen(!full)}
+              onClose={closeChat}
+              reducedMotion={reducedMotion}
+            />
+          </CaretakerRightPanel>
+        </div>
+        {full ? null : <LandingSections />}
       </main>
     </div>
   );
