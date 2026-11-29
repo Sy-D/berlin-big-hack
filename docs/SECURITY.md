@@ -52,6 +52,11 @@ The Compose Trivy check scans `deploy/dev/compose.yaml` as YAML with
 published on `0.0.0.0` and Mailpit using `:latest` exited 1 and reported two high-severity
 `SPAREKEY-COMPOSE-001` findings. The fixture was deleted and the actual file passed.
 
+The landing-page Playwright suite (`frontend/web/e2e/landing.pw.ts`) also counts `securitypolicyviolation` events,
+because a violation the page catches, such as zod's `new Function` probe, logs no "Content Security Policy" console
+text. On 2026-11-29, a temporary `frontend/web/src/zod-config.ts` that skipped `z.config({ jitless: true })` made the
+split-view test fail with `CSP violation: script-src`. The file was restored and the test passed.
+
 The [web gate evidence](../frontend/web/docs/gates.md) records the negative controls for bundle budgets (JavaScript and CSS), environment variable exposure, CSP enforcement and axe checks. It also records how React Aria's injected styles meet the CSP.
 
 The CSP allows one inline stylesheet by hash: React Aria's iOS scroll lock, `* { overscroll-behavior: contain }` inside `@layer`. `style-src-elem 'self' 'sha256-gYiS/BvZvRcK27JIXTuwhZ3hs2+VJ1X+2gUlE+farlg='` permits only that exact text, and `style-src-attr 'none'` keeps `style` attributes blocked. `'unsafe-inline'` stays absent. Two Playwright tests guard it, and both were seen to fail on 2026-11-28 (Chromium, Playwright 1.65.1, Caddyfile restored after each run):

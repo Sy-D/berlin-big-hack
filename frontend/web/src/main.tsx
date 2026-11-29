@@ -1,9 +1,13 @@
+import { zodJitless } from "./zod-config";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { createRoot } from "react-dom/client";
 import { queryClient } from "./queries";
 import { router } from "./router";
 import type { RouteVisit } from "./vitals";
+
+// The first import configures zod before any schema exists; the check keeps that import in use.
+if (!zodJitless) throw new Error("Zod must parse without `new Function` under the production CSP");
 
 const root = document.getElementById("app");
 if (!root) throw new Error("Missing application root");

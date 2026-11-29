@@ -90,7 +90,7 @@ test("cold overview and warm navigation work under CSP with extracted CSS", asyn
       }
     }).observe({ type: "largest-contentful-paint", buffered: true });
   });
-  const response = await page.goto("/");
+  const response = await page.goto("/app");
   expect(response?.headers()["content-security-policy"]).toBe(csp);
   await expect(page.getByRole("heading", { name: "SpareKey" })).toBeVisible();
   await expect(page.locator("[data-renderer]")).toHaveAttribute(
@@ -250,7 +250,7 @@ test.describe("touch", () => {
   test.use({ hasTouch: true });
 
   test("cold touch navigation loads the list and selected unit", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/app");
     await page.getByRole("link", { name: "Browse units" }).tap();
     await page.getByRole("link", { name: "Apartment 0001" }).tap();
     await expect(page.getByRole("heading", { name: "Apartment 0001" })).toBeVisible();
@@ -265,7 +265,7 @@ test.describe("touch", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     // Without the entering zoom, the boxes have their final size when the dialog opens.
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
+    await page.goto("/app");
     const cta = await page.getByRole("link", { name: "Browse units" }).boundingBox();
     expect(cta?.height).toBeGreaterThanOrEqual(44);
 
