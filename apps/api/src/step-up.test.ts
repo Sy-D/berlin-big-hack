@@ -399,6 +399,17 @@ test("a TOTP step spent on sign-in or a release cannot release the key box again
   expect((await release(fresh)).status).toBe(401);
 });
 
+test("one TOTP step sent from two sessions at once releases the key box once", async () => {
+  const tech = await enrolled();
+  const job = await assignedTicket(tech);
+  const data = { unitId: job.unitId, code: await tech.otp.totp() };
+  const cookies = [tech.cookie, await tech.full()];
+  const statuses = await Promise.all(
+    cookies.map(async (cookie) => (await request(job.path, { cookie, data })).status),
+  );
+  expect(statuses.toSorted()).toEqual([200, 401]);
+});
+
 test("only the assignee with a full session can release, and only for a unit on the ticket", async () => {
   const tech = await enrolled();
   const job = await assignedTicket(tech);
