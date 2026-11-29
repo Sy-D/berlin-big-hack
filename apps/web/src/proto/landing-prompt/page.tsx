@@ -60,7 +60,11 @@ export function LandingPrompt() {
             key={report.id}
             message={report.message}
             story={report.story}
-            onRestart={() => setReport(null)}
+            onRestart={() => {
+              setReport(null);
+              // The thread unmounts with the focused button, so focus goes back to the composer.
+              field.current?.querySelector("textarea")?.focus();
+            }}
             onTry={() => send(hotWaterExample)}
           />
         ) : null}

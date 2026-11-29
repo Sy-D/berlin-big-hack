@@ -91,6 +91,7 @@ test("a guest types a problem, presses Enter and follows it to fixed", async ({ 
 
   await log.getByRole("button", { name: "Start over" }).click();
   await expect(log).toHaveCount(0);
+  await expect(field).toBeFocused();
   await expect(page.getByRole("button", { name: "No hot water in the shower" })).toBeVisible();
 });
 
