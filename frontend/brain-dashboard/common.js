@@ -240,6 +240,22 @@ function nav(active) {
     .join("");
 }
 
+// Build local companion-service URLs from location.hostname instead of hardcoded http://localhost.
+function hydrateLocalLinks() {
+  const proto = location.protocol === "https:" ? "https:" : "http:";
+  const host = location.hostname || "localhost";
+  for (const a of document.querySelectorAll("a[data-local-port]")) {
+    const port = a.dataset.localPort;
+    const path = a.dataset.localPath || "";
+    a.href = `${proto}//${host}:${port}${path}`;
+  }
+}
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", hydrateLocalLinks);
+} else {
+  hydrateLocalLinks();
+}
+
 // The pages are plain scripts; publish the helpers on window so they are explicit globals.
 Object.assign(window, {
   $,
@@ -254,4 +270,5 @@ Object.assign(window, {
   readable,
   meterHtml,
   nav,
+  hydrateLocalLinks,
 });

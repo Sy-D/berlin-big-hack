@@ -355,7 +355,7 @@
     box-shadow: 0 0 0 5px var(--lime);
   }
   ::placeholder {
-    color: var(--grey-400);
+    color: #666666;
   }
   input[type="checkbox"],
   input[type="radio"],
