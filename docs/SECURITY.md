@@ -82,3 +82,9 @@ On 2026-11-28, a temporary local Hono middleware returned HTTP 503 before the au
 | `1feb88f…:tests/native-workers.test.js:generic-api-key:12` (branch `poppy-agent`) | Android signing-certificate hash (`android:apk-key-hash:…`). It identifies the app's signing key and is public by design (Digital Asset Links). It grants no access. | Value inspected masked on 2026-11-29; the author was asked to replace it with a fake value. | Delete the `.gitleaksignore` line when that commit is no longer reachable from any ref. |
 
 Only exact fingerprints go into `.gitleaksignore`. No path, rule or regex allowlists.
+
+## Lockfile for dependency scanners
+
+`bun.lock` is the source of truth. Aikido does not read it, so `yarn.lock` (v1) is generated from it with
+`bun run lockfile:yarn` and committed. The `Bun audit` job regenerates it and fails when it differs, so the two
+never drift. Never edit `yarn.lock` by hand and never install with yarn or npm.
