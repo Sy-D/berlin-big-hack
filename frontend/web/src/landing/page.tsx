@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import type { ChatThread } from "@/components/chat/chat-panel";
 import { Chat, type Turn } from "./chat";
 import { ModelPanel } from "./model-panel";
+import { LandingSections } from "./sections";
 import { type Mark, type MarkStatus, type Part, partKey, partLabel, toggleMark } from "./parts";
 import {
   type ChatRequest,
@@ -39,6 +40,10 @@ function litBy(turns: readonly Turn[]): Lit {
   return reply ? { litUnits: reply.litUnits, riserLit: reply.riserLit } : NOTHING_LIT;
 }
 
+// Staff log in through the Poppy staff app on its own origin; without it configured there is no link.
+const poppyUrl = import.meta.env.VITE_PUBLIC_POPPY_URL?.replace(/\/+$/, "");
+const staffLogin = poppyUrl ? `${poppyUrl}/sparekey-staff.html` : null;
+
 /** Split view: the building on one side, the chat on the other. Parts marked in the model travel with the message. */
 export function LandingSplitPage() {
   const reducedMotion = useSyncExternalStore(
@@ -53,6 +58,7 @@ export function LandingSplitPage() {
   const [turns, setTurns] = useState<readonly Turn[]>([]);
   const [earlier, setEarlier] = useState<readonly Earlier[]>([]);
   const [full, setFull] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const nextId = useRef(1);
   const timer = useRef(0);
   const lit = litBy(turns);
@@ -147,6 +153,12 @@ export function LandingSplitPage() {
     setTurns([]);
   }
 
+  // The guest flow is the chat at the top of the page: scroll back up and put the cursor in its field.
+  function tryGuestFlow() {
+    window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+    inputRef.current?.focus({ preventScroll: true });
+  }
+
   function reopen(thread: ChatThread) {
     const entry = earlier.find((candidate) => candidate.thread.id === thread.id);
     if (!entry) return;
@@ -166,42 +178,51 @@ export function LandingSplitPage() {
       <header className={styles.topBar}>
         <h1 className={styles.brand}>SpareKey</h1>
         <span className={styles.demoTag}>Demo building, Torstrasse 112</span>
-        {/* Account slot, top right: the Log in button and dialog land here (feat/auth-ui). */}
-        <div className={styles.account} data-slot="account" />
+        <div className={styles.account} data-slot="account">
+          {staffLogin ? (
+            <a className={styles.login} href={staffLogin}>
+              Log in
+            </a>
+          ) : null}
+        </div>
       </header>
-      <main className={styles.split}>
-        <ModelPanel
-          view={{ marks, ...lit, focusUnitId, reducedMotion }}
-          selectedUnitId={selectedUnitId}
-          status={status}
-          onStatusChange={setStatus}
-          onSelectUnit={focusUnit}
-          onToggle={toggle}
-          onPick={handlePick}
-          onShowBuilding={() => setFocusUnitId(null)}
-        />
-        <Chat
-          turns={turns}
-          draft={draft}
-          onDraftChange={setDraft}
-          marks={marks}
-          onRemoveMark={(mark) =>
-            setMarks((current) =>
-              current.filter((other) => partKey(other.part) !== partKey(mark.part)),
-            )
-          }
-          onSend={send}
-          examples={examplesFor({ focusUnitId, marks })}
-          threads={earlier.map((entry) => entry.thread)}
-          onOpenThread={reopen}
-          onRemoveThread={(id) =>
-            setEarlier((current) => current.filter((entry) => entry.thread.id !== id))
-          }
-          full={full}
-          onToggleFull={() => setFullScreen(!full)}
-          onClose={closeChat}
-          reducedMotion={reducedMotion}
-        />
+      <main>
+        <div className={styles.split}>
+          <ModelPanel
+            view={{ marks, ...lit, focusUnitId, reducedMotion }}
+            selectedUnitId={selectedUnitId}
+            status={status}
+            onStatusChange={setStatus}
+            onSelectUnit={focusUnit}
+            onToggle={toggle}
+            onPick={handlePick}
+            onShowBuilding={() => setFocusUnitId(null)}
+          />
+          <Chat
+            inputRef={inputRef}
+            turns={turns}
+            draft={draft}
+            onDraftChange={setDraft}
+            marks={marks}
+            onRemoveMark={(mark) =>
+              setMarks((current) =>
+                current.filter((other) => partKey(other.part) !== partKey(mark.part)),
+              )
+            }
+            onSend={send}
+            examples={examplesFor({ focusUnitId, marks })}
+            threads={earlier.map((entry) => entry.thread)}
+            onOpenThread={reopen}
+            onRemoveThread={(id) =>
+              setEarlier((current) => current.filter((entry) => entry.thread.id !== id))
+            }
+            full={full}
+            onToggleFull={() => setFullScreen(!full)}
+            onClose={closeChat}
+            reducedMotion={reducedMotion}
+          />
+        </div>
+        {full ? null : <LandingSections onTryGuestFlow={tryGuestFlow} />}
       </main>
     </div>
   );

@@ -91,6 +91,57 @@ for (const viewport of [
   });
 }
 
+test("the sections below the split view render, and the guest call to action opens the chat", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+
+  for (const name of [
+    "Say what broke. Show where.",
+    "One fault. One ticket.",
+    "The job first. Then the key.",
+  ]) {
+    await expect(page.getByRole("heading", { level: 3, name })).toBeAttached();
+  }
+  const stats = page.getByRole("region", { name: "A demo week at Torstrasse 112" });
+  await expect(stats).toContainText("Example data");
+  await expect(stats.getByRole("listitem")).toHaveCount(6);
+
+  // The guest call to action brings the chat back into view with the cursor in its field.
+  const tryIt = page.getByRole("button", { name: "Try the guest flow" });
+  await tryIt.scrollIntoViewIfNeeded();
+  await expect(page.getByLabel("Describe the apartment problem")).not.toBeInViewport();
+  await tryIt.click();
+  const field = page.getByLabel("Describe the apartment problem");
+  await expect(field).toBeFocused();
+  await expect(field).toBeInViewport();
+  await page.keyboard.type("The key box code is wrong");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("reply")).toBeVisible();
+});
+
+test("the operator call to action opens the Hausmeister view", async ({ page }) => {
+  await page.route("**/brain/api/**", (route) => route.fulfill({ status: 503 }));
+  await page.goto("/");
+  const view = page.getByRole("link", { name: "Open the Hausmeister view" });
+  await expect(view).toHaveAttribute("href", "/hausmeister");
+  await view.click();
+  await expect(page).toHaveURL(/\/hausmeister$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
+
+test("full screen hides the sections below the chat", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "No hot water anywhere in the building" }).click();
+  await expect(page.getByTestId("reply")).toBeVisible();
+  await page.getByRole("button", { name: "Full screen" }).click();
+  await expect(page.getByRole("region", { name: "The building" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Try the guest flow" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Try the guest flow" })).toBeAttached();
+});
+
 test("a chip removed from the field clears the mark in the list", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("radio", { name: "Needs attention" }).check();

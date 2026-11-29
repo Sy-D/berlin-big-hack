@@ -78,7 +78,7 @@ function Dialog({
       <ModalPrimitive
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-95 data-exiting:animate-out data-exiting:fade-out-0 data-exiting:zoom-out-95 motion-reduce:data-entering:animate-none motion-reduce:data-exiting:animate-none wrap-anywhere overflow-y-auto overscroll-contain sm:max-w-sm",
+          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-card bg-popover p-6 text-sm text-popover-foreground shadow-[0_1px_3px_rgb(0_0_0/0.1)] duration-150 outline-none data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-95 data-exiting:animate-out data-exiting:fade-out-0 data-exiting:zoom-out-95 motion-reduce:data-entering:animate-none motion-reduce:data-exiting:animate-none wrap-anywhere overflow-y-auto overscroll-contain sm:max-w-sm",
           className,
         )}
       >
@@ -90,7 +90,7 @@ function Dialog({
         >
           {children}
           {showCloseButton && (
-            <DialogClose variant="ghost" className="absolute top-2 right-2" size="icon-sm">
+            <DialogClose variant="ghost" className="absolute top-3 right-3" size="icon-sm">
               <XIcon />
               <span className="sr-only">Close</span>
             </DialogClose>
@@ -139,7 +139,7 @@ function DialogTitle({ className, ...props }: Omit<React.ComponentProps<typeof H
     <Heading
       slot="title"
       data-slot="dialog-title"
-      className={cn("font-heading text-base leading-none font-medium", className)}
+      className={cn("font-heading text-2xl leading-tight font-normal text-balance", className)}
       {...props}
     />
   );
