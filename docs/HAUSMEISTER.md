@@ -12,8 +12,8 @@ http://localhost:8000/hausmeister redirects there). API:
 ## 3D view
 
 `frontend/web/src/hausmeister/` (route `/hausmeister` in the web app) draws each of a Hausmeister's buildings with the
-landing page's scene (`src/landing/scene.ts`, the same apartment model and glows) and lights each flat by its live
-tickets:
+landing page's scene (`src/landing/scene.ts`, the same textured apartment model and glows; it fetches only the
+templates a building uses, so here the apartment and its lightmap) and lights each flat by its live tickets:
 
 | Ticket                                             | Model                                      |
 | -------------------------------------------------- | ------------------------------------------ |
@@ -25,7 +25,9 @@ tickets:
 
 Click a flat (in the model or the list) to filter the tickets; open a ticket to see its jobs, web alternatives and
 trace, and to change its status with an argument and reasoning steps. The page refreshes on every `hm.ticket.*`
-event from the case brain's stream. Without WebGL 2 the flat list does the same job.
+event from the case brain's stream. Without WebGL 2 the flat list does the same job. `e2e/hausmeister.pw.ts` answers
+the case brain's API with one caretaker and one ticket, and checks under the production CSP that the textured
+apartment loads with no failed fetch and that a tap on the model selects the flat.
 
 Layouts are generated ahead of time from the Arbio data pack, like the landing's demo building, so zod and the data
 pack stay out of the browser: `cd frontend/web && ARBIO_DATA_DIR=/path/to/data bun
