@@ -1,0 +1,12 @@
+{
+  "name": "@sparekey/building",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "check": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

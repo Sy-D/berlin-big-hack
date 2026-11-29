@@ -1,0 +1,33 @@
+plugins { id 'com.android.application' version '8.13.2' }
+android {
+    namespace 'app.sparekey.ops'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'app.sparekey.ops'
+        minSdk 26
+        targetSdk 35
+        versionCode Integer.parseInt(providers.gradleProperty('sparekeyVersion').getOrElse('1'))
+        versionName '1.0.' + versionCode
+        def origin = providers.gradleProperty('sparekeyOrigin').getOrElse('')
+        if (!(origin ==~ /https:\/\/[a-z0-9.-]+/)) throw new GradleException('Pass the HTTPS origin of the hosted app: -PsparekeyOrigin=https://your.host')
+        resValue 'string', 'asset_statements', groovy.json.JsonOutput.toJson([[
+            relation: ['delegate_permission/common.handle_all_urls'],
+            target: [namespace: 'web', site: origin]
+        ]]).replace('"', '\\"')
+        buildConfigField 'String', 'ORIGIN', '"' + origin + '"'
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        release {
+            if (System.getenv('SPAREKEY_KEYSTORE')) {
+                storeFile file(System.getenv('SPAREKEY_KEYSTORE'))
+                storePassword System.getenv('SPAREKEY_SIGN_PASSWORD')
+                keyAlias 'sparekey'
+                keyPassword System.getenv('SPAREKEY_SIGN_PASSWORD')
+            }
+        }
+    }
+    buildTypes { release { signingConfig signingConfigs.release } }
+}
+dependencies { implementation 'androidx.browser:browser:1.9.0' }
+dependencies { implementation platform('org.jetbrains.kotlin:kotlin-bom:1.9.24') }

@@ -1,0 +1,27 @@
+{
+  "name": "@sparekey/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "bun build src/index.ts --target=bun --packages=external --outdir=dist",
+    "start": "bun run dist/index.js",
+    "seed": "bun src/seed.ts",
+    "seed:demo": "bun src/seed-demo.ts",
+    "test:built": "bun run build && bun build src/auth.test.ts src/cases.test.ts src/step-up.test.ts --target=bun --packages=external --entry-naming [name].integration.js --outdir dist && bun test ./dist/auth.test.integration.js ./dist/cases.test.integration.js ./dist/step-up.test.integration.js && bun scripts/built-smoke.ts"
+  },
+  "dependencies": {
+    "@better-auth/drizzle-adapter": "1.7.28",
+    "@better-auth/utils": "0.5.1",
+    "@sparekey/db": "workspace:*",
+    "@sparekey/integrations": "workspace:*",
+    "@sparekey/playbook": "workspace:*",
+    "@vonage/verify2": "1.23.1",
+    "better-auth": "1.7.28",
+    "hono": "4.13.22",
+    "ipaddr.js": "2.5.0",
+    "libphonenumber-js": "1.13.17",
+    "nodemailer": "10.6.1",
+    "zod": "4.6.7"
+  }
+}

@@ -78,7 +78,7 @@ jobs:
           no-cache: true
       - run: bun install --frozen-lockfile
       - run: bun test
-      - run: bun run --filter @spare-key/api test:built
+      - run: bun run --filter @sparekey/api test:built
 
   web:
     name: Web (${{ matrix.renderer }})
@@ -91,7 +91,7 @@ jobs:
         renderer: [redact, react-dom]
     defaults:
       run:
-        working-directory: apps/web
+        working-directory: frontend/web
     env:
       RENDERER: ${{ matrix.renderer }}
       VITE_PUBLIC_RELEASE: ${{ github.sha }}
@@ -114,4 +114,4 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: playwright-${{ matrix.renderer }}
-          path: apps/web/test-results/
+          path: frontend/web/test-results/

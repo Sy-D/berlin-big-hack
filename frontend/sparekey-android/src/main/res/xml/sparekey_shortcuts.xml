@@ -1,0 +1,10 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="guest" android:enabled="true" android:icon="@drawable/ic_sparekey"
+        android:shortcutShortLabel="@string/guest_shortcut">
+        <intent android:action="app.sparekey.ops.OPEN_GUEST" android:targetPackage="app.sparekey.ops" android:targetClass="app.sparekey.ops.Home"/>
+    </shortcut>
+    <shortcut android:shortcutId="worker" android:enabled="true" android:icon="@drawable/ic_sparekey"
+        android:shortcutShortLabel="@string/work_shortcut">
+        <intent android:action="app.sparekey.ops.OPEN_WORKER" android:targetPackage="app.sparekey.ops" android:targetClass="app.sparekey.ops.Home"/>
+    </shortcut>
+</shortcuts>

@@ -69,8 +69,8 @@ jobs:
       - name: Scan local Compose policy
         run: >-
           "$RUNNER_TEMP/trivy" config --misconfig-scanners yaml
-          --config-check tools/compose/local-services.rego --check-namespaces user
-          --severity HIGH,CRITICAL --exit-code 1 --include-non-failures compose.yaml
+          --config-check deploy/dev/local-services.rego --check-namespaces user
+          --severity HIGH,CRITICAL --exit-code 1 --include-non-failures deploy/dev/compose.yaml
 
   bun-audit:
     name: Bun audit
