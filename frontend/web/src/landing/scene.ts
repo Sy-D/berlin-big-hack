@@ -176,7 +176,8 @@ function applyLightMaps(root: Object3D, name: string) {
   });
 }
 
-async function loadTemplates() {
+/** Loads the models the layout places, so a building of one template (the Hausmeister's) fetches only that one. */
+async function loadTemplates(used: ReadonlySet<TemplateId>) {
   // One fetch and one decode per detail texture, although all three models name it.
   Cache.enabled = true;
   const manager = new LoadingManager();
@@ -185,7 +186,8 @@ async function loadTemplates() {
   }
   const loader = new GLTFLoader(manager);
   const entries = await Promise.all(
-    Object.entries(MODEL_OF).map(async ([templateId, file]) => {
+    [...used].map(async (templateId) => {
+      const file = MODEL_OF[templateId];
       const { scene: template } = await loader.loadAsync(`${MODELS}${file}`);
       for (const camera of template.children.filter((node) => node.name.startsWith("Cam_"))) {
         camera.removeFromParent();
@@ -194,7 +196,7 @@ async function loadTemplates() {
       return [templateId, template] as const;
     }),
   );
-  return new Map<string, Group>(entries);
+  return new Map<TemplateId, Group>(entries);
 }
 
 function overlay(depthTest: boolean) {
@@ -216,7 +218,7 @@ export async function createSplitScene(
 ): Promise<SplitScene> {
   const { layout, riserUnitIds } = building;
   const palette = glowPalette();
-  const templates = await loadTemplates();
+  const templates = await loadTemplates(new Set(layout.units.map((unit) => unit.templateId)));
 
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
