@@ -120,6 +120,16 @@ for (const viewport of [
   });
 }
 
+test("the landing page's Explore link opens the explorer at the building", async ({ page }) => {
+  const watcher = await watch(page);
+  await page.goto("/");
+  await page.getByRole("banner").getByRole("link", { name: "Explore" }).click();
+  await expect(page).toHaveURL(/\/proto\/explore$/);
+  await expect(page.getByTestId("building-layer")).toHaveAttribute("data-ready", "true");
+  await expectLevel(page, "building", "Linienstraße");
+  await watcher.expectClean();
+});
+
 test("under reduced motion every level change is a cut", async ({ page }) => {
   const watcher = await watch(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
