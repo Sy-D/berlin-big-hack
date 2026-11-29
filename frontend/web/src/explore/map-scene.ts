@@ -4,7 +4,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 
 // MapLibre loaded as its own chunk. Three choices keep the production CSP as it is:
 // - The worker is a same-origin file, so MapLibre starts it with `new Worker(url)` and never builds a blob URL.
-// - Every OpenFreeMap URL is rewritten to our proxy (/api/map/, apps/api/src/map-proxy.ts): connect-src 'self'.
+// - Every OpenFreeMap URL is rewritten to our proxy (/api/map/, backend/api/src/map-proxy.ts): connect-src 'self'.
 // - No built-in controls: their icons are data: URLs in maplibre-gl.css. The page draws its own attribution.
 
 setWorkerUrl(workerUrl);

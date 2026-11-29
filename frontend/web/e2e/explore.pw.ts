@@ -73,6 +73,12 @@ for (const viewport of [
     await page.keyboard.press("+");
     await expectLevel(page, "object", "Riser");
     await expect(page.getByTestId("closeup-layer")).toHaveAttribute("data-ready", "true");
+    // The lit fitting takes the brand's deep lime from the Arbio tokens; an empty value would light it white.
+    const highlight = await page
+      .getByTestId("closeup-layer")
+      .locator("canvas")
+      .evaluate((canvas) => getComputedStyle(canvas).getPropertyValue("--color-lime-deep").trim());
+    expect(highlight).not.toBe("");
     await expect(page.getByRole("button", { name: "Zoom in" })).toBeDisabled();
     await page.screenshot({ path: testInfo.outputPath(`object-${viewport.width}.png`) });
 

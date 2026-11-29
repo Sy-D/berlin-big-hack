@@ -13,7 +13,7 @@ import {
   type Object3D,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { RISER_UNIT_IDS } from "./landing";
+import { APARTMENT_MODEL_URL, RISER_UNIT_IDS } from "./landing";
 import { type Fitting, FITTINGS } from "./levels";
 
 // The closest level: one apartment from the same model file as the building, with the camera on one fitting. The
@@ -52,7 +52,7 @@ function shotOf(node: Object3D, padding: number): Shot {
 }
 
 export async function createCloseupScene(canvas: HTMLCanvasElement): Promise<CloseupScene> {
-  const { scene: apartment } = await new GLTFLoader().loadAsync("/models/apartment.glb");
+  const { scene: apartment } = await new GLTFLoader().loadAsync(APARTMENT_MODEL_URL);
   for (const camera of apartment.children.filter((node) => node.name.startsWith("Cam_"))) {
     camera.removeFromParent();
   }
