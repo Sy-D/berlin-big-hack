@@ -82,13 +82,7 @@ export interface FileRouteTypes {
     | "/units/$unitId"
     | "/units/";
   fileRoutesByTo: FileRoutesByTo;
-  to:
-    | "/"
-    | "/app"
-    | "/proto/explore"
-    | "/proto/landing-split"
-    | "/units/$unitId"
-    | "/units";
+  to: "/" | "/app" | "/proto/explore" | "/proto/landing-split" | "/units/$unitId" | "/units";
   id:
     | "__root__"
     | "/"
