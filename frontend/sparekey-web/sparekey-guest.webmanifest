@@ -5,8 +5,8 @@
   "start_url": "/sparekey-guest.html",
   "scope": "/",
   "display": "standalone",
-  "theme_color": "#30194f",
-  "background_color": "#faf8fd",
+  "theme_color": "#ffffff",
+  "background_color": "#ffffff",
   "icons": [
     {
       "src": "/sparekey-icon-192.png",
