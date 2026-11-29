@@ -16,6 +16,8 @@ export interface Turn {
 }
 
 interface ChatProps {
+  /** The chat field, so the page can focus it. */
+  readonly inputRef: React.RefObject<HTMLTextAreaElement | null>;
   readonly turns: readonly Turn[];
   readonly draft: string;
   readonly onDraftChange: (draft: string) => void;
@@ -39,6 +41,7 @@ interface ChatProps {
  * examples and pills, the thinking orb, close, full screen and earlier chats. Marked parts ride along as chips.
  */
 export function Chat({
+  inputRef,
   turns,
   draft,
   onDraftChange,
@@ -55,7 +58,6 @@ export function Chat({
   reducedMotion,
 }: ChatProps) {
   const logRef = useRef<HTMLDivElement | null>(null);
-  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const chatting = turns.length > 0;
   // Examples swap in the empty field only before the chat starts and while nothing is marked.
   const rotating = !chatting && marks.length === 0;
