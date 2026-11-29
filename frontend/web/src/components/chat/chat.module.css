@@ -1,5 +1,5 @@
 /* Chat turns, ticket cards, close and full screen, and earlier chats (chat-panel.tsx and the landing chat), after
-   deindeutschland's hero chat. Tokens fall back to fixed values, so the pieces work on any page. */
+   deindeutschland's hero chat. Brand tokens come from base.css: filled surfaces, no borders, no shadows. */
 
 .turn {
   display: grid;
@@ -12,22 +12,21 @@
   max-width: 80%;
   margin: 0;
   padding: 12px 16px;
-  border-radius: 20px 20px 6px 20px;
-  background: var(--blue, #101828);
-  color: #ffffff;
-  font-size: 17px;
-  line-height: 1.45;
+  border-radius: var(--radius-card) var(--radius-card) var(--radius-md) var(--radius-card);
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: 1rem;
+  line-height: 1.5;
   overflow-wrap: anywhere;
   animation: chatIn 420ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .bot {
   min-width: 0;
-  padding: 22px 24px;
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: var(--shadow-2, 0 1px 3px rgba(16, 24, 40, 0.1), 0 8px 28px rgba(34, 72, 134, 0.12));
-  color: var(--ink, #101828);
+  padding: 24px;
+  border-radius: var(--radius-card);
+  background: var(--color-grey-100);
+  color: var(--color-ink);
   animation: chatIn 520ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -43,7 +42,7 @@
   align-items: center;
   gap: 10px;
   margin: 0;
-  color: var(--ink-muted, #52627a);
+  color: var(--color-ink-muted);
   font-size: 15px;
   animation: chatIn 320ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
 }
@@ -57,49 +56,52 @@
   margin-bottom: 16px;
 }
 
+/* The eyebrow tag: lime behind ink, mono, uppercase. */
 .roleTag {
   display: inline-flex;
   align-items: center;
-  padding: 5px 12px;
-  border-radius: 999px;
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-lime);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
   font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  background: #eef4ff;
-  color: #1e40af;
+  line-height: 1;
+  text-transform: uppercase;
 }
 
 .cardTitle {
-  font-family: "Instrument Serif", Georgia, serif;
-  font-weight: 400;
-  font-size: 28px;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
   margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1.2;
+  text-wrap: balance;
 }
 
 .cardBody {
   margin: 0;
   font-size: 16px;
-  line-height: 1.55;
-  color: var(--ink-muted, #52627a);
+  line-height: 1.5;
+  color: var(--color-ink-muted);
 }
 
 .detailList {
   margin: 18px 0 0;
   padding-top: 18px;
-  border-top: 1px solid rgba(16, 24, 40, 0.09);
+  border-top: 1px solid var(--color-grey-200);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 
 .detailItem dt {
+  margin-bottom: 6px;
+  color: var(--color-ink-muted);
+  font-family: var(--font-mono);
   font-size: 12px;
+  line-height: 1;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ink-faint, #5b6a82);
-  margin-bottom: 4px;
 }
 
 .detailItem dd {
@@ -122,30 +124,24 @@
   height: 40px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: var(
-    --shadow-1,
-    0 0 0 1px rgba(16, 24, 40, 0.09),
-    0 4px 12px -6px rgba(16, 24, 40, 0.19)
-  );
+  border-radius: var(--radius-lg);
+  background: var(--color-grey-100);
   cursor: pointer;
   animation: chatIn 260ms ease;
   transition:
-    transform 420ms var(--spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
-    background-color 150ms ease;
+    transform 150ms ease-out,
+    box-shadow 150ms var(--ease-standard);
 }
 
 .tool:active {
-  transform: scale(0.92);
-  transition-duration: 110ms;
+  transform: scale(0.96);
 }
 
 .tool svg {
   width: 18px;
   height: 18px;
   fill: none;
-  stroke: var(--ink, #101828);
+  stroke: var(--color-ink);
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -160,7 +156,7 @@
   max-width: 100%;
   margin: 18px auto 0;
   font-size: 13px;
-  color: var(--ink-muted, #52627a);
+  color: var(--color-ink-muted);
 }
 
 .historyList {
@@ -178,15 +174,10 @@
   align-items: center;
   max-width: min(300px, 100%);
   min-width: 0;
-  border-radius: 99px;
-  background: #ffffff;
-  box-shadow: var(
-    --shadow-1,
-    0 0 0 1px rgba(16, 24, 40, 0.09),
-    0 4px 12px -6px rgba(16, 24, 40, 0.19)
-  );
+  border-radius: var(--radius-lg);
+  background: var(--color-grey-100);
   animation: chatIn 400ms cubic-bezier(0.21, 1.02, 0.73, 1);
-  transition: box-shadow 200ms ease;
+  transition: box-shadow 150ms var(--ease-standard);
 }
 
 .historyItem:has(.historyOpen:active) {
@@ -205,7 +196,7 @@
   border: 0;
   border-radius: inherit;
   background: none;
-  color: var(--ink, #101828);
+  color: var(--color-ink);
   font-size: 14px;
   text-align: left;
   cursor: pointer;
@@ -222,7 +213,8 @@
 
 .historyOpen small {
   flex: none;
-  color: var(--ink-muted, #52627a);
+  color: var(--color-ink-muted);
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -235,9 +227,9 @@
   margin-right: 5px;
   padding: 0;
   border: 0;
-  border-radius: 99px;
+  border-radius: var(--radius-md);
   background: none;
-  color: var(--ink-muted, #52627a);
+  color: var(--color-ink-muted);
   cursor: pointer;
   transition:
     background-color 150ms ease,
@@ -245,19 +237,14 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .tool:hover {
-    background: #f1f5fb;
-  }
-
+  .tool:hover,
   .historyItem:hover {
-    box-shadow:
-      0 0 0 1px rgba(16, 24, 40, 0.15),
-      0 10px 22px -8px rgba(16, 24, 40, 0.33);
+    box-shadow: var(--overlay-hover);
   }
 
   .historyRemove:hover {
-    background: rgba(16, 24, 40, 0.06);
-    color: var(--ink, #101828);
+    background: var(--color-grey-200);
+    color: var(--color-ink);
   }
 }
 

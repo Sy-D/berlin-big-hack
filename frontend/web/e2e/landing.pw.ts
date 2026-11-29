@@ -1,6 +1,14 @@
+import { readFileSync } from "node:fs";
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page, test as base } from "@playwright/test";
+import { OrthographicCamera, Vector3 } from "three";
+import { z } from "zod";
 import { csp } from "../scripts/serve";
+import { layout } from "../src/landing/building/building-layout";
+import { partLabel, partsOfUnit } from "../src/landing/parts";
+import { CAMERA_DISTANCE, FILL, MODEL_OF, MODELS, NODE_OF, VIEW } from "../src/landing/scene";
+import { watchConsole } from "./watch-console";
+import { shownDigits } from "./rolling-number";
 
 declare global {
   interface Window {
@@ -9,24 +17,6 @@ declare global {
 }
 
 // The built app is served with the production CSP from deploy/gcp-vm/host/Caddyfile (scripts/serve.ts).
-async function watchConsole(page: Page) {
-  const problems: string[] = [];
-  page.on("console", (message) => {
-    if (message.text().includes("Content Security Policy")) problems.push(message.text());
-  });
-  page.on("pageerror", (error) => problems.push(error.message));
-  // A violation the page catches (zod's `new Function` probe) logs no CSP text, so the page reports every one itself,
-  // as in scaffold.pw.ts.
-  await page.exposeBinding("reportCspViolation", (_source, directive: string) => {
-    problems.push(`CSP violation: ${directive}`);
-  });
-  await page.addInitScript(() => {
-    document.addEventListener("securitypolicyviolation", (event) => {
-      window.reportCspViolation?.(event.violatedDirective);
-    });
-  });
-  return problems;
-}
 
 // Every test fails on a CSP message, a CSP violation or a page error.
 const test = base.extend<{ cleanConsole: void }>({
@@ -90,6 +80,82 @@ for (const viewport of [
     expect(overflow).toBe(0);
   });
 }
+
+test("the sections below the split view render, and the guest call to action opens /guest", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+
+  for (const name of [
+    "Say what broke. Show where.",
+    "One fault. One ticket.",
+    "The job first. Then the key.",
+  ]) {
+    await expect(page.getByRole("heading", { level: 3, name })).toBeAttached();
+  }
+  const stats = page.getByRole("region", { name: "A demo week at Torstrasse 112" });
+  await expect(stats).toContainText("Example data");
+  await expect(stats.getByRole("listitem")).toHaveCount(6);
+
+  // The guest call to action opens the guest flow.
+  const tryIt = page.getByRole("link", { name: "Try the guest flow" });
+  await expect(tryIt).toHaveAttribute("href", "/guest");
+  await tryIt.click();
+  await expect(page).toHaveURL(/\/guest$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Hi, what needs fixing in your apartment?" }),
+  ).toBeVisible();
+});
+
+test("the example numbers roll up once scrolled into view, and the manifesto inks as it scrolls", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const minutes = page
+    .getByRole("listitem")
+    .filter({ hasText: "Average time from report to technician" });
+  expect(await shownDigits(minutes)).toBe("00");
+  await expect(minutes).toContainText("41 min");
+  await minutes.scrollIntoViewIfNeeded();
+  await expect.poll(() => shownDigits(minutes)).toBe("41");
+
+  const manifesto = page.getByRole("region", { name: "What Spare Key does" }).locator("p");
+  await manifesto.scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 400);
+  await expect
+    .poll(() => manifesto.locator("[data-inked]").count())
+    .toBe(await manifesto.locator("[data-word]").count());
+});
+
+test("reduced motion shows the example numbers at once", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const reports = page.getByRole("listitem").filter({ hasText: "Guest reports" });
+  expect(await shownDigits(reports)).toBe("14");
+  await expect(page.locator("[data-reveal]")).toHaveCount(0);
+});
+
+test("the operator call to action opens the Hausmeister view", async ({ page }) => {
+  await page.route("**/brain/api/**", (route) => route.fulfill({ status: 503 }));
+  await page.goto("/");
+  const view = page.getByRole("link", { name: "Open the Hausmeister view" });
+  await expect(view).toHaveAttribute("href", "/hausmeister");
+  await view.click();
+  await expect(page).toHaveURL(/\/hausmeister$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
+
+test("full screen hides the sections below the chat", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "No hot water anywhere in the building" }).click();
+  await expect(page.getByTestId("reply")).toBeVisible();
+  await page.getByRole("button", { name: "Full screen" }).click();
+  await expect(page.getByRole("region", { name: "The building" })).toBeHidden();
+  await expect(page.getByRole("link", { name: "Try the guest flow" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("link", { name: "Try the guest flow" })).toBeAttached();
+});
 
 test("a chip removed from the field clears the mark in the list", async ({ page }) => {
   await page.goto("/");
@@ -304,4 +370,178 @@ test("a leak in Unit 7 flags the ceiling of Unit 4 below", async ({ page }) => {
   await expect(reply).toContainText("Plumbing in Unit 7");
   await expect(reply).toContainText("Unit 4 sits directly below");
   await expect(page.locator('[data-unit="4"][data-role="check"]')).toContainText("check ceiling");
+});
+
+// The textured models and their images come from the model folder, never from blob: URLs. Phones and touch screens
+// get the 1024 px lightmaps, larger screens the 2048 px ones. Every fetch must succeed: GLTFLoader drops an image it
+// cannot load without telling anyone.
+const MODEL_FILES = ["apartment_textured.glb", "two_room_textured.glb", "studio_textured.glb"];
+const DETAIL_FILES = ["apartment_planks.png", "apartment_tiles.png", "apartment_fabric.png"];
+const LIGHTMAPS = ["apartment_lightmap", "two_room_lightmap", "studio_lightmap"];
+
+async function modelFetches(page: Page) {
+  const fetched: string[] = [];
+  const failed: string[] = [];
+  page.on("response", (response) => {
+    const { pathname } = new URL(response.url());
+    if (response.status() >= 400) failed.push(`${response.status()} ${pathname}`);
+    if (pathname.startsWith("/models/")) fetched.push(pathname.slice("/models/textured/".length));
+  });
+  page.on("requestfailed", (request) => failed.push(`failed ${request.url()}`));
+  await page.goto("/");
+  await expect(page.locator('section[aria-label="The building"][data-ready]')).toBeAttached();
+  await page.waitForLoadState("networkidle");
+  return { fetched, failed };
+}
+
+test("a wide screen draws every model with its 2048 px lightmap and the shared detail textures", async ({
+  page,
+}) => {
+  const { fetched, failed } = await modelFetches(page);
+  expect(failed).toEqual([]);
+  expect(fetched.toSorted()).toEqual(
+    [...MODEL_FILES, ...DETAIL_FILES, ...LIGHTMAPS.map((name) => `${name}.png`)].toSorted(),
+  );
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("the models load the 1024 px lightmaps and never the full-size ones", async ({ page }) => {
+    const { fetched, failed } = await modelFetches(page);
+    expect(failed).toEqual([]);
+    expect(fetched.toSorted()).toEqual(
+      [...MODEL_FILES, ...DETAIL_FILES, ...LIGHTMAPS.map((name) => `${name}_1024.png`)].toSorted(),
+    );
+  });
+});
+
+// Taps on the canvas reach every fitting in each kind of flat. The aim points come from the GLB: the centre of the
+// fitting and the centre of each of its parts (a valve's bounds also hold the pipe to the riser, so their centre can
+// be empty space). The camera is the one the scene sets for the unit in focus.
+const gltfSchema = z.object({
+  nodes: z.array(
+    z.object({
+      name: z.string().optional(),
+      mesh: z.number().optional(),
+      translation: z.tuple([z.number(), z.number(), z.number()]).optional(),
+      rotation: z.array(z.number()).optional(),
+      scale: z.array(z.number()).optional(),
+    }),
+  ),
+  meshes: z.array(
+    z.object({ primitives: z.array(z.object({ attributes: z.object({ POSITION: z.number() }) })) }),
+  ),
+  accessors: z.array(
+    z.object({
+      min: z.tuple([z.number(), z.number(), z.number()]).optional(),
+      max: z.tuple([z.number(), z.number(), z.number()]).optional(),
+    }),
+  ),
+});
+
+function fittingAimPoints(file: string) {
+  const bytes = readFileSync(new URL(`../public${MODELS}${file}`, import.meta.url));
+  const length = bytes.readUInt32LE(12);
+  const gltf = gltfSchema.parse(JSON.parse(bytes.subarray(20, 20 + length).toString()));
+  return new Map(
+    Object.entries(NODE_OF).map(([kind, name]) => {
+      const node = gltf.nodes.find((candidate) => candidate.name === name);
+      // The points below ignore rotation and scale, so the fittings must have neither.
+      expect({ name, rotation: node?.rotation, scale: node?.scale }).toEqual({ name });
+      const origin = new Vector3(...(node?.translation ?? [0, 0, 0]));
+      const parts = (gltf.meshes[node?.mesh ?? -1]?.primitives ?? []).map(({ attributes }) => {
+        const { min = [0, 0, 0], max = [0, 0, 0] } = gltf.accessors[attributes.POSITION] ?? {};
+        return { min: new Vector3(...min), max: new Vector3(...max) };
+      });
+      const whole = parts.reduce(
+        (bounds, part) => ({ min: bounds.min.min(part.min), max: bounds.max.max(part.max) }),
+        {
+          min: new Vector3(Infinity, Infinity, Infinity),
+          max: new Vector3(-Infinity, -Infinity, -Infinity),
+        },
+      );
+      const points = [whole, ...parts].map(({ min, max }) =>
+        min.clone().add(max).multiplyScalar(0.5).add(origin),
+      );
+      return [kind, points] as const;
+    }),
+  );
+}
+
+for (const unitId of ["4", "5", "6"]) {
+  const unit = layout.units.find((candidate) => candidate.unitId === unitId);
+
+  test(`taps on the canvas mark every part of Unit ${unitId} (${unit?.templateId})`, async ({
+    page,
+  }) => {
+    if (!unit) throw new Error(`No Unit ${unitId}`);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    const canvas = page.locator("section[data-ready] canvas");
+    await expect(canvas).toBeVisible();
+    await page.getByRole("combobox", { name: "Apartment" }).selectOption(unitId);
+    await expect(page.getByRole("button", { name: "Show the whole building" })).toBeVisible();
+    const box = await canvas.boundingBox();
+    if (!box) throw new Error("No canvas");
+
+    const { target, frameWidth, frameHeight } = unit.camera;
+    const height = Math.max(frameHeight, frameWidth / (box.width / box.height)) / FILL;
+    const width = (height * box.width) / box.height;
+    const camera = new OrthographicCamera(-width / 2, width / 2, height / 2, -height / 2, 0.1, 300);
+    camera.position.set(...target).addScaledVector(VIEW, CAMERA_DISTANCE);
+    camera.lookAt(new Vector3(...target));
+    camera.updateMatrixWorld();
+    const aimPoints = fittingAimPoints(MODEL_OF[unit.templateId]);
+    const pressed = page
+      .getByRole("list", { name: `Parts of Unit ${unitId}` })
+      .locator('button[aria-pressed="true"]');
+
+    for (const part of partsOfUnit(unitId).filter((candidate) => candidate.kind !== "unit")) {
+      const toggle = page.getByRole("button", { name: partLabel(part), exact: true });
+      let marked = false;
+      for (const point of aimPoints.get(part.kind) ?? []) {
+        const { x, y } = point
+          .clone()
+          .add(new Vector3(...unit.transform.position))
+          .project(camera);
+        const at = { x: box.x + ((x + 1) / 2) * box.width, y: box.y + ((1 - y) / 2) * box.height };
+        const before = await pressed.count();
+        // Inside the unit in focus every tap marks something: the fitting, another one or the unit itself.
+        await page.mouse.click(at.x, at.y);
+        await expect(pressed).not.toHaveCount(before);
+        if ((await toggle.getAttribute("aria-pressed")) === "true") {
+          marked = true;
+          break;
+        }
+        await page.mouse.click(at.x, at.y);
+        await expect(pressed).toHaveCount(before);
+      }
+      expect(marked, `${partLabel(part)} marked by a tap`).toBe(true);
+    }
+  });
+}
+
+test("without WebGL 2 the still of the textured building stands in and the list still marks", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    // SAFETY: the override keeps the original signature and only answers null for webgl2.
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      ...args: Parameters<typeof getContext>
+    ) {
+      return args[0] === "webgl2" ? null : getContext.apply(this, args);
+    } as typeof getContext;
+  });
+  await page.goto("/");
+  const still = page.getByRole("img", { name: /Units 4 and 7 on the shared hot-water riser/ });
+  await expect(still).toBeVisible();
+  await expect
+    .poll(() => still.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBe(980);
+  const riser = page.getByRole("button", { name: "Riser in Unit 4", exact: true });
+  await riser.click();
+  await expect(riser).toHaveAttribute("aria-pressed", "true");
 });

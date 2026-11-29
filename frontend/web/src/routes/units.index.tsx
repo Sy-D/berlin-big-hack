@@ -25,7 +25,7 @@ function Units() {
   const filterPending = search !== normalizedFilter;
   return (
     <>
-      <h1 className="font-heading text-2xl font-semibold">Units</h1>
+      <h1 className="font-heading text-4xl font-normal text-balance sm:text-5xl">Units</h1>
       <div className="mt-6 grid max-w-sm gap-2">
         <Label htmlFor="unit-filter">Filter units</Label>
         <Input
@@ -66,19 +66,25 @@ function UnitList({ units, search, page, filterPending, setPage }: UnitListProps
 
   return (
     <>
-      <p role="status" className="mt-6 text-sm text-muted-foreground">
+      <p
+        role="status"
+        className="mt-8 font-mono text-xs text-muted-foreground uppercase tabular-nums"
+      >
         {filtered.length === 0
           ? "No matching units"
           : `Showing ${first + 1}–${last} of ${filtered.length} units`}
       </p>
-      <ul className="mt-2 divide-y border-y">
+      <ul className="mt-3 grid gap-1">
         {filtered.slice(first, last).map((unit) => (
-          <li key={unit.id} className="flex items-baseline justify-between gap-4 py-2.5">
+          <li
+            key={unit.id}
+            className="flex items-baseline justify-between gap-4 rounded-lg bg-muted px-4 py-3"
+          >
             <Link
               to="/units/$unitId"
               params={{ unitId: unit.id }}
               preload={false}
-              className="font-medium underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
+              className="font-heading text-lg underline decoration-foreground/30 underline-offset-4 transition-[text-decoration-color] duration-150 hover:decoration-foreground"
             >
               {unit.name}
             </Link>
