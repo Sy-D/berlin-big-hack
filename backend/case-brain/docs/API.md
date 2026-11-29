@@ -6,19 +6,29 @@ explains what the routes mean and how they fit together.
 
 ## Running and connecting
 
-| Service       | Port                     | Notes                                                        |
-| ------------- | ------------------------ | ------------------------------------------------------------ |
+| Service       | Port                     | Notes                                                              |
+| ------------- | ------------------------ | ------------------------------------------------------------------ |
 | brain (API)   | 8000                     | `make up` (whole stack) or `make run-brain` at the repository root |
-| Neo4j         | 7474 (HTTP), 7687 (Bolt) | optional; without it the API answers from an in-memory graph |
-| Phoenix       | 6006                     | traces of every agent call                                   |
-| MCP data/tool | 8101, 8102               | used by the agents, not by the web app                       |
+| Neo4j         | 7474 (HTTP), 7687 (Bolt) | optional; without it the API answers from an in-memory graph       |
+| Phoenix       | 6006                     | traces of every agent call                                         |
+| MCP data/tool | 8101, 8102               | used by the agents, not by the web app                             |
 
 All ports bind to 127.0.0.1.
 
 A web app on another origin must be listed in `CORS_ORIGINS` (comma separated, for example
 `CORS_ORIGINS=http://localhost:5173`). With the variable unset, no CORS headers are sent and browsers block
 cross-origin calls. Allowed methods are GET, POST, PUT and DELETE; allowed request headers are `Content-Type`
-and `Authorization`; the speech timing headers `x-tts-*` and `x-audio-ms` are exposed. The API uses no cookies.
+and `Authorization`; the speech timing headers `x-tts-*` and `x-audio-ms` are exposed. CORS sends no credentials.
+
+### Authentication
+
+Every `/api` route needs `Authorization: Bearer $BRAIN_API_TOKEN` (32+ characters; `make env` generates it). Unset
+or short, the API answers 503; a wrong token gets 401. GET and HEAD also accept the token in the `brain_api_token`
+cookie, for EventSource, `<img>` and `<audio>`. The exceptions check their own credential: provider webhooks their
+signature, the media WebSocket a single-use grant, `/api/intake*` and `/api/channels/sparekey/session` the SpareKey
+shared token, and invite, outbound call and call-back-now `VOICE_ADMIN_TOKEN`. A web app calls the brain through a
+server-side proxy that adds the token (the Vite dev proxy under `/brain`); the token never belongs in a browser
+bundle. Details: [`docs/SECURITY.md`](../../../docs/SECURITY.md#case-brain-api-access).
 
 Conversation, speech and call endpoints for UIs (`/api/speech/*`, `/api/channels/*`, `/api/calls/outbound`, the
 `run_id` and `timings` of `/api/ask`) are documented in
@@ -27,20 +37,22 @@ in [`CHANNELS.md`](CHANNELS.md).
 
 Other settings, all read from the environment or `backend/case-brain/.env`:
 
-| Variable                                           | Default                       | Meaning                                                      |
-| -------------------------------------------------- | ----------------------------- | ------------------------------------------------------------ |
-| `GEMINI_API_KEY` / `GOOGLE_API_KEY`                | empty                         | without a key the brain runs its rule-based fallback         |
-| `GEMINI_MODEL`, `GEMINI_FAST_MODEL`                | flash, flash-lite             | the main and the small model                                 |
-| `REASONING`                                        | `balanced`                    | reasoning profile: model and thinking level per agent        |
-| `AGENT_MODELS`                                     | empty                         | per-agent model pins: `planner_agent=...,writer_agent=...`   |
-| `JEV_FAST_CONFIDENCE`, `JEV_FORCE_IPV4`            | 0.85, on                      | Jev fast path threshold; Jev connects over IPv4              |
-| `TAVILY_API_KEY`                                   | empty                         | web search for vendors and opening hours                     |
-| `OPENROUTER_API_KEY`, `JEV_MODEL`, `JEV_TIMEOUT_S` | empty, `typesafe/jev-1.13`, 4 | TypeSafe Jev classifier; local embedding fallback without it |
-| `PHOENIX_COLLECTOR_ENDPOINT`                       | empty                         | tracing off when empty                                       |
+| Variable                                           | Default                        | Meaning                                                      |
+| -------------------------------------------------- | ------------------------------ | ------------------------------------------------------------ |
+| `GEMINI_API_KEY` / `GOOGLE_API_KEY`                | empty                          | without a key the brain runs its rule-based fallback         |
+| `GEMINI_MODEL`, `GEMINI_FAST_MODEL`                | flash, flash-lite              | the main and the small model                                 |
+| `REASONING`                                        | `balanced`                     | reasoning profile: model and thinking level per agent        |
+| `AGENT_MODELS`                                     | empty                          | per-agent model pins: `planner_agent=...,writer_agent=...`   |
+| `JEV_FAST_CONFIDENCE`, `JEV_FORCE_IPV4`            | 0.85, on                       | Jev fast path threshold; Jev connects over IPv4              |
+| `TAVILY_API_KEY`                                   | empty                          | web search for vendors and opening hours                     |
+| `OPENROUTER_API_KEY`, `JEV_MODEL`, `JEV_TIMEOUT_S` | empty, `typesafe/jev-1.13`, 4  | TypeSafe Jev classifier; local embedding fallback without it |
+| `PHOENIX_COLLECTOR_ENDPOINT`                       | empty                          | tracing off when empty                                       |
+| `BRAIN_API_TOKEN`                                  | empty (API answers 503)        | operator token for `/api`; `make env` generates it           |
+| `VOICE_ADMIN_TOKEN`                                | empty (routes answer 503)      | invite, outbound, call-back-now; `make env` copies the token |
 | `ARBIO_DATA_DIR`                                   | `../../../arbio-bbh-2026/data` | the Arbio data pack (not in this repo)                       |
-| `STATE_DIR`                                        | `./.state`                    | event log (SQLite), custom scenarios, eval history           |
-| `SNAPSHOT_AT`                                      | `2026-11-28T10:00:00+01:00`   | the "now" of the data pack                                   |
-| `CORS_ORIGINS`                                     | empty                         | see above                                                    |
+| `STATE_DIR`                                        | `./.state`                     | event log (SQLite), custom scenarios, eval history           |
+| `SNAPSHOT_AT`                                      | `2026-11-28T10:00:00+01:00`    | the "now" of the data pack                                   |
+| `CORS_ORIGINS`                                     | empty                          | see above                                                    |
 
 ## Conventions
 
@@ -66,21 +78,21 @@ Other settings, all read from the environment or `backend/case-brain/.env`:
 
 ## Feature map
 
-| Screen in the web app    | Routes                                                                                 |
-| ------------------------ | -------------------------------------------------------------------------------------- |
-| Guest chat               | `POST /api/ask`, `GET /api/stream`, `GET /api/events?run_id=`, `GET /api/reservations` |
-| Ops questions            | `POST /api/ask` with `role: "operator"`                                                |
-| Ticket board             | `GET /api/tickets`, `POST /api/cases/{id}/action`, `POST /api/cases/{id}/budget`       |
-| Vendor drop-out          | `POST /api/jobs/{job_id}/disruption`                                                   |
+| Screen in the web app    | Routes                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Guest chat               | `POST /api/ask`, `GET /api/stream`, `GET /api/events?run_id=`, `GET /api/reservations`                 |
+| Ops questions            | `POST /api/ask` with `role: "operator"`                                                                |
+| Ticket board             | `GET /api/tickets`, `POST /api/cases/{id}/action`, `POST /api/cases/{id}/budget`                       |
+| Vendor drop-out          | `POST /api/jobs/{job_id}/disruption`                                                                   |
 | Speech and calls         | `/api/speech/stt`, `/api/speech/tts`, `/api/channels/*`, `/api/calls/outbound` (see docs/ENDPOINTS.md) |
-| Case detail              | `GET /api/cases`, `GET /api/cases/{id}/branches`, `/decisions`, `/evolution`           |
-| Knowledge graph          | `GET /api/graph`, `GET /api/graph/node/{id}`, `GET /api/graph/stats`                   |
-| Graph hygiene            | `/api/graph/tag`, `/prune`, `/restore`, `/candidates`, `/prune/auto`, `/janitor`       |
-| Scenarios and evaluation | `/api/scenarios`, `/api/eval/*`                                                        |
-| Graph versions           | `GET /api/versions`, `POST /api/versions`, `POST /api/reset`                           |
-| Run limits               | `GET/PUT /api/guardrails`, `POST /api/guardrails/reset`                                |
-| Traces                   | `GET /api/runs`, `GET /api/events?run_id=`, page `/trace?run=<id>`                     |
-| Health                   | `GET /api/status`                                                                      |
+| Case detail              | `GET /api/cases`, `GET /api/cases/{id}/branches`, `/decisions`, `/evolution`                           |
+| Knowledge graph          | `GET /api/graph`, `GET /api/graph/node/{id}`, `GET /api/graph/stats`                                   |
+| Graph hygiene            | `/api/graph/tag`, `/prune`, `/restore`, `/candidates`, `/prune/auto`, `/janitor`                       |
+| Scenarios and evaluation | `/api/scenarios`, `/api/eval/*`                                                                        |
+| Graph versions           | `GET /api/versions`, `POST /api/versions`, `POST /api/reset`                                           |
+| Run limits               | `GET/PUT /api/guardrails`, `POST /api/guardrails/reset`                                                |
+| Traces                   | `GET /api/runs`, `GET /api/events?run_id=`, page `/trace?run=<id>`                                     |
+| Health                   | `GET /api/status`                                                                                      |
 
 ## Messages
 
@@ -89,15 +101,15 @@ Other settings, all read from the environment or `backend/case-brain/.env`:
 A guest message or an operator question. The call returns when the brain has finished the run (usually 10 to 40
 seconds with the LLM on); watch `/api/stream` to show progress meanwhile.
 
-| Field            | Type                      | Rules                                                    |
-| ---------------- | ------------------------- | -------------------------------------------------------- |
-| `text`           | string                    | 2 to 2000 characters                                     |
-| `role`           | `"guest"` or `"operator"` | default `"guest"`                                        |
-| `reservation_id` | string or null            | required for `guest`; must match the reservation pattern |
-| `budget_eur`     | number or null            | 0 to 10000; sets the ticket budget when a case is opened |
+| Field            | Type                      | Rules                                                                                                                       |
+| ---------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `text`           | string                    | 2 to 2000 characters                                                                                                        |
+| `role`           | `"guest"` or `"operator"` | default `"guest"`                                                                                                           |
+| `reservation_id` | string or null            | required for `guest`; must match the reservation pattern                                                                    |
+| `budget_eur`     | number or null            | 0 to 10000; sets the ticket budget when a case is opened                                                                    |
 | `photo`          | object or null            | guest only: `{"mime": "image/jpeg"\|"image/png"\|"image/webp", "data_b64": "..."}`; at most 5 MB, bytes must match the type |
-| `run_id`         | string or null            | 12 hex; chosen by the client to follow `/api/stream?run_id=` live; reuse → 409 |
-| `channel`        | `"chat"` or `"voice"`     | default `"chat"`; `"voice"`: the reply is spoken on a call that already greeted the guest |
+| `run_id`         | string or null            | 12 hex; chosen by the client to follow `/api/stream?run_id=` live; reuse → 409                                              |
+| `channel`        | `"chat"` or `"voice"`     | default `"chat"`; `"voice"`: the reply is spoken on a call that already greeted the guest                                   |
 
 ```json
 {
@@ -178,12 +190,12 @@ Every case in the active graph version, as case views (see [Case view](#case-vie
 
 ### POST /api/cases/{case_id}/action
 
-| Field    | Type                                         | Rules                                              |
-| -------- | -------------------------------------------- | -------------------------------------------------- |
-| `action` | `approve`, `resolve`, `reopen`, `wait_guest`, `archive` | required                                |
-| `step`   | string or null                               | `approve` only; defaults to the first blocked step |
-| `note`   | string                                       | up to 300 chars                                    |
-| `by`     | person                                       | default `ops`                                      |
+| Field    | Type                                                    | Rules                                              |
+| -------- | ------------------------------------------------------- | -------------------------------------------------- |
+| `action` | `approve`, `resolve`, `reopen`, `wait_guest`, `archive` | required                                           |
+| `step`   | string or null                                          | `approve` only; defaults to the first blocked step |
+| `note`   | string                                                  | up to 300 chars                                    |
+| `by`     | person                                                  | default `ops`                                      |
 
 `approve` runs a step the rules blocked (for example a job over budget) and records a decision with
 `ref_source: "human"`. Returns the updated case view. `409` if there is no blocked step to approve.
@@ -299,51 +311,51 @@ others), then call `/api/ask` with the same `run_id`.
 
 ### Event types
 
-| Type                                                                              | Actor                    | What happened                                                           |
-| --------------------------------------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------- |
-| `message.received`                                                                | guest or operator        | a message arrived (`text`, `reservation_id`)                            |
-| `message.rejected`                                                                | brain                    | input refused before any agent ran                                      |
-| `entity.resolved`                                                                 | resolver                 | reservation, unit, building, property found                             |
-| `memory.loaded`                                                                   | memory                   | earlier chat lines and open cases of this guest loaded                  |
-| `classified`                                                                      | classifier               | case type and urgency guess, with confidence and method                 |
-| `agent.started`, `agent.output`                                                   | `*_agent`                | an agent ran and what it returned                                       |
-| `tool.called`, `tool.result`                                                      | `*_agent`                | a data or web tool call and its result                                  |
-| `usage.recorded`                                                                  | meter                    | one agent call: tokens, cost, `seconds`, `model_seconds`, `tool_seconds`, `llm_calls`, `first_response_ms`, `tokens_per_second` |
-| `case.opened`                                                                     | case_manager             | new case (`case_type`, `priority`, `owner_team`)                        |
-| `case.updated`, `case.linked`                                                     | case_manager             | message added to an open case, another guest linked                     |
-| `scope.widened`                                                                   | case_manager             | the case now covers the building                                        |
-| `case.similar`                                                                    | precedents               | earlier cases that look alike                                           |
-| `case.state`                                                                      | projection               | status after the run                                                    |
-| `detector.fired`                                                                  | `detector:*`             | a rule noticed something (lock battery, overlapping stays, unread mail) |
-| `conflict.detected`                                                               | detector or investigator | two sources disagree                                                    |
-| `fact.recorded`                                                                   | investigator, detectors  | a fact (`predicate`, `value`, `source`, `confidence`)                   |
-| `budget.set`, `budget.checked`, `budget.status`                                   | guards, human            | ticket budget set, money left, run meter                                |
-| `vendor.search`                                                                   | dispatcher               | vendors compared, the one chosen                                        |
-| `step.proposed`                                                                   | planner_agent            | a playbook step with its reason and evidence                            |
-| `guard.passed`, `guard.blocked`                                                   | guards                   | the rules allowed or stopped a step (`reason`)                          |
-| `decision.recorded`                                                               | guards                   | final decision: `step`, `outcome`, `why`, `refs`, `precedents`          |
-| `decision.flagged`                                                                | reviewer, janitor        | a decision whose evidence no longer checks out                          |
-| `step.executed`                                                                   | actuator                 | the step was carried out                                                |
-| `job.created`                                                                     | actuator                 | job booked (`job_id`, `team`, `vendor`, `eta`, `amount_eur`)            |
-| `job.disrupted`                                                                   | human                    | vendor dropped out                                                      |
-| `supervisor.notified`                                                             | actuator                 | supervisor told; `needs_decision` when no replacement fits              |
-| `plan.amended`                                                                    | planner_agent            | plan changed after a disruption                                         |
-| `reply.reviewed`                                                                  | reviewer                 | claims in the reply checked against the evidence                        |
-| `reply.sent`, `answer.sent`                                                       | writer_agent             | reply to the guest, answer to the operator                              |
-| `photo.received`, `photo.unread`                                                  | guest, vision_agent      | a guest photo was stored; no model read it                              |
-| `photo.analysed`                                                                  | vision_agent             | what the photo shows (`PhotoFinding` fields, `related`)                 |
-| `photo.attached`, `photo.matched`                                                 | vision_agent             | photo linked to the case; knowledge entries and jobs it relates to      |
-| `run.completed`                                                                   | brain                    | `duration_ms`, `trace_id`, `mode`                                       |
-| `guardrail.tripped`                                                               | brain                    | a run limit (time, tokens, cost, tool calls) was hit                    |
-| `human.approved`, `case.resolved`, `case.reopened`, `case.waiting`, `case.archived` | human                  | ticket actions; `case.archived` ends the conversation                   |
-| `conversation.turn`                                                               | case_manager             | a status question or closing remark answered from the case, no new plan |
-| `step.skipped`                                                                    | guards                   | a planned step the case already has (safety advice, a live job)         |
-| `graph.tagged`, `graph.pruned`, `graph.restored`                                  | human or janitor         | graph hygiene                                                           |
-| `janitor.started`, `janitor.completed`                                            | janitor                  | a hygiene cycle                                                         |
-| `memory.compacted`                                                                | memory                   | old chat lines summarised                                               |
-| `maintenance.triggered`, `lock.battery`                                           | detectors                | maintenance and lock battery notices                                    |
-| `eval.completed`                                                                  | evaluator                | a golden-set run finished                                               |
-| `graph.version_created`                                                           | ops                      | a new graph version started                                             |
+| Type                                                                                | Actor                    | What happened                                                                                                                   |
+| ----------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `message.received`                                                                  | guest or operator        | a message arrived (`text`, `reservation_id`)                                                                                    |
+| `message.rejected`                                                                  | brain                    | input refused before any agent ran                                                                                              |
+| `entity.resolved`                                                                   | resolver                 | reservation, unit, building, property found                                                                                     |
+| `memory.loaded`                                                                     | memory                   | earlier chat lines and open cases of this guest loaded                                                                          |
+| `classified`                                                                        | classifier               | case type and urgency guess, with confidence and method                                                                         |
+| `agent.started`, `agent.output`                                                     | `*_agent`                | an agent ran and what it returned                                                                                               |
+| `tool.called`, `tool.result`                                                        | `*_agent`                | a data or web tool call and its result                                                                                          |
+| `usage.recorded`                                                                    | meter                    | one agent call: tokens, cost, `seconds`, `model_seconds`, `tool_seconds`, `llm_calls`, `first_response_ms`, `tokens_per_second` |
+| `case.opened`                                                                       | case_manager             | new case (`case_type`, `priority`, `owner_team`)                                                                                |
+| `case.updated`, `case.linked`                                                       | case_manager             | message added to an open case, another guest linked                                                                             |
+| `scope.widened`                                                                     | case_manager             | the case now covers the building                                                                                                |
+| `case.similar`                                                                      | precedents               | earlier cases that look alike                                                                                                   |
+| `case.state`                                                                        | projection               | status after the run                                                                                                            |
+| `detector.fired`                                                                    | `detector:*`             | a rule noticed something (lock battery, overlapping stays, unread mail)                                                         |
+| `conflict.detected`                                                                 | detector or investigator | two sources disagree                                                                                                            |
+| `fact.recorded`                                                                     | investigator, detectors  | a fact (`predicate`, `value`, `source`, `confidence`)                                                                           |
+| `budget.set`, `budget.checked`, `budget.status`                                     | guards, human            | ticket budget set, money left, run meter                                                                                        |
+| `vendor.search`                                                                     | dispatcher               | vendors compared, the one chosen                                                                                                |
+| `step.proposed`                                                                     | planner_agent            | a playbook step with its reason and evidence                                                                                    |
+| `guard.passed`, `guard.blocked`                                                     | guards                   | the rules allowed or stopped a step (`reason`)                                                                                  |
+| `decision.recorded`                                                                 | guards                   | final decision: `step`, `outcome`, `why`, `refs`, `precedents`                                                                  |
+| `decision.flagged`                                                                  | reviewer, janitor        | a decision whose evidence no longer checks out                                                                                  |
+| `step.executed`                                                                     | actuator                 | the step was carried out                                                                                                        |
+| `job.created`                                                                       | actuator                 | job booked (`job_id`, `team`, `vendor`, `eta`, `amount_eur`)                                                                    |
+| `job.disrupted`                                                                     | human                    | vendor dropped out                                                                                                              |
+| `supervisor.notified`                                                               | actuator                 | supervisor told; `needs_decision` when no replacement fits                                                                      |
+| `plan.amended`                                                                      | planner_agent            | plan changed after a disruption                                                                                                 |
+| `reply.reviewed`                                                                    | reviewer                 | claims in the reply checked against the evidence                                                                                |
+| `reply.sent`, `answer.sent`                                                         | writer_agent             | reply to the guest, answer to the operator                                                                                      |
+| `photo.received`, `photo.unread`                                                    | guest, vision_agent      | a guest photo was stored; no model read it                                                                                      |
+| `photo.analysed`                                                                    | vision_agent             | what the photo shows (`PhotoFinding` fields, `related`)                                                                         |
+| `photo.attached`, `photo.matched`                                                   | vision_agent             | photo linked to the case; knowledge entries and jobs it relates to                                                              |
+| `run.completed`                                                                     | brain                    | `duration_ms`, `trace_id`, `mode`                                                                                               |
+| `guardrail.tripped`                                                                 | brain                    | a run limit (time, tokens, cost, tool calls) was hit                                                                            |
+| `human.approved`, `case.resolved`, `case.reopened`, `case.waiting`, `case.archived` | human                    | ticket actions; `case.archived` ends the conversation                                                                           |
+| `conversation.turn`                                                                 | case_manager             | a status question or closing remark answered from the case, no new plan                                                         |
+| `step.skipped`                                                                      | guards                   | a planned step the case already has (safety advice, a live job)                                                                 |
+| `graph.tagged`, `graph.pruned`, `graph.restored`                                    | human or janitor         | graph hygiene                                                                                                                   |
+| `janitor.started`, `janitor.completed`                                              | janitor                  | a hygiene cycle                                                                                                                 |
+| `memory.compacted`                                                                  | memory                   | old chat lines summarised                                                                                                       |
+| `maintenance.triggered`, `lock.battery`                                             | detectors                | maintenance and lock battery notices                                                                                            |
+| `eval.completed`                                                                    | evaluator                | a golden-set run finished                                                                                                       |
+| `graph.version_created`                                                             | ops                      | a new graph version started                                                                                                     |
 
 Payload values from the model are strings or lists; treat numbers in payloads as possibly stringified.
 
@@ -501,15 +513,15 @@ its checks, score and latency. `GET /api/eval/golden` returns the golden scenari
 Latency, throughput and cost of the last `runs` completed runs (1 to 1000), optionally of one profile. Built from the
 event log, so it survives restarts.
 
-| Key | Content |
-| --- | --- |
-| `active` | the active profile, as in `/api/status` |
-| `runs`, `run_seconds`, `by_mode`, `by_reasoning` | run count and `{count, mean, p50, p95, max}` of the run time |
-| `stages` | the same summary per pipeline stage (`classify`, `triage`, `investigate`, `plan`, `reply`, ...), slowest first |
-| `agents` | per agent and model: `calls`, `llm_calls`, `latency`, `model_seconds`, `tool_seconds`, `first_response_ms`, `tokens_per_second`, token counts, `tokens_per_call`, `cost_usd` |
-| `cost_usd` | `{total, per_run}` |
-| `triage` | how often triage ran on the model, took the Jev fast path, or fell back |
-| `guardrails_tripped` | count per agent or limit |
+| Key                                              | Content                                                                                                                                                                      |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `active`                                         | the active profile, as in `/api/status`                                                                                                                                      |
+| `runs`, `run_seconds`, `by_mode`, `by_reasoning` | run count and `{count, mean, p50, p95, max}` of the run time                                                                                                                 |
+| `stages`                                         | the same summary per pipeline stage (`classify`, `triage`, `investigate`, `plan`, `reply`, ...), slowest first                                                               |
+| `agents`                                         | per agent and model: `calls`, `llm_calls`, `latency`, `model_seconds`, `tool_seconds`, `first_response_ms`, `tokens_per_second`, token counts, `tokens_per_call`, `cost_usd` |
+| `cost_usd`                                       | `{total, per_run}`                                                                                                                                                           |
+| `triage`                                         | how often triage ran on the model, took the Jev fast path, or fell back                                                                                                      |
+| `guardrails_tripped`                             | count per agent or limit                                                                                                                                                     |
 
 ## Case view
 

@@ -44,7 +44,7 @@ def _app(monkeypatch, api_token: str = API_TOKEN, admin_token: str = ADMIN_TOKEN
     app.state.voice = load_voice_settings()
     app.state.channels = build_registry(app.state.voice)
     app.state.speech_enabled = False
-    return TestClient(app)
+    return TestClient(app, raise_server_exceptions=False)  # an ungated handler without state is a 500, not a crash
 
 
 def _bearer(token: str) -> dict[str, str]:

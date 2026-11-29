@@ -25,6 +25,20 @@
 		request_body {
 			max_size 8MB
 		}
+		# The web app's Hausmeister view reads tickets from the case brain. Only that API is forwarded. Caddy adds
+		# the brain's operator token from its environment (/etc/caddy/brain.env, never in the repo) and answers 503
+		# while it is unset. Everything else under /brain, the event stream included, stays closed.
+		@hausmeister path /brain/api/hausmeister /brain/api/hausmeister/*
+		handle @hausmeister {
+			@brain_off expression `{env.BRAIN_API_TOKEN} == ""`
+			respond @brain_off "Case brain not configured" 503
+			uri strip_prefix /brain
+			reverse_proxy {$BRAIN_UPSTREAM:127.0.0.1:18000} {
+				header_up Authorization "Bearer {env.BRAIN_API_TOKEN}"
+			}
+		}
+		@brain path /brain /brain/*
+		respond @brain "Not found" 404
 		reverse_proxy 127.0.0.1:18080 {
 			trusted_proxies 130.211.0.0/22 35.191.0.0/16
 		}

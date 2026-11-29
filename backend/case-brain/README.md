@@ -29,7 +29,7 @@ Requirements: Python 3.12, [uv](https://docs.astral.sh/uv/), and the Arbio data 
 ```bash
 cd backend/case-brain
 make setup                      # uv sync
-make env                        # .env from the example; all keys are optional
+make env                        # .env from the example, local secrets and API tokens; model keys are optional
 make test                       # 106 tests, no keys, no containers
 make run                        # API and dashboard on http://localhost:8000 (in-memory graph, no models)
 make dev                        # same with hot reload and the keys from .env (needs Neo4j, or GRAPH_ENABLED=0)
