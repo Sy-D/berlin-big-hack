@@ -113,7 +113,6 @@ export function GuestPage() {
         <Link to="/" className={styles.brand}>
           SpareKey
         </Link>
-        <span className={styles.tag}>Demo building, Torstrasse 112</span>
       </header>
 
       <main>

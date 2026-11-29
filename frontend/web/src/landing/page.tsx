@@ -42,8 +42,11 @@ function litBy(turns: readonly Turn[]): Lit {
 }
 
 // Staff log in through the Poppy staff app on its own origin; without it configured there is no link.
-const poppyUrl = import.meta.env.VITE_PUBLIC_POPPY_URL?.replace(/\/+$/, "");
-const staffLogin = poppyUrl ? `${poppyUrl}/sparekey-staff.html` : null;
+const poppyUrl = (import.meta.env.VITE_PUBLIC_POPPY_URL ?? "http://localhost:3100").replace(
+  /\/+$/,
+  "",
+);
+const staffLogin = `${poppyUrl}/sparekey-staff.html`;
 
 /** Split view: the building on one side, the chat on the other. Parts marked in the model travel with the message. */
 export function LandingSplitPage() {
@@ -172,7 +175,6 @@ export function LandingSplitPage() {
     <div className={styles.page} data-full={full || undefined}>
       <header className={styles.topBar}>
         <h1 className={styles.brand}>SpareKey</h1>
-        <span className={styles.demoTag}>Demo building, Torstrasse 112</span>
         <Link className={styles.barLink} to="/proto/explore">
           Explore
         </Link>

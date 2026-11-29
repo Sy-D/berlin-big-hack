@@ -159,7 +159,7 @@ export function Story() {
           step="two-reports"
           title="Two cold showers, one building ticket"
           still={{
-            src: "/landing/building-riser.png",
+            src: "/landing/building-riser.webp",
             alt: "Units 4 and 7 lit along the shared hot-water riser",
           }}
           immersive={immersive}
