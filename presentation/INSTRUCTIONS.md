@@ -23,13 +23,14 @@ For teammates and for coding agents. Read `CONTEXT.md` first (what we may claim)
 3. Update `SCRIPT.md` (row, timing) so the budgets still add up to 120 s.
 4. Check every slide at 1920 × 1080 and at 1440 × 900 (the stage scales; nothing may overflow the right edge).
 
-## Design rules (same system as `design/` and the studio mockup)
+## Design rules (the Arbio brand, `frontend/shared-tokens/arbio.css`)
 
-- Dark stage, SpareKey violet `#8B5CF6` and lime `#C6F432` from the logo; Arbio lime `#DDF299` only for guest-world
-  accents. Colour means state: violet = SpareKey/Poppy acted, red = needs a human, amber = waiting, blue = a team is
-  working, green = done/live.
-- Fonts: Space Grotesk (headlines), DM Sans (text), JetBrains Mono (labels, URLs). No emoji, no stock images.
-- One headline per slide with the key phrase in violet; at most 4 bullets; one claim per bullet.
+- Light stage: ink `#121212` on white, filled grey cards `#F3F3F3` (no borders, no shadows), muted text `#666666`.
+  Arbio lime `#DDF299` only as a fill behind ink text (tags, highlights, active state), never as text. Colour means
+  state: violet `#7C3AED` = SpareKey/Poppy acted, red = needs a human, amber = waiting, blue = a team is working,
+  green = done/live.
+- Fonts: Inter Tight 400 (headlines), Inter (text), Geist Mono (tags, numbers, labels, URLs). No emoji, no stock images.
+- One headline per slide with the key phrase on a lime highlight; at most 4 bullets; one claim per bullet.
 - Every slide shows something running. If a screen is not ready, use a screenshot in `shots/`, never a fake mock.
 
 ## Writing rules (from `AGENTS.md`)
