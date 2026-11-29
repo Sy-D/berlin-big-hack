@@ -380,6 +380,34 @@ test("replacing a TOTP or password requires the old factor and invalidates prior
   for (const cookie of [full, other, pending])
     expect((await protectedRoute(cookie)).status).toBe(401);
 });
+test("phone enrollment with a wrong authenticator code reports invalid_factor", async () => {
+  const full = sessionCookie(await post("/auth/verify/backup", { code: backup }, await login()));
+  const data = { phone, channel: "sms" };
+  const id = await challengeId(await post("/auth/enroll/phone", data, full));
+  const oldCode = ((Number(await otp.totp()) + 1) % 1_000_000).toString().padStart(6, "0");
+  const res = await post(
+    "/auth/enroll/phone/confirm",
+    { ...data, id, code: "123456", oldCode },
+    full,
+  );
+  expect(res.status).toBe(401);
+  expect(await res.json()).toEqual({ error: "invalid_factor" });
+  expect(checks).toBe(0);
+});
+test("seeding rolls the account back when the enrollment kit cannot be delivered", async () => {
+  const userEmail = randomUUID() + "@example.test";
+  const seeding = staffAuth(db, origin, secret, async () => false).seed(
+    userEmail,
+    password,
+    async () => {
+      throw new Error("disk full");
+    },
+  );
+  await expect(seeding).rejects.toThrow("disk full");
+  expect(
+    await db.query.user.findFirst({ where: eq(schema.user.email, userEmail) }),
+  ).toBeUndefined();
+});
 test("an expired phone enrollment tells its own session to request a new code", async () => {
   const userEmail = randomUUID() + "@example.test";
   const kit = await staffAuth(db, origin, secret, async () => false).seed(userEmail, password);
