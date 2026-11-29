@@ -1,0 +1,484 @@
+/* The zoom explorer. All styling lives here: the production CSP allows no inline styles, so positions that change at
+   runtime move through CSSOM (MapLibre markers, the pointer card). */
+
+.page {
+  /* Theme tokens from base.css only, so the brand palette applies here too. */
+  --ink: var(--foreground);
+  --ink-2: var(--muted-foreground);
+  --surface: var(--background);
+  --grey-1: var(--muted);
+  --grey-2: var(--border);
+  --line: var(--border);
+  --here: var(--accent);
+  --here-ink: var(--accent-foreground);
+  --alert: var(--destructive);
+  --focus: var(--ring);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow:
+    0 1px 2px color-mix(in oklch, var(--foreground) 8%, transparent),
+    0 8px 24px -8px color-mix(in oklch, var(--foreground) 18%, transparent);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100svh;
+  overflow: hidden;
+  background: var(--grey-1);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+.page :is(button, a, [role="button"]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Top bar: brand and the breadcrumb of zoom levels */
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.brand {
+  flex: none;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.crumbs {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.crumbs ol {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.crumbs li {
+  display: flex;
+  align-items: center;
+}
+
+.crumbs li + li::before {
+  content: "/";
+  padding: 0 0.25rem;
+  color: var(--ink-2);
+}
+
+.crumb,
+.crumbHere {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+}
+
+.crumb {
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .crumb:hover {
+    background: var(--grey-1);
+    color: var(--ink);
+  }
+
+  .choice:hover {
+    border-color: var(--ink);
+  }
+
+  .zoomButton:enabled:hover {
+    background: var(--grey-1);
+  }
+
+  .cityPin:hover,
+  .buildingPin:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.crumbHere {
+  background: var(--here);
+  color: var(--here-ink);
+  font-weight: 600;
+}
+
+/* The stage: three layers stacked, crossfaded with a scale so each change reads as one camera move */
+
+.stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  transition:
+    opacity 0.5s var(--ease),
+    transform 0.9s var(--ease),
+    visibility 0s;
+}
+
+.layer[data-shown="false"] {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.45s var(--ease),
+    transform 0.9s var(--ease),
+    visibility 0s 0.9s;
+}
+
+/* A layer we zoomed out of shrinks into the distance; one we zoomed past grows past the camera. */
+.layer[data-away="deeper"] {
+  transform: scale(0.55);
+}
+
+.layer[data-away="shallower"] {
+  transform: scale(1.5);
+}
+
+.stage[data-level="building"] .scene[data-shown="true"] {
+  transition-delay: 0.35s, 0s, 0s;
+}
+
+.scene {
+  touch-action: none;
+  background: linear-gradient(180deg, var(--surface) 0%, var(--grey-1) 100%);
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.map {
+  background: var(--grey-1);
+}
+
+/* maplibre-gl.css makes the container position: relative, so size it rather than pin its edges. */
+.mapCanvas {
+  width: 100%;
+  height: 100%;
+}
+
+.attribution {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0.75rem;
+  z-index: 2;
+  margin: 0;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  background: color-mix(in oklch, var(--surface) 85%, transparent);
+  color: var(--ink-2);
+  font-size: 0.6875rem;
+}
+
+.attribution a {
+  color: inherit;
+}
+
+/* Pins on the map. MapLibre positions the marker element; the button inside carries the look. */
+
+.cityPin,
+.buildingPin {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.15s var(--ease);
+}
+
+.cityPin {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* On the globe a city is a dot with its name beside it, left or right, so close cities stay apart. */
+.cityPin {
+  min-height: 1.75rem;
+  padding: 0 0.625rem 0 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.cityPin[data-side="left"] {
+  flex-direction: row-reverse;
+  padding: 0 0.5rem 0 0.625rem;
+}
+
+.cityPin::before {
+  content: "";
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--primary-foreground);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.count {
+  padding: 0 0.3125rem;
+  border-radius: 999px;
+  background: var(--primary-foreground);
+  color: var(--primary);
+  font-size: 0.6875rem;
+  line-height: 1.125rem;
+}
+
+.buildingPin {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.buildingPin::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+.buildingPin[data-alert]::before {
+  background: var(--alert);
+}
+
+.cityPin:active,
+.buildingPin:active,
+.cityPin[data-pressed],
+.buildingPin[data-pressed] {
+  transform: scale(0.97);
+}
+
+/* Hover cards */
+
+.card {
+  display: grid;
+  gap: 0.125rem;
+  width: 14rem;
+}
+
+.card p {
+  margin: 0;
+}
+
+.cardTitle {
+  font-weight: 600;
+}
+
+.cardMeta {
+  color: var(--ink-2);
+}
+
+.cardMeta[data-alert] {
+  color: var(--alert);
+}
+
+/* The card that follows the mouse over the building */
+
+.pointerCard {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  display: grid;
+  margin: 0;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.5rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 0.8125rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.pointerCard[data-visible] {
+  opacity: 1;
+}
+
+.pointerCard span {
+  color: var(--ink-2);
+}
+
+/* Tray with the level's choices, and the zoom buttons */
+
+.tray {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  z-index: 4;
+  max-width: min(21rem, calc(100% - 6.5rem));
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.75rem;
+  background: color-mix(in oklch, var(--surface) 94%, transparent);
+  box-shadow: var(--shadow);
+}
+
+.trayTitle {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.trayKind {
+  margin-left: 0.375rem;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.hint,
+.about {
+  margin: 0.125rem 0 0;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  text-wrap: pretty;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0.625rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choice {
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--grey-2);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.choice[data-selected] {
+  border-color: var(--ink);
+  background: var(--here);
+  color: var(--here-ink);
+  font-weight: 600;
+}
+
+.zoom {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 4;
+  display: grid;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.stage:is([data-level="globe"], [data-level="city"]) .zoom {
+  bottom: 2.25rem;
+}
+
+.zoomButton {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.zoomButton + .zoomButton {
+  border-top: 1px solid var(--grey-2);
+}
+
+.zoomButton:disabled {
+  color: color-mix(in oklch, var(--ink-2) 55%, transparent);
+  cursor: default;
+}
+
+@media (max-width: 40rem) {
+  .bar {
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  /* The trail scrolls to its end; a soft edge shows there is more on the left. */
+  .crumbs {
+    mask-image: linear-gradient(to right, transparent, #000 1rem);
+  }
+
+  .tray {
+    top: auto;
+    right: 4.5rem;
+    bottom: 0.75rem;
+    left: 0.75rem;
+    max-width: none;
+  }
+
+  .stage:is([data-level="globe"], [data-level="city"]) .tray {
+    bottom: 2.25rem;
+  }
+
+  .zoom {
+    right: 0.75rem;
+    bottom: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer,
+  .layer[data-shown="false"],
+  .stage[data-level="building"] .scene[data-shown="true"],
+  .cityPin,
+  .buildingPin,
+  .pointerCard {
+    transition: none;
+  }
+
+  .layer[data-away] {
+    transform: none;
+  }
+}

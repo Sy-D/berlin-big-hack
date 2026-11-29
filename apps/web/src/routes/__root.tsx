@@ -21,9 +21,9 @@ const navLink = buttonVariants({
 });
 
 function Shell() {
-  // The landing page brings its own full-bleed layout and landmarks.
+  // The landing page and the zoom explorer bring their own full-bleed layout and landmarks.
   const bare = useLocation({
-    select: (location) => location.pathname === "/",
+    select: (location) => location.pathname === "/" || location.pathname === "/proto/explore",
   });
   if (bare) {
     return (
