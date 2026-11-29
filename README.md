@@ -29,9 +29,10 @@ Start the API and the web app together from the repository root:
 bun run dev
 ```
 
-`scripts/dev.ts` runs the API in watch mode and the Vite dev server. Vite forwards `/api`,
-`/auth`, `/guest`, `/ops` and `/tech` (including WebSockets) to the API on `PORT`
-(default 3000). Ctrl+C stops both.
+`scripts/dev.ts` runs the API in watch mode and the Vite dev server. Vite forwards `/api` and
+`/auth` (including WebSockets) to the API on `PORT` (default 3000) and sends `AUTH_ORIGIN` as the
+Origin header, so the API's origin check accepts requests from the http dev server. This applies
+to local development only. Ctrl+C stops both.
 
 The example environment binds the API to `127.0.0.1:3000`. Send the configured
 `AUTH_ORIGIN` in the Origin header on API POST requests. Browser auth requires an HTTPS
