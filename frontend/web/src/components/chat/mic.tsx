@@ -1,5 +1,6 @@
 import { Mic as MicIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useMicrophone, VoiceRing } from "voice-ring";
 import styles from "./prompt-input.module.css";
 
 /** The field's maxLength (prompt-input.tsx). */
@@ -49,13 +50,26 @@ interface MicProps {
   readonly value: string;
   readonly onText: (text: string) => void;
   readonly onListeningChange: (listening: boolean) => void;
+  /** A spoken message is being answered: the ring stays up and shows that SpareKey is working. */
+  readonly processing?: boolean | undefined;
 }
 
-export function Mic({ value, onText, onListeningChange }: MicProps) {
+export function Mic({ value, onText, onListeningChange, processing = false }: MicProps) {
   const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
   const [state, setState] = useState<MicState>(Recognition ? "ready" : "unsupported");
   const session = useRef<SpeechRecognitionSession | null>(null);
   const timer = useRef(0);
+  // A second capture of the same microphone, only to draw the ring. Dictation never waits for it: without it (denied,
+  // no Web Audio) the ring still shows, at rest.
+  const mic = useMicrophone();
+  const listening = state === "listening";
+
+  // The capture can arrive after dictation already ended (a slow permission prompt): stop it then, so the browser's
+  // microphone indicator never stays on.
+  const { stream, stop: stopCapture } = mic;
+  useEffect(() => {
+    if (!listening && stream) stopCapture();
+  }, [listening, stream, stopCapture]);
 
   useEffect(() => {
     return () => {
@@ -67,6 +81,7 @@ export function Mic({ value, onText, onListeningChange }: MicProps) {
   function finish(next: MicState) {
     clearTimeout(timer.current);
     session.current = null;
+    mic.stop();
     setState(next);
     onListeningChange(false);
   }
@@ -118,31 +133,47 @@ export function Mic({ value, onText, onListeningChange }: MicProps) {
     }
     setState("listening");
     onListeningChange(true);
+    // Started inside the click, so Safari lets the audio context run.
+    void mic.start();
     timer.current = window.setTimeout(stop, LIMIT_MS);
   }
 
   const unavailable = state === "unsupported" || state === "blocked";
+  const ring = listening ? "listening" : processing ? "processing" : null;
   return (
-    <button
-      type="button"
-      className={styles.mic}
-      data-state={state}
-      aria-label={LABELS[state]}
-      title={unavailable ? LABELS[state] : undefined}
-      aria-pressed={unavailable ? undefined : state === "listening"}
-      aria-disabled={unavailable || undefined}
-      onClick={() => {
-        if (unavailable) {
-          return;
-        }
-        if (state === "listening") {
-          stop();
-        } else {
-          start();
-        }
-      }}
-    >
-      <MicIcon size={20} strokeWidth={1.8} aria-hidden="true" />
-    </button>
+    <>
+      {ring ? (
+        <span className={styles.voiceRing} data-testid="voice-ring" data-state={ring}>
+          <VoiceRing
+            size={240}
+            state={ring}
+            stream={listening ? mic.stream : null}
+            theme="light"
+            aria-hidden="true"
+          />
+        </span>
+      ) : null}
+      <button
+        type="button"
+        className={styles.mic}
+        data-state={state}
+        aria-label={LABELS[state]}
+        title={unavailable ? LABELS[state] : undefined}
+        aria-pressed={unavailable ? undefined : listening}
+        aria-disabled={unavailable || undefined}
+        onClick={() => {
+          if (unavailable) {
+            return;
+          }
+          if (listening) {
+            stop();
+          } else {
+            start();
+          }
+        }}
+      >
+        <MicIcon size={20} strokeWidth={1.8} aria-hidden="true" />
+      </button>
+    </>
   );
 }

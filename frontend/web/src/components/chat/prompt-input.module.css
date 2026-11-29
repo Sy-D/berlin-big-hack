@@ -209,6 +209,33 @@
   }
 }
 
+/* The voice ring floats above the field while the guest speaks and while a spoken message is answered. It never
+   takes space, so the layout does not move, and it lets clicks through. */
+.voiceRing {
+  position: absolute;
+  bottom: calc(100% + 1rem);
+  left: 50%;
+  translate: -50% 0;
+  pointer-events: none;
+  user-select: none;
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity 200ms var(--arbio-ease-out),
+    scale 200ms var(--arbio-ease-out);
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voiceRing {
+    transition: none;
+  }
+}
+
 .searchClear {
   width: 44px;
   height: 44px;
