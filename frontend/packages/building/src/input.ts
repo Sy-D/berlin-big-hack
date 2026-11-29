@@ -4,7 +4,7 @@ const maxFloors = 8;
 const maxUnitsPerFloor = 6;
 const maxUnits = maxFloors * maxUnitsPerFloor;
 const id = z.string().min(1).max(128);
-/** The unit templates the web app draws (apps/web/public/models/textured). */
+/** The unit templates the web app draws (frontend/web/public/models/textured). */
 export const TEMPLATE_IDS = ["apartment", "studio", "two_room"] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 const unitSchema = z.strictObject({
