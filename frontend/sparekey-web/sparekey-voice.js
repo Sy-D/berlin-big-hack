@@ -1,6 +1,9 @@
 (() => {
   let enabled = false;
-  let recording, playback, pending = false;
+  let recording, playback, pending = false, level = 0;
+  // Tells the voice ring what the voice is doing: listening, processing, speaking or idle.
+  const voiceEvent = 'gradium-voice';
+  const signal = (state) => document.dispatchEvent(new CustomEvent(voiceEvent, { detail: state }));
   const languages = new Set(['en', 'de', 'es', 'fr', 'pt', 'auto']);
 
   function encodeWav(chunks, rate) {
@@ -35,10 +38,13 @@
     turn.source.disconnect();
     turn.stream.getTracks().forEach(track => track.stop());
     void turn.context.close().catch(() => {});
+    level = 0;
     if (!transcribe || !turn.heard) {
+      signal('idle');
       turn.resolve('');
       return;
     }
+    signal('processing');
     turn.onPartial?.('Transcribing…');
     try {
       const audio = encodeWav(turn.chunks, turn.context.sampleRate);
@@ -50,7 +56,7 @@
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Voice transcription failed.');
       turn.resolve(data.text || '');
-    } catch (error) { turn.reject(error); }
+    } catch (error) { signal('idle'); turn.reject(error); }
   }
 
   async function listen({ language = 'en', onPartial } = {}) {
@@ -77,13 +83,16 @@
           turn.chunks.push(new Float32Array(samples));
           let energy = 0;
           for (let i = 0; i < samples.length; i += 4) energy += samples[i] * samples[i];
-          if (Math.sqrt(4 * energy / samples.length) >= 0.012) {
+          const loudness = Math.sqrt(4 * energy / samples.length);
+          level = Math.min(1, loudness * 9);
+          if (loudness >= 0.012) {
             turn.heard = true;
             turn.lastSpeech = performance.now();
           }
           if (turn.heard && performance.now() - turn.lastSpeech > 850) void finishListening();
         };
         turn.timer = setTimeout(() => void finishListening(), 18000);
+        signal('listening');
         onPartial?.('Listening… pause when you finish.');
       });
     } catch (error) {
@@ -99,6 +108,7 @@
     playback.controller.abort();
     playback.end?.();
     playback = null;
+    signal('idle');
   }
 
   async function speak(text) {
@@ -113,6 +123,7 @@
     stopSpeaking();
     const turn = { controller: new AbortController() };
     playback = turn;
+    signal('processing');
     try {
       for (const chunk of parts) {
         const response = await fetch('/api/sparekey-public/voice/tts', {
@@ -124,6 +135,7 @@
         try {
           if (playback !== turn) break;
           turn.audio = new Audio(url);
+          signal('speaking');
           await new Promise((resolve, reject) => {
             turn.end = resolve;
             turn.audio.onended = resolve;
@@ -134,12 +146,19 @@
       }
     } catch (error) {
       if (!turn.controller.signal.aborted) throw error;
-    } finally { if (playback === turn) playback = null; }
+    } finally {
+      if (playback === turn) {
+        playback = null;
+        signal('idle');
+      }
+    }
   }
 
   window.GradiumVoice = {
     async init(status) { enabled = Boolean(status.gradium?.enabled || status.voice); },
     isEnabled: () => enabled, speak, listen, stopSpeaking,
+    level: () => level,
+    settle: () => { if (!recording && !playback && !pending) signal('idle'); },
     stopListening: () => void finishListening(),
     cancelListening: () => void finishListening(false)
   };

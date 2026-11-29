@@ -1,10 +1,14 @@
 import { advance, blankDraft, quickIntent } from './sparekey-dialogue.js';
 import { guestFollowup } from './sparekey-guest-feedback.js';
 import { classifyIntent } from './sparekey-intent.js';
+import { mountVoiceRing } from './sparekey-voice-ring.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { voice: false, recording: null, photo: null, latest: null };
 let toastTimer, playback, voiceRequest, scrollFrame, pendingMic = false, voiceEpoch = 0;
+let micLevel = 0;
+const ring = mountVoiceRing($('voiceRing'), () => micLevel);
+const RING_STATE = { ready: 'idle', working: 'processing', listening: 'listening', speaking: 'speaking' };
 let handsFree = false, busy = false, draft = blankDraft(), caseCursor = '', caseReference = '', pollingCase = false;
 const safe = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const STATUS = { waiting: 'waiting for the team', progress: 'in progress', done: 'complete' };
@@ -21,6 +25,7 @@ function bubble(text, who) {
 }
 function setVoiceStage(stage, title) {
   $('talkButton').dataset.voice = stage;
+  ring.setState(RING_STATE[stage]);
   $('voiceTitle').textContent = title;
 }
 function stopPlayback() {
@@ -266,6 +271,7 @@ async function startRecording(epoch = voiceEpoch) {
     processor.onaudioprocess = event => {
       const data=event.inputBuffer.getChannelData(0); r.chunks.push(new Float32Array(data));
       let energy=0; for(let i=0;i<data.length;i+=4) energy+=data[i]*data[i];
+      micLevel=Math.min(1,Math.sqrt(4*energy/data.length)*9);
       if(Math.sqrt(4*energy/data.length)>0.014){r.heard=true;r.lastSound=performance.now();}
       if(r.heard && performance.now()-r.lastSound>700) void stopRecording();
     };
