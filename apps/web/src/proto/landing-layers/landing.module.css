@@ -1,0 +1,166 @@
+/* Route-scoped styles for /proto/landing-layers. Tailwind handles layout; this file holds the
+   tokens and the scroll and pointer math, which read better as plain CSS. */
+
+.landing {
+  --paper: oklch(0.982 0.006 80);
+  --card: oklch(0.997 0.002 80);
+  --ink: oklch(0.23 0.015 55);
+  --ink-2: oklch(0.46 0.015 55);
+  --line: oklch(0.23 0.015 55 / 0.1);
+  --wash: oklch(0.952 0.008 75);
+  --dot: oklch(0.23 0.015 55 / 0.2);
+  --heat: oklch(0.78 0.14 62);
+  --heat-ink: oklch(0.47 0.12 45);
+  --heat-wash: oklch(0.955 0.03 72);
+  --sky: oklch(0.925 0.028 232);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  font-optical-sizing: auto;
+}
+
+.landing [id] {
+  scroll-margin-top: 1.5rem;
+}
+
+.sky {
+  background: linear-gradient(180deg, var(--sky) 0%, var(--paper) 88%);
+}
+
+/* Hero depth layers. --hero is scroll progress through the hero (0–1); --mx and --my are the
+   pointer offset from the centre (-1–1). Far layers lag the page, near layers lead it. */
+.hero {
+  --hero: 0;
+  --mx: 0;
+  --my: 0;
+}
+
+.heroLayer {
+  transform: translate3d(
+    calc(var(--mx) * var(--depth) * 18px),
+    calc(var(--hero) * var(--depth) * -260px + var(--my) * var(--depth) * 12px),
+    0
+  );
+  will-change: transform;
+}
+
+/* Phones get the still composition: on a narrow panel the near layers would scroll out of frame. */
+@media (width < 48rem) {
+  .heroLayer {
+    transform: none;
+    will-change: auto;
+  }
+}
+
+.heroLayer[data-depth="map"] {
+  --depth: -0.5;
+}
+.heroLayer[data-depth="building"] {
+  --depth: -0.2;
+}
+.heroLayer[data-depth="apartment"] {
+  --depth: 0.15;
+}
+.heroLayer[data-depth="cards"] {
+  --depth: 0.6;
+}
+
+/* A painted canvas replaces its still. The crossfade is a state change, not an entrance. */
+.sceneStill,
+.sceneCanvas {
+  transition: opacity 300ms var(--ease-out);
+}
+.sceneCanvas {
+  opacity: 0;
+}
+[data-painted="true"] > .sceneCanvas {
+  opacity: 1;
+}
+[data-painted="true"] > .sceneStill {
+  opacity: 0;
+}
+
+/* Story: --p is scroll progress through the pinned section (0–1), four steps of 0.25 each.
+   Every value below is a pure function of --p, so scrolling back plays it backwards. */
+.story {
+  --p: 0;
+}
+
+.storyRail {
+  transform: scaleY(var(--p));
+  transform-origin: top;
+}
+
+.storyMap {
+  opacity: clamp(0, (0.25 - var(--p)) * 12, 1);
+  transform: scale(calc(1 + var(--p) * 2.4));
+  transform-origin: 58% 33%;
+}
+
+.storyBuilding {
+  opacity: min(clamp(0, (var(--p) - 0.17) * 12, 1), clamp(0, (0.76 - var(--p)) * 12, 1));
+  transform: scale(calc(1.12 - 0.12 * clamp(0, (var(--p) - 0.17) * 5, 1)));
+}
+
+.storyFault {
+  opacity: clamp(0, (var(--p) - 0.74) * 12, 1);
+  transform: scale(calc(0.94 + 0.06 * clamp(0, (var(--p) - 0.74) * 5, 1)));
+}
+
+.storyFirst {
+  opacity: min(clamp(0, (var(--p) - 0.28) * 14, 1), clamp(0, (0.55 - var(--p)) * 14, 1));
+}
+.storySecond {
+  opacity: min(clamp(0, (var(--p) - 0.5) * 14, 1), clamp(0, (0.76 - var(--p)) * 14, 1));
+}
+.storyScopeUnit {
+  opacity: min(clamp(0, (var(--p) - 0.3) * 14, 1), clamp(0, (0.57 - var(--p)) * 20, 1));
+}
+.storyScopeWide {
+  opacity: min(clamp(0, (var(--p) - 0.57) * 20, 1), clamp(0, (0.76 - var(--p)) * 14, 1));
+}
+.storyTechnician {
+  opacity: clamp(0, (var(--p) - 0.8) * 12, 1);
+  transform: translateY(calc(16px * (1 - clamp(0, (var(--p) - 0.8) * 12, 1))));
+}
+
+/* Product moments rise with the scroll position where the browser supports scroll timelines. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .momentCard {
+      animation: momentRise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 35%;
+    }
+  }
+}
+
+/* Transform only: text keeps full contrast at every scroll position. */
+@keyframes momentRise {
+  from {
+    transform: translateY(48px) scale(0.97);
+  }
+}
+
+.press {
+  transition: scale 150ms var(--ease-out);
+}
+.press:active {
+  scale: 0.96;
+}
+
+/* Reduced motion: the hero stays still, and the story snaps --p to each step's frame (see page.tsx),
+   so the story layers above cut between static frames instead of moving. */
+@media (prefers-reduced-motion: reduce) {
+  .heroLayer {
+    transform: none;
+    will-change: auto;
+  }
+  .sceneStill,
+  .sceneCanvas,
+  .press {
+    transition: none;
+  }
+}
