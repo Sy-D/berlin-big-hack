@@ -22,14 +22,14 @@ async function setup(brain) {
 const guestUpdates = (db) => db.prepare("SELECT body FROM sparekey_updates WHERE audience='guest' ORDER BY created_at, rowid").all();
 
 test('a guest report reaches the brain and its progress lands under the ticket once', async () => {
-  let milestones = [{ id: 'brain-1', body: 'SpareKey\'s case brain opened your case.' }];
+  let milestones = [{ id: 'brain-1', body: 'Poppy opened a case and passed it to the team.' }];
   const { db, calls, intake } = await setup((url) => url.endsWith('/api/intake')
     ? { matched: true, case_id: 'case-abc123', answer: 'On it', unit: 'Loft 31' }
     : { status: 'in_progress', milestones });
   await intake.forward('i-1', 'LST-7304', 'Anna', 'Heating broken');
   assert.deepEqual(calls[0].body, { property_code: 'LST-7304', guest_name: 'Anna', text: 'Heating broken' });
   assert.equal(calls[0].auth, `Bearer ${env.SPAREKEY_BRAIN_TOKEN}`);
-  assert.deepEqual((await guestUpdates(db)).map((u) => u.body), ['SpareKey\'s case brain opened your case.']);
+  assert.deepEqual((await guestUpdates(db)).map((u) => u.body), ['Poppy opened a case and passed it to the team.']);
 
   milestones = [...milestones, { id: 'brain-7', body: 'Booked: Haustechnik Kowalczyk for heating.' }];
   await db.exec('UPDATE sparekey_brain_cases SET synced_at=0');

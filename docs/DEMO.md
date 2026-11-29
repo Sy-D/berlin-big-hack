@@ -28,8 +28,8 @@ Allow the microphone and notifications on the phone when asked.
 
 ## The story
 
-0. **The guest app** (http://localhost:3100). Type or tap the orb and say "the radiator in the bedroom is cold";
-   SpareKey asks for the property code (**LST-7304**, Loft 31) and the name (**Anna**), then sends the report. Within
+0. **The guest talks to Poppy** (http://localhost:3100). Type or tap the orb and say "the radiator in the bedroom is cold";
+   Poppy asks for the property code (**LST-7304**, Loft 31) and the name (**Anna**), then sends the report. Within
    about 15 s the case brain's booking (technician and time), its reply and the caretaker ticket appear as chat
    bubbles and the ticket progress bar moves to *in progress*. Answer "it's fixed" or "still cold" to close or reopen
    the case. Other stays: **LST-7302** Katrin (Balcony 21), **LST-7301** Felix (Studio 11).
@@ -51,7 +51,7 @@ Allow the microphone and notifications on the phone when asked.
 5. **The brain calls the guest.** Back on `/voice`, press **Call guest in the app**. The phone rings (with the app
    closed it rings through a notification). Accept and talk: "is the technician still coming today?". The answer
    comes from the case. Say "thanks, bye" to end. The call and its turns appear in the case's events.
-6. **The guest calls SpareKey**: on the phone, **Call SpareKey**, then hold the talk button while speaking. Report a new
+6. **The guest calls Poppy**: on the phone, **Call Poppy**, then hold the talk button while speaking. Report a new
    problem ("water is leaking under the kitchen sink"). The answer ends with "Would you like us to call you back?":
    - say **yes**: `/voice` lists the call-back under "Booked call-backs"; it rings after 20 seconds, or press
      **Ring now**. The call opens with the case's latest status.

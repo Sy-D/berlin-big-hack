@@ -117,7 +117,7 @@ export async function createBrainBridge(db, auth, calls, push, env, { fetcher = 
       const now = Date.now();
       const call = {
         id: randomUUID(), issue_id: `brain:${reservationId}`, from_handle: 'sparekey', to_handle: tenant.handle,
-        purpose: 'brain', status: 'ringing', instructions: opening || 'SpareKey is calling about your stay.',
+        purpose: 'brain', status: 'ringing', instructions: opening || 'Poppy from Arbio is calling about your stay.',
         summary: null, created_at: now, updated_at: now, appointment_at: null
       };
       await run('INSERT INTO sparekey_calls VALUES (?,?,?,?,?,?,?,?,?,?,?)', call.id, call.issue_id, call.from_handle,

@@ -76,16 +76,16 @@ function connect() {
   t.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.type === "call" && m.call.purpose === "brain") onCall(m.call);
-    else if (m.type === "voice-message") { toast("New voice message from SpareKey."); void loadMessages(m.message.id); }
+    else if (m.type === "voice-message") { toast("New voice message from Poppy."); void loadMessages(m.message.id); }
   };
 }
 
 async function enablePush(quiet) {
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("This browser cannot ring when the app is closed.");
   const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
-  if (permission !== "granted") throw new Error("Allow notifications so SpareKey can ring this phone.");
+  if (permission !== "granted") throw new Error("Allow notifications so Poppy can ring this phone.");
   const config = await api("/push/config");
-  if (!config.enabled) throw new Error("Call notifications are not configured on this SpareKey server.");
+  if (!config.enabled) throw new Error("Call notifications are not configured on this server.");
   await navigator.serviceWorker.register("/sparekey-sw.js", { scope: "/" });
   const reg = await navigator.serviceWorker.ready;
   const b64 = config.publicKey.replace(/-/g, "+").replace(/_/g, "/");
@@ -97,7 +97,7 @@ async function enablePush(quiet) {
   }
   sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
   await api("/push/subscribe", { subscription: sub.toJSON() });
-  $("pushStatus").textContent = "This phone rings when SpareKey calls, even with the app closed.";
+  $("pushStatus").textContent = "This phone rings when Poppy calls, even with the app closed.";
   $("enablePush").textContent = "Call notifications are on";
   if (!quiet) toast("Call notifications are on.");
 }
@@ -110,14 +110,14 @@ function onCall(call) {
   if (call.status === "ringing" && call.direction === "incoming") {
     show("call");
     $("call").classList.add("ringing");
-    $("callTitle").textContent = "SpareKey is calling";
+    $("callTitle").textContent = "Poppy is calling";
     $("callState").textContent = "Property support · internet call";
     $("log").innerHTML = "";
     $("accept").hidden = $("decline").hidden = false;
     $("hangup").hidden = true;
     startRing();
     if (document.hidden && "Notification" in window && Notification.permission === "granted") {
-      navigator.serviceWorker?.ready.then((r) => r.showNotification("SpareKey is calling", { body: "Tap to answer.", tag: `sparekey-call-${call.id}`, requireInteraction: true })).catch(() => {});
+      navigator.serviceWorker?.ready.then((r) => r.showNotification("Poppy is calling", { body: "Tap to answer.", tag: `sparekey-call-${call.id}`, requireInteraction: true })).catch(() => {});
     }
   } else if (["missed", "declined", "ended", "no_feedback", "completed"].includes(call.status) && !state.ws) {
     stopRing();
@@ -145,7 +145,7 @@ $("decline").onclick = async () => {
 $("callSpareKey").onclick = async () => {
   show("call");
   $("call").classList.remove("ringing");
-  $("callTitle").textContent = "Calling SpareKey";
+  $("callTitle").textContent = "Calling Poppy";
   $("callState").textContent = "Connecting…";
   $("log").innerHTML = "";
   $("accept").hidden = $("decline").hidden = true;
@@ -193,7 +193,7 @@ function startMedia(media) {
       // push-to-talk: the mic only counts while the button is held; silence keeps the stream's clock running
       state.node.port.onmessage = (e) => ws.readyState === 1 && ws.send(state.holding ? e.data : SILENCE);
       $("call").classList.remove("ringing");
-      $("callTitle").textContent = "SpareKey";
+      $("callTitle").textContent = "Poppy";
       $("callState").textContent = "Connected · hold the button while you speak";
       $("talk").hidden = false;
       $("accept").hidden = $("decline").hidden = true;
@@ -207,9 +207,9 @@ function startMedia(media) {
       const m = JSON.parse(e.data);
       if (m.type === "clear") clearPlayback();
       else if (m.type === "transcript") line(m.role, m.text);
-      else if (m.type === "hangup") endCall("SpareKey ended the call.");
+      else if (m.type === "hangup") endCall("Poppy ended the call.");
     };
-    ws.onerror = () => reject(new Error("SpareKey could not be reached."));
+    ws.onerror = () => reject(new Error("Poppy could not be reached."));
     ws.onclose = () => state.ws === ws && endCall("Call ended.");
   });
 }

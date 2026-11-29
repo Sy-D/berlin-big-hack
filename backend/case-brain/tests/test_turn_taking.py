@@ -27,7 +27,7 @@ SARAH = "rsv-03585cf0370c"
 
 # ---------------- rules ----------------
 def test_acknowledgements_and_echo_do_not_take_the_floor():
-    agent = "Hi Sarah, this is the SpareKey guest line. How can I help you?"
+    agent = "Hi Sarah, this is Poppy, Arbio's guest assistant. How can I help you?"
     assert is_backchannel(words_of("mhm")) and is_backchannel(words_of("ok yeah")) and is_backchannel(["ja", "genau"])
     assert not is_backchannel(words_of("no wait")) and not is_backchannel([])
     for heard in (
@@ -42,11 +42,12 @@ def test_acknowledgements_and_echo_do_not_take_the_floor():
     ):  # how speech-to-text writes them
         assert is_backchannel(words_of(heard)), heard
     assert is_noise(words_of("M.")) and is_noise(words_of("uh mhm")) and not is_noise(words_of("ok"))
-    assert is_echo(words_of("sparekey guest line"), agent) and not is_echo(words_of("guest sparekey"), agent)
+    assert is_echo(words_of("arbio's guest assistant"), agent)
+    assert not is_echo(words_of("assistant arbio's guest"), agent)
     assert not wants_the_floor(words_of("mhm okay"), agent)
-    assert not wants_the_floor(words_of("the sparekey guest line how can"), agent), "its own voice coming back"
+    assert not wants_the_floor(words_of("poppy arbio's guest assistant how can"), agent), "its own voice coming back"
     assert wants_the_floor(words_of("sorry the heating is broken"), agent)
-    assert echo_prefix(["SpareKey", "guest", "line", "my", "shower"], agent) == 3
+    assert echo_prefix(["Arbio's", "guest", "assistant", "my", "shower"], agent) == 3
 
 
 def test_a_trailing_sentence_does_not_count_as_finished():
@@ -168,7 +169,7 @@ def test_mhm_and_echo_while_the_agent_talks_change_nothing(client):
         await asyncio.sleep(0.3)  # greeting is playing
         stt.say("mhm")
         await asyncio.sleep(0.2)
-        stt.say("SpareKey guest line")
+        stt.say("Arbio's guest assistant")
         await asyncio.sleep(2.0)  # greeting ends, echo tail passes
 
     asyncio.run(_run(session, script))

@@ -7,7 +7,7 @@
   <meta name="description" content="Call your property support by username: no phone number, only internet.">
   <link rel="manifest" href="/sparekey-guest.webmanifest">
   <link rel="icon" href="/sparekey-icon.svg">
-  <title>SpareKey · Guest calls</title>
+  <title>Poppy by Arbio · Guest calls</title>
   <style>
     :root { --ink: #231630; --muted: #62566f; --purple: #613698; --deep: #30194f; --bg: #faf7ff; --line: #e6dff0; --green: #1f8a4c; --red: #c0392b; }
     * { box-sizing: border-box; }
@@ -60,13 +60,13 @@
   <div class="shell">
     <header><div class="brand">sparekey<span>.</span></div><div class="who" id="who" hidden><i class="dot" id="online"></i><span id="handleLabel"></span></div></header>
     <main>
-      <section id="loading"><p>Opening SpareKey…</p></section>
+      <section id="loading"><p>Opening Poppy…</p></section>
 
       <section id="join" hidden>
         <h1 id="joinTitle">Talk to your property team by username.</h1>
-        <p>No phone number and no SIM card: SpareKey calls you over the internet. Pick a username only you and SpareKey know.</p>
+        <p>No phone number and no SIM card: Poppy calls you over the internet. Pick a username only you and Poppy know.</p>
         <form id="joinForm" class="card">
-          <label>Your SpareKey username<input id="handle" autocomplete="username" placeholder="e.g. sunny_guest" minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" required></label>
+          <label>Your Poppy username<input id="handle" autocomplete="username" placeholder="e.g. sunny_guest" minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" required></label>
           <button class="solid" type="submit">Continue</button>
           <p class="note">We never ask for your phone number or e-mail here.</p>
         </form>
@@ -74,27 +74,27 @@
 
       <section id="nolink" hidden>
         <h1>Open your invitation link.</h1>
-        <p>Your host sends you a SpareKey link for your stay. Open it on this phone to set up calls.</p>
+        <p>Your host sends you a Poppy link for your stay. Open it on this phone to set up calls.</p>
       </section>
 
       <section id="home" hidden>
         <h1>Hi <span id="hiName">there</span>.</h1>
-        <p>SpareKey can call you here about your stay, and you can call SpareKey at any time.</p>
-        <button class="solid big" id="callSpareKey">Call SpareKey</button>
+        <p>Poppy can call you here about your stay, and you can call Poppy at any time.</p>
+        <button class="solid big" id="callSpareKey">Call Poppy</button>
         <div class="card" id="msgCard" hidden>
-          <b>Voice messages from SpareKey</b>
+          <b>Voice messages from Poppy</b>
           <div class="msgs" id="msgs"></div>
         </div>
         <div class="card">
           <b>Calls when the app is closed</b>
-          <p class="note" id="pushStatus">Turn on notifications so SpareKey can ring this phone.</p>
+          <p class="note" id="pushStatus">Turn on notifications so Poppy can ring this phone.</p>
           <button class="soft" id="enablePush">Turn on call notifications</button>
         </div>
       </section>
 
       <section id="call" class="call" hidden>
         <div class="avatar">P</div>
-        <h1 id="callTitle">SpareKey</h1>
+        <h1 id="callTitle">Poppy</h1>
         <p id="callState">Connecting…</p>
         <p class="timer" id="timer"></p>
         <div class="log" id="log" aria-live="polite"></div>

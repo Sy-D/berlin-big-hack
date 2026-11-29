@@ -9,6 +9,14 @@ How to run it: [`DEMO.md`](DEMO.md). Every endpoint: [`ENDPOINTS.md`](ENDPOINTS.
 [`backend/case-brain/docs/ARCHITECTURE.md`](../backend/case-brain/docs/ARCHITECTURE.md). Voice and channels:
 [`backend/case-brain/docs/CHANNELS.md`](../backend/case-brain/docs/CHANNELS.md).
 
+## Names
+
+- **Poppy** (by Arbio): the AI call and chat assistant guests talk to, in the guest app, on calls and in voice
+  messages. Guest-facing text says Poppy.
+- **SpareKey**: the suite provided to Arbio behind Poppy: the agentic case brain, the dashboards for property
+  managers and Hausmeister, the building twin, and the office and worker apps. Code, packages and staff pages keep
+  the SpareKey name.
+
 ## Components
 
 | Folder | What it is | Stack |

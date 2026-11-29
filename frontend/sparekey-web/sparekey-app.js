@@ -50,8 +50,8 @@ async function speak(text, epoch = voiceEpoch) {
     if (playback !== turn || epoch !== voiceEpoch) return;
     url = URL.createObjectURL(audio);
     turn.audio = new Audio(url);
-    setVoiceStage('speaking', 'SpareKey is speaking…');
-    $('turnStatus').textContent = 'SpareKey is speaking…';
+    setVoiceStage('speaking', 'Poppy is speaking…');
+    $('turnStatus').textContent = 'Poppy is speaking…';
     await new Promise((resolve, reject) => {
       turn.done = resolve;
       turn.audio.onended = resolve;
@@ -163,7 +163,7 @@ async function executeTurn(turn) {
     const saved = remember({ reference:data.reference, token:data.token }, data.status);
     draft=blankDraft(); clearPhoto();
     $('trackReference').value=data.reference; $('trackToken').value=data.token;
-    return (data.brain?'Your report reached SpareKey\u2019s case brain; its progress appears here.':data.officeConnected?'Your report reached the office.':'Your report was saved and is waiting for the office connection.')+
+    return (data.brain?'Poppy sent your report to the SpareKey brain; its progress appears here.':data.officeConnected?'Your report reached the office.':'Your report was saved and is waiting for the office connection.')+
       ' Your case reference is '+data.reference+'. '+(saved?'This device can now check its progress.':'Keep this tab open to access your case.');
   }
   return turn.reply;
@@ -172,7 +172,7 @@ async function respond(input) {
   const message = String(input || '').trim();
   if (!message || busy) return;
   busy = true; $('chatForm').querySelector('button').disabled = true;
-  bubble(message,'user'); $('turnStatus').textContent = 'SpareKey is thinking…';
+  bubble(message,'user'); $('turnStatus').textContent = 'Poppy is thinking…';
   let turn;
   try {
     const hasCase = Boolean(state.latest || savedCase());
@@ -247,7 +247,7 @@ function endVoice() {
   const r=state.recording; state.recording=null; releaseMic(r);
   $('talkButton').classList.remove('listening'); $('talkButton').setAttribute('aria-pressed','false');
   $('endConversation').hidden=true; $('stopButton').hidden=true;
-  setVoiceStage('ready', 'Tap to talk to SpareKey'); $('turnStatus').textContent='';
+  setVoiceStage('ready', 'Tap to talk to Poppy'); $('turnStatus').textContent='';
 }
 async function startRecording(epoch = voiceEpoch) {
   if (!handsFree || epoch!==voiceEpoch || state.recording || pendingMic) return;

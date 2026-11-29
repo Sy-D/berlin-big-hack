@@ -2,8 +2,10 @@
 
 # SpareKey
 
-SpareKey takes a guest problem from first message to fixed, for Arbio's short-stay flats (Berlin Big Hack, Arbio
-track "From Guest Problem to Fixed"). A guest writes, calls or sends a photo. The case brain opens one case, decides
+SpareKey is a suite that takes a guest problem from first message to fixed, provided to Arbio for its short-stay
+flats (Berlin Big Hack, Arbio track "From Guest Problem to Fixed"). Guests talk to **Poppy**, Arbio's AI call and chat
+assistant; behind Poppy the SpareKey suite runs the agentic case brain, the dashboards for property managers and
+Hausmeister, the building twin and the operations apps. A guest writes to or calls Poppy, or sends a photo. The case brain opens one case, decides
 the next steps from a playbook and guardrails, books the right team, and tells the guest only what they need to
 know. The Verwaltung sees every building, flat and job live in a 3D building twin, and staff take over in the
 dashboard and the operations apps.

@@ -11,7 +11,7 @@ self.addEventListener('push', (event) => {
     return;
   }
   if (payload.type === 'guest-call' && /^[a-f0-9-]{36}$/.test(payload.callId || '')) {
-    event.waitUntil(self.registration.showNotification('SpareKey is calling', {
+    event.waitUntil(self.registration.showNotification('Poppy is calling', {
       body: 'Your property support is calling about your stay. Tap to answer.',
       icon: '/sparekey-icon-192.png', badge: '/sparekey-icon-192.png',
       tag: `sparekey-call-${payload.callId}`, requireInteraction: true, renotify: true, vibrate: [300, 150, 300, 150, 300],
@@ -20,7 +20,7 @@ self.addEventListener('push', (event) => {
     return;
   }
   if (payload.type === 'voice-message' && /^[a-f0-9-]{36}$/.test(payload.messageId || '')) {
-    event.waitUntil(self.registration.showNotification('Voice message from SpareKey', {
+    event.waitUntil(self.registration.showNotification('Voice message from Poppy', {
       body: 'An update about your stay. Tap to listen.',
       icon: '/sparekey-icon-192.png', badge: '/sparekey-icon-192.png',
       tag: `sparekey-voice-${payload.messageId}`,

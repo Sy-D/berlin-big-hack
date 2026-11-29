@@ -77,7 +77,7 @@ def milestones(case_id: str, store, hausmeister) -> list[dict]:
         p = e.payload
         text = None
         if e.type == "case.opened":
-            text = "SpareKey's case brain opened your case."
+            text = "Poppy opened a case and passed it to the team."
         elif e.type == "job.created":
             who = p.get("vendor") or str(p.get("team") or "our team").replace("_", " ")
             eta = f", expected {_when(p['eta'])}" if p.get("eta") else ""
