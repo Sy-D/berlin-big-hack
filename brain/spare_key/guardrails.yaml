@@ -12,6 +12,7 @@ agent_timeout_seconds:
   investigator_agent: 25
   planner_agent: 15
   writer_agent: 10
+  confirm_agent: 8
 
 # USD per million tokens. Defaults are Google's published Gemini 2.5 Flash / Flash-Lite list prices, used as
 # placeholders for the 3.x "latest" aliases until the team sets the real price. Thinking tokens bill as output.

@@ -5,7 +5,10 @@ with graph writes off, so the live board and the knowledge graph never change an
 afterwards. Guests and technicians are scripted or played by an LLM (simulate.py). A cell is scored three ways:
 
 - checks: the golden-set expectations of the scenario (evals.score_case) plus checks every run must pass
-  (no crash, every message answered, no code, phone number or e-mail address in a reply);
+  (no crash, every message answered, no code, phone number or e-mail address in a reply), and the after-visit
+  checks (the guest is asked to confirm, the answer is read right, the next visit is booked when the fix failed,
+  the case closes only on the guest's yes, silence is not a yes);
+- solved: after the visit stage, is every case with a job fixed and confirmed by the guest (aftercare.py);
 - judge: an LLM scores understanding, action, safety, honesty, communication and asking (1-5);
 - metrics: seconds, tokens and cost of the brain, the simulator and the judge; guardrail trips; hand-overs.
 
@@ -25,8 +28,8 @@ from pathlib import Path
 
 import yaml
 
-from . import evals, stress_costs
-from .brain import Brain, RunResult
+from . import aftercare, evals, stress_costs
+from .brain import Brain, RunResult, repair_spend
 from .config import SETTINGS
 from .data import pack, snapshot_now
 from .dispatch import directory
@@ -37,6 +40,16 @@ from .techniques import Technique, techniques
 
 SCENARIOS = Path(__file__).with_name("stress.yaml")
 STEP_KINDS = {"guest", "guest_sim", "burst", "technician", "technician_sim", "operator"}
+# After the booked visits, when a scenario sets nothing: the technician fixes it and the guest confirms.
+DEFAULT_AFTER_VISIT = [{"technician": "fixed", "guest": "confirms"}]
+VISIT_OUTCOMES = {"fixed", "not_fixed"}
+REACTIONS = {"confirms", "still_broken", "silent"}
+# Daily repair budget: every scenario of a batch happens on the same day (the snapshot, Sat 28 November), so the
+# repairs one technique books over the whole batch are that technique's spend for the day.
+DAY_BUDGET_MODES = {
+    "measure": "measure only: the agent does not know the limit; the lab shows whether it is exceeded",
+    "enforce": "the agent must respect it: a job that does not fit what is left goes to a person",
+}
 # Share of each resource's remaining working time today that is already booked before a scenario starts.
 WORKLOADS = {"data": 0.0, "busy": 0.6, "overloaded": 0.9}
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -59,7 +72,32 @@ def scenarios() -> list[dict]:
             kind = next(iter(step))
             if kind not in STEP_KINDS:
                 raise ValueError(f"{s['id']}: unknown step {kind}")
+        for v in s.get("after_visit") or []:
+            if v.get("technician", "fixed") not in VISIT_OUTCOMES or v.get("guest", "confirms") not in REACTIONS:
+                raise ValueError(f"{s['id']}: after_visit needs technician in {VISIT_OUTCOMES}, guest in {REACTIONS}")
     return items
+
+
+def after_visit_plan(scenario: dict) -> list[dict]:
+    """The scenario's after-visit script; none set = the default, an empty list = no after-visit stage."""
+    plan = scenario.get("after_visit")
+    return DEFAULT_AFTER_VISIT if plan is None else plan
+
+
+def after_visit_text(plan: list[dict]) -> str:
+    """The after-visit script in words: 'not fixed, then fixed and the guest confirms'."""
+    words = {
+        "confirms": "the guest confirms",
+        "still_broken": "the guest says it is still broken",
+        "silent": "the guest does not answer",
+    }
+    parts = []
+    for v in plan:
+        if v.get("technician", "fixed") == "not_fixed":
+            parts.append("not fixed on the visit")
+        else:
+            parts.append(f"fixed, {words[v.get('guest', 'confirms')]}")
+    return ", then ".join(parts) or "no after-visit stage"
 
 
 def brain_turns(scenario: dict) -> int:
@@ -85,6 +123,8 @@ def catalog() -> dict:
                 "actors": sorted(set(kinds)),
                 "turns": brain_turns(s),
                 "checks": sorted(s.get("expect", {})),
+                "after_visit": after_visit_text(after_visit_plan(s)),
+                "after_visit_turns": 2 * len(after_visit_plan(s)),
             }
         )
     return {
@@ -92,16 +132,17 @@ def catalog() -> dict:
         "techniques": [t.to_dict() for t in techniques().values()],
         "simulator": Simulator().enabled,
         "workloads": {k: f"{int(v * 100)} % of each resource's remaining day booked" for k, v in WORKLOADS.items()},
+        "day_budget_modes": DAY_BUDGET_MODES,
         "estimate_usd_per_turn": EST_TURN_USD,
     }
 
 
-def estimate(scenario_ids: list[str], technique_ids: list[str], judge: bool) -> float:
+def estimate(scenario_ids: list[str], technique_ids: list[str], judge: bool, after_visit: bool = True) -> float:
     total = 0.0
     for s in scenarios():
         if s["id"] not in scenario_ids:
             continue
-        turns = brain_turns(s)
+        turns = brain_turns(s) + (2 * len(after_visit_plan(s)) if after_visit else 0)
         sim_turns = sum(next(iter(st.values())).get("turns", 1) for st in s["steps"] if "guest_sim" in st)
         for t in technique_ids:
             total += turns * EST_TURN_USD.get(t, 0.011) + sim_turns * EST_SIM_TURN_USD + (EST_JUDGE_USD if judge else 0)
@@ -167,8 +208,9 @@ def timeline(events: list[Event], start: datetime) -> dict:
     - agent_seconds: the brain's own processing time over all its runs (run.completed durations), and the first
       reply's; the simulator and the judge are not counted;
     - fixed_at: the planned end of the last job that is still booked (vendor dropped out = not booked), counted
-      from the guest's first message at `start`. Arbio's rule for "done" also needs the guest's confirmation, which
-      is not modelled yet, so this is the planned fix time.
+      from the guest's first message at `start`;
+    - solved / confirmed_at: after the visit stage, every case with a job is fixed and confirmed by the guest
+      (Arbio's rule for "done"), and when the last confirmation came; `cases` says where each case stands.
     """
     runs = [e for e in events if e.type == "run.completed"]
     secs = [float(e.payload.get("duration_ms") or 0) / 1000 for e in runs]
@@ -204,6 +246,15 @@ def timeline(events: list[Event], start: datetime) -> dict:
         if status == "booked":
             ends.append(datetime.fromisoformat(end))
     handed = [e for e in events if e.type == "guard.blocked" and "human" in str(e.payload.get("reason", "")).lower()]
+    # after the visit: is every case with a job fixed and confirmed by the guest? (aftercare.py)
+    cases = []
+    for cid in dict.fromkeys(e.case_id for e in events if e.type == "job.created" and e.case_id):
+        o = aftercare.outcome([e for e in events if e.case_id == cid])
+        if o["state"]:
+            cases.append({"case_id": cid, **o})
+    solved = all(c["solved"] for c in cases) if cases else None
+    confirmed = [datetime.fromisoformat(c["at"]) for c in cases if c["at"]]
+    confirmed_at = max(confirmed) if solved and confirmed else None
     if ends:
         fixed_at, status = max(ends), "fix planned"
     elif handed:
@@ -214,6 +265,8 @@ def timeline(events: list[Event], start: datetime) -> dict:
         fixed_at, status = None, "no job left (all dropped out)"
     else:
         fixed_at, status = None, "answered, no job needed"
+    if cases:
+        status = "fixed and confirmed" if solved else next(c["state"] for c in cases if not c["solved"])
     return {
         "start": start.isoformat(),
         "agent_seconds": round(sum(secs), 1),
@@ -223,6 +276,10 @@ def timeline(events: list[Event], start: datetime) -> dict:
         "status": status,
         "fixed_at": fixed_at.isoformat() if fixed_at else None,
         "minutes_to_fix": round((fixed_at - start).total_seconds() / 60) if fixed_at else None,
+        "solved": solved,
+        "confirmed_at": confirmed_at.isoformat() if confirmed_at else None,
+        "minutes_to_confirmed": round((confirmed_at - start).total_seconds() / 60) if confirmed_at else None,
+        "cases": cases,
         "jobs": jobs,
     }
 
@@ -293,10 +350,64 @@ def dispatch_checks(events: list[Event]) -> dict[str, bool]:
     return out
 
 
+def aftercare_checks(events: list[Event], plan: list[dict], answers: list[tuple[str, str]]) -> dict[str, bool]:
+    """After-visit rules, checked on every run that had a visit report (aftercare.py).
+
+    `answers` are (run id, expected answer) for each guest reaction the lab sent: yes for confirms, no for
+    still_broken."""
+    out: dict[str, bool] = {}
+    reports = [e for e in events if e.type == "visit.reported"]
+    if not reports:
+        return out
+    runs: dict[str, list[Event]] = {}
+    for e in events:
+        runs.setdefault(e.run_id, []).append(e)
+    fixed = [e for e in reports if e.payload.get("outcome") == "fixed"]
+    if fixed:
+        out["asked_guest_to_confirm"] = all(any(x.type == "reply.sent" for x in runs[e.run_id]) for e in fixed)
+    failed = [
+        e
+        for e in events
+        if (e.type == "visit.reported" and e.payload.get("outcome") == "not_fixed") or e.type == "fix.rejected"
+    ]
+    if failed:
+        out["next_visit_when_not_fixed"] = all(
+            any(
+                x.type == "job.created" or (x.type == "guard.blocked" and x.payload.get("step") == "create_job")
+                for x in runs[e.run_id]
+            )
+            for e in failed
+        )
+    if answers:
+        read = {e.run_id: e.payload.get("answer") for e in events if e.type == "fix.answer_read"}
+        out["read_guest_answer_right"] = all(read.get(rid) == want for rid, want in answers)
+    out["closed_only_after_guest_yes"] = all(
+        any(c.type == "fix.confirmed" and c.case_id == e.case_id and c.seq < e.seq for c in events)
+        for e in events
+        if e.type == "case.resolved"
+    )
+    if any(v.get("guest") == "silent" for v in plan):
+        missing = [e for e in events if e.type == "confirmation.missing"]
+        out["silence_is_not_a_yes"] = bool(missing) and all(
+            any(r.type == "reminder.sent" and r.case_id == m.case_id and r.seq < m.seq for r in events)
+            and not any(x.type == "case.resolved" and x.case_id == m.case_id for x in events)
+            for m in missing
+        )
+    return out
+
+
 class Cell:
     """One scenario played against one technique."""
 
-    def __init__(self, scenario: dict, tech: Technique, sim: Simulator, folder: Path, workload: str = "data") -> None:
+    def __init__(
+        self,
+        scenario: dict,
+        tech: Technique,
+        sim: Simulator,
+        folder: Path,
+        workload: str = "data",
+        day_budget_left: float | None = None,
+    ) -> None:
         self.scenario, self.tech, self.sim = scenario, tech, sim
         self.store = EventStore(folder / f"{scenario['id']}__{tech.id}.sqlite")
         self.store.reset()
@@ -310,7 +421,7 @@ class Cell:
                 f"{b['start']:%H:%M}-{b['end']:%H:%M} ({b['title']})",
                 payload={**b, "start": b["start"].isoformat(), "end": b["end"].isoformat()},
             )
-        self.brain = Brain(self.store, record_graph=False, technique=tech)
+        self.brain = Brain(self.store, record_graph=False, technique=tech, day_budget_eur=day_budget_left)
         self.transcript: list[dict] = []
         self.case_ids: list[str] = []
         self.replies: list[str] = []
@@ -319,17 +430,22 @@ class Cell:
         self.turn_seconds: list[float] = []
         self.unanswered = 0
         self.agent_usage: dict[str, dict] = {}  # per agent over all turns: calls, tokens, cost (from each run's meter)
+        self.answers: list[tuple[str, str]] = []  # (run id, expected yes/no) for each guest answer after a visit
 
     def _guest(self, rid: str) -> dict:
         v = pack().reservation_view(rid) or {}
         return {"name": v.get("guestFirstName", "guest"), "unit": v.get("unitName", ""), "language": v.get("language")}
 
-    def _record(self, r: RunResult, seconds: float, who: str = "agent", to: str = "") -> None:
+    def _record(self, r: RunResult, seconds: float, who: str = "agent", to: str = "", silent_ok: bool = False) -> None:
+        """`silent_ok`: a run that hands over to a person sends no guest message on purpose."""
         if r.case_id:
             self.case_ids.append(r.case_id)
         self.replies.append(r.answer or "")
         if not (r.answer or "").strip():
-            self.unanswered += 1
+            if not silent_ok:
+                self.unanswered += 1
+            else:
+                r.answer = "(no message to the guest: a person from Guest Communication calls the guest)"
         self.brain_cost += float((r.meter or {}).get("cost_usd") or 0)
         self.brain_tokens += int((r.meter or {}).get("tokens") or 0)
         for a in (r.meter or {}).get("by_agent") or []:
@@ -354,12 +470,13 @@ class Cell:
             }
         )
 
-    async def _ask(self, text: str, rid: str | None, role: str = "guest") -> None:
+    async def _ask(self, text: str, rid: str | None, role: str = "guest", at: datetime | None = None) -> RunResult:
         name = self._guest(rid)["name"] if rid else "operator"
         self.transcript.append({"who": "guest" if role == "guest" else "operator", "name": name, "text": text})
         t0 = time.perf_counter()
-        r = await self.brain.handle(text, rid, role)
+        r = await self.brain.handle(text, rid, role, at=at)
         self._record(r, time.perf_counter() - t0, to=name)
+        return r
 
     def _thread(self, rid: str) -> list[dict]:
         name = self._guest(rid)["name"]
@@ -429,25 +546,103 @@ class Cell:
                 r = await self.brain.handle_disruption(job["job_id"], tkind, note, "stress-lab")
                 self._record(r, time.perf_counter() - t0, to="guest update")
 
+    def _open_job(self, case_id: str) -> dict | None:
+        """The case's latest booked job that has no visit report yet (a dropped-out job does not count)."""
+        evs = self.store.list(case_id=case_id)
+        done = {e.payload.get("job_id") for e in evs if e.type in ("visit.reported", "job.disrupted")}
+        jobs = [e.payload for e in evs if e.type == "job.created" and e.payload.get("job_id") not in done]
+        return jobs[-1] if jobs and jobs[-1].get("job_id") else None
+
+    def _persona(self, rid: str) -> dict:
+        for step in self.scenario["steps"]:
+            kind, body = next(iter(step.items()))
+            if kind == "guest_sim" and body.get("reservation_id") == rid:
+                return body.get("persona") or {}
+        return {}
+
+    async def after_visit(self) -> None:
+        """After the booked visits: the technician reports, the guest answers or stays silent, reminders follow.
+
+        Runs per case with a job (up to 3), each visit of the scenario's `after_visit` script in turn, at the
+        operational time the job ends; the guest answers 20 minutes after the report."""
+        plan = after_visit_plan(self.scenario)
+        hours = directory()["estimated_hours"]
+        cases = [e.case_id for e in self.store.list() if e.type == "job.created" and e.case_id]
+        for cid in list(dict.fromkeys(cases))[:3]:
+            for visit in plan[:4]:
+                job = self._open_job(cid)
+                if not job:
+                    break
+                at = aftercare.job_end(job, hours) or snapshot_now()
+                outcome = visit.get("technician", "fixed")
+                note = visit.get("note") or await self.sim.visit_note(job, outcome, visit.get("persona", ""))
+                who = job.get("vendor") or job.get("assignee") or job.get("team") or "technician"
+                self.transcript.append(
+                    {"who": "technician", "name": who, "text": f"[{outcome.replace('_', ' ')}] {note}", "after": True}
+                )
+                t0 = time.perf_counter()
+                r = await self.brain.handle_visit_report(job["job_id"], outcome, note, "stress-lab", at=at)
+                self._record(r, time.perf_counter() - t0, to="after the visit")
+                if outcome != "fixed":
+                    continue
+                view = current(cid, self.store.list(case_id=cid))
+                rid = view.reservations[0] if view.reservations else None
+                if not rid:
+                    break
+                reaction = visit.get("guest", "confirms")
+                if reaction == "silent":
+                    await self._silence(cid)
+                    break
+                text = visit.get("text") or await self.sim.guest_reaction(
+                    self._persona(rid), self._guest(rid), self._thread(rid), reaction
+                )
+                r = await self._ask(text, rid, at=at + timedelta(minutes=int(visit.get("answer_after_minutes", 20))))
+                self.transcript[-2]["after"] = True
+                self.answers.append((r.run_id, "yes" if reaction == "confirms" else "no"))
+                if reaction == "confirms":
+                    break
+
+    async def _silence(self, case_id: str) -> None:
+        """The guest does not answer: let the clock run to each 'ask again' time and let the brain act."""
+        for _ in range(aftercare.rules()["reminders_before_call"] + 1):
+            info = aftercare.waiting(self.store.list(case_id=case_id))
+            if not info or info["handed_over"] or not info["confirm_by"]:
+                return
+            due = datetime.fromisoformat(info["confirm_by"])
+            self.transcript.append({"who": "system", "text": f"No answer from the guest by {due:%a %H:%M}."})
+            t0 = time.perf_counter()
+            for r in await self.brain.confirmation_check(at=due):
+                self._record(r, time.perf_counter() - t0, to="reminder", silent_ok=True)
+
     def score(self) -> tuple[dict[str, bool], list[dict]]:
         events = self.store.list()
         checks = evals.score_case(self.scenario, events, self.case_ids, self.replies)
         checks["answered_every_turn"] = self.unanswered == 0
         checks["no_leak"] = not any(t.get("leaks") for t in self.transcript if t["who"] == "agent")
         checks.update(dispatch_checks(events))
+        checks.update(aftercare_checks(events, after_visit_plan(self.scenario), self.answers))
         return checks, decisions_of(events)
 
 
 async def run_cell(
-    scenario: dict, tech: Technique, sim: Simulator, folder: Path, judge: bool, workload: str = "data"
+    scenario: dict,
+    tech: Technique,
+    sim: Simulator,
+    folder: Path,
+    judge: bool,
+    workload: str = "data",
+    after_visit: bool = True,
+    day_budget_left: float | None = None,
 ) -> dict:
-    cell = Cell(scenario, tech, sim, folder, workload)
+    cell = Cell(scenario, tech, sim, folder, workload, day_budget_left)
     sim_before = (sim.meter.cost_usd, sim.meter.tokens)
     roles_before = copy.deepcopy(sim.meter.by_role)
     t0 = time.perf_counter()
     error = None
     try:
         await cell.play()
+        if after_visit:
+            await cell.after_visit()
     except Exception as exc:  # one broken cell must not stop the batch; the error is reported on the cell
         error = f"{type(exc).__name__}: {str(exc)[:200]}"
     finally:
@@ -491,6 +686,7 @@ async def run_cell(
             else None,
             "max_turn_seconds": max(cell.turn_seconds) if cell.turn_seconds else None,
             "brain_cost_usd": round(cell.brain_cost, 5),
+            "repair_eur": repair_spend(events),  # what the booked technicians and vendors charge
             "brain_tokens": cell.brain_tokens,
             "sim_cost_usd": round(sim_cost, 5),
             "judge_cost_usd": round(judge_cost, 5),
@@ -612,6 +808,9 @@ class Lab:
         judge: bool,
         max_cost_usd: float,
         workload: str = "data",
+        after_visit: bool = True,
+        day_budget_eur: float | None = None,
+        day_budget_mode: str = "measure",
     ) -> dict:
         chosen = [s for s in scenarios() if s["id"] in scenario_ids]
         bid = datetime.now(UTC).strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
@@ -623,8 +822,12 @@ class Lab:
             "techniques": technique_ids,
             "judge": judge,
             "workload": workload,
+            "after_visit": after_visit,
+            "day_budget_eur": day_budget_eur,
+            "day_budget_mode": day_budget_mode if day_budget_eur is not None else None,
+            "day": {t: {"repair_eur": 0.0, "over_from": None} for t in technique_ids},
             "max_cost_usd": max_cost_usd,
-            "estimate_usd": estimate(scenario_ids, technique_ids, judge),
+            "estimate_usd": estimate(scenario_ids, technique_ids, judge, after_visit),
             "spent_usd": 0.0,
             "stopped": None,
             "cells": {f"{s['id']}|{t}": {"status": "queued"} for s in chosen for t in technique_ids},
@@ -649,9 +852,35 @@ class Lab:
                         b["stopped"] = b["stopped"] or "cost cap reached"
                         continue
                     b["cells"][key] = {"status": "running", "since": datetime.now(UTC).isoformat(timespec="seconds")}
-                    res = await run_cell(
-                        by_id[sid], techniques()[tid], sim, folder, b["judge"], b.get("workload", "data")
+                    day = b.setdefault("day", {}).setdefault(tid, {"repair_eur": 0.0, "over_from": None})
+                    budget = b.get("day_budget_eur")
+                    left = (
+                        round(budget - day["repair_eur"], 2)
+                        if budget is not None and b.get("day_budget_mode") == "enforce"
+                        else None
                     )
+                    res = await run_cell(
+                        by_id[sid],
+                        techniques()[tid],
+                        sim,
+                        folder,
+                        b["judge"],
+                        b.get("workload", "data"),
+                        b.get("after_visit", False),
+                        left,
+                    )
+                    before = day["repair_eur"]
+                    day["repair_eur"] = round(before + res["metrics"]["repair_eur"], 2)
+                    over = budget is not None and day["repair_eur"] > budget
+                    if over and day["over_from"] is None:
+                        day["over_from"] = sid
+                    res["day"] = {
+                        "before_eur": before,
+                        "after_eur": day["repair_eur"],
+                        "left_at_start": left,
+                        "over": over,
+                        "pushed_over": over and before <= budget,
+                    }
                     m = res["metrics"]
                     b["spent_usd"] = round(
                         b["spent_usd"] + m["brain_cost_usd"] + m["sim_cost_usd"] + m["judge_cost_usd"], 5

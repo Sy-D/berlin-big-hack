@@ -867,6 +867,40 @@ def eval_check(body: GoldenCheck, request: Request) -> dict:
 # ---------------- stress lab ----------------
 SCENARIO_ID = r"^X\d{2}$"
 TECHNIQUE_ID = r"^[a-z0-9]{2,12}$"
+
+
+class VisitReport(BaseModel):
+    outcome: Literal["fixed", "not_fixed"]
+    note: str = Field(default="", max_length=300)
+    by: str = Field(default="ops", pattern=WHO)
+    at: datetime | None = None  # operational time of the report (replays, tests); default: the job's planned end
+
+
+@app.post("/api/jobs/{job_id}/report")
+async def job_report(job_id: str, body: VisitReport, request: Request) -> dict:
+    """The technician or Hausmeister reports the visit. fixed: the guest is asked to confirm and the case stays open
+    until they do; not_fixed: the next visit is booked and the guest is told."""
+    if not job_id.startswith("job-") or len(job_id) > 40 or not re.fullmatch(r"[\w-]+", job_id):
+        raise HTTPException(422, "bad job id")
+    try:
+        result = await request.app.state.brain.handle_visit_report(job_id, body.outcome, body.note, body.by, body.at)
+    except KeyError as exc:
+        raise HTTPException(404, "job not found") from exc
+    return result.__dict__
+
+
+class ConfirmationCheck(BaseModel):
+    at: datetime | None = None  # operational time; default: the snapshot time
+
+
+@app.post("/api/confirmations/check")
+async def confirmations_check(body: ConfirmationCheck, request: Request) -> dict:
+    """Guests who have not confirmed a reported fix in time get a reminder; after the last one a person calls.
+    No answer is not a yes: no case is closed here."""
+    runs = await request.app.state.brain.confirmation_check(body.at)
+    return {"runs": [r.__dict__ for r in runs]}
+
+
 BATCH_ID = r"^\d{8}-\d{6}-[0-9a-f]{4}$"
 
 
@@ -876,6 +910,9 @@ class StressRun(BaseModel):
     judge: bool = True
     max_cost_usd: float = Field(default=1.0, gt=0, le=5)
     workload: Literal["data", "busy", "overloaded"] = "data"
+    after_visit: bool = True  # technician reports, guest confirms or not, reminders (aftercare.py)
+    day_budget_eur: float | None = Field(default=None, ge=0, le=100_000)  # repair money for the day, all scenarios
+    day_budget_mode: Literal["measure", "enforce"] = "measure"
     wait: bool = False
 
 
@@ -896,7 +933,14 @@ async def stress_run(body: StressRun) -> dict:
     if lab.running():
         raise HTTPException(409, "a stress batch is already running")
     batch = lab.start(
-        body.scenario_ids, body.techniques, judge=body.judge, max_cost_usd=body.max_cost_usd, workload=body.workload
+        body.scenario_ids,
+        body.techniques,
+        judge=body.judge,
+        max_cost_usd=body.max_cost_usd,
+        workload=body.workload,
+        after_visit=body.after_visit,
+        day_budget_eur=body.day_budget_eur,
+        day_budget_mode=body.day_budget_mode,
     )
     if body.wait:
         return await lab.run()

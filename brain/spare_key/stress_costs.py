@@ -9,8 +9,9 @@ Every line names its basis, so a reader can tell measured numbers from assumptio
   base to the flat (mileage and travel time);
 - money for guests: compensation the agent executed within the playbook limit counts; compensation, relocation or
   paid options handed to a human are listed as pending (relocation at the S11 hotel price per night);
-- staff time: a person checks every reply the agent sends, decides every step handed to a human, and reads every
-  supervisor notice (minutes and hourly costs from ops/assumptions.py);
+- staff time: a person checks every reply the agent sends, decides every step handed to a human, reads every
+  supervisor notice, and calls a guest who did not confirm a fix (minutes and hourly costs from ops/assumptions.py);
+- a visit that did not fix the problem is still charged; the next visit is its own line;
 - AI: tokens and cost per agent, measured by the run's meter (prices from guardrails.yaml), and the test harness
   (LLM guest, LLM technician, judge) apart, because Arbio would not pay for those.
 
@@ -98,7 +99,9 @@ def _job_lines(p: dict, dropped: dict[str, str], unit_of_case: dict, case_id: st
         return [
             _line(
                 "Technicians and vendors",
-                f"{vendor_name}: {title}" + (" (replacement)" if p.get("replaces") else ""),
+                f"{vendor_name}: {title}"
+                + (" (replacement)" if p.get("replaces") else "")
+                + (f" (visit {p.get('visit')}, the earlier one did not fix it)" if p.get("follows") else ""),
                 cost,
                 "EUR",
                 basis,
@@ -214,6 +217,20 @@ def ledger(events: list[Event], agent_usage: dict[str, dict], harness_usage: dic
                 "EUR",
                 f"assumption: {mins} min per notice x {rate} EUR/h (central ops)",
                 qty=notices,
+            )
+        )
+
+    calls = sum(1 for e in events if e.type == "confirmation.missing")
+    if calls:
+        mins, rate = S["confirm_call_minutes"], _rate(C, "guest_comm_de_at")
+        lines.append(
+            _line(
+                "Staff time",
+                f"Guest Communication calls {calls} guest(s) who did not confirm the fix ({mins} min each)",
+                calls * mins / 60 * rate,
+                "EUR",
+                f"assumption: {mins} min per call x {rate} EUR/h",
+                qty=calls,
             )
         )
 

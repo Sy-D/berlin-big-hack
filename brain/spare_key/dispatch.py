@@ -113,7 +113,7 @@ def search(
             + f"starts {fmt_when(start, now)} after {v['travel_minutes']} min travel, finishes {finish:%H:%M}, "
             + f"about {cost:.0f} EUR"
             + (" (price assumed)" if v["assumed"] else "")
-            + ("" if fits else f"; over the {budget_left:.0f} EUR left on the ticket")
+            + ("" if fits else f"; over the {budget_left:.0f} EUR budget left")
         )
         options.append(
             (

@@ -266,7 +266,8 @@ def test_timeline_counts_agent_time_and_the_planned_fix(tmp_path):
 
 def test_every_stress_run_carries_its_timeline(client):
     batch = client.post(
-        "/api/stress/run", json={"scenario_ids": ["X13"], "techniques": ["rules"], "judge": False, "wait": True}
+        "/api/stress/run",
+        json={"scenario_ids": ["X13"], "techniques": ["rules"], "judge": False, "after_visit": False, "wait": True},
     ).json()
     t = batch["cells"]["X13|rules"]["timeline"]
     assert t["brain_runs"] == 1 and t["agent_seconds"] >= 0

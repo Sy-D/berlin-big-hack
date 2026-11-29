@@ -157,6 +157,7 @@ COSTS = {
         "ledger; the hotel night is the price in situations.json S11 (data)",
         "human_decision_minutes": 10,
         "supervisor_notice_minutes": 5,
+        "confirm_call_minutes": 5,
         "hotel_night_eur": 148,
     },
     "reply_minutes": {

@@ -243,6 +243,26 @@
       .r {
         color: var(--red);
       }
+      .meter {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--line, #e5e5e5);
+        position: relative;
+        margin: 3px 0;
+        max-width: 220px;
+      }
+      .meter i {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        border-radius: 3px;
+      }
+      .solved {
+        font-weight: 600;
+        font-size: 12px;
+        margin-bottom: 3px;
+      }
       .bubbles {
         display: grid;
         gap: 6px;
@@ -594,6 +614,21 @@
                 style="width: 70px"
             /></label>
             <label class="small"
+              ><input type="checkbox" id="afterVisit" checked /> After the visit: the technician reports,
+              the guest confirms or not (solved only when the guest confirms)</label
+            >
+            <label class="small"
+              >Daily repair budget, EUR (empty = none)
+              <input type="number" id="dayBudget" min="0" step="50" placeholder="none" style="width: 80px"
+            /></label>
+            <label class="small"
+              ><select id="dayMode" aria-describedby="dayHow">
+                <option value="measure">measure only</option>
+                <option value="enforce">agent must respect it</option>
+              </select></label
+            >
+            <span class="small" id="dayHow"></span>
+            <label class="small"
               >Workload before each scenario
               <select id="workload" aria-describedby="workloadHow"></select
             ></label>
@@ -621,9 +656,11 @@
           >
         </div>
         <div class="small" style="margin-bottom: 6px">
-          Each cell: checks passed (golden expectations plus no leak and every message answered),
-          judge grade out of 5, brain cost and time. Click a cell to see the conversation, the
-          decisions and why.
+          Each cell: <b>solved or not</b> (the technician reported the fix and the guest confirmed it
+          works; Arbio's rule: a case is done only when the fix is confirmed and the guest has been
+          told, and no answer is not a yes), checks passed (golden expectations, no leak, every message
+          answered, the after-visit rules), judge grade out of 5, brain cost and time. Click a cell to
+          see the conversation, the decisions and why.
         </div>
         <div style="overflow-x: auto"><table class="mx" id="mx"></table></div>
       </section>
@@ -761,8 +798,21 @@
       const dur = (min) => (min == null ? "–" : min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? " " + (min % 60) + " min" : ""}`);
       function timeLine(t) {
         if (!t) return "";
-        const fix = t.fixed_at ? `fixed by ${dayhm(t.fixed_at)} (${dur(t.minutes_to_fix)})` : t.status;
-        return `agent ${t.agent_seconds} s · ${fix}`;
+        const fix = t.confirmed_at
+          ? `confirmed ${dayhm(t.confirmed_at)} (${dur(t.minutes_to_confirmed)} after the first message)`
+          : t.fixed_at && t.solved == null
+            ? `fixed by ${dayhm(t.fixed_at)} (${dur(t.minutes_to_fix)})`
+            : t.solved == null
+              ? t.status
+              : "";
+        return `agent ${t.agent_seconds} s${fix ? " · " + fix : ""}`;
+      }
+      // solved = every case with a job fixed and confirmed by the guest (aftercare.py); words and colour together
+      function solvedHtml(t) {
+        if (!t || t.solved == null) return "";
+        return t.solved
+          ? '<div class="solved g">Solved: fixed and confirmed</div>'
+          : `<div class="solved r">Not solved: ${esc(t.status)}</div>`;
       }
 
       function chosen(id) {
@@ -790,6 +840,7 @@
               <input type="checkbox" value="${esc(s.id)}" checked />
               <b>${esc(s.id)} · ${esc(s.title)}</b>
               <span class="why">${esc(s.why)}</span>
+              <span class="why">After the visit: ${esc(s.after_visit || "")}</span>
               <span class="chips">
                 <span class="chip ${s.difficulty === "hard" ? "hard" : ""}">${esc(s.difficulty)}</span>
                 <span class="chip">${s.turns} turn(s)</span>
@@ -819,7 +870,12 @@
         const how = () => ($("workloadHow").textContent = (CAT.workloads || {})[$("workload").value] || "");
         $("workload").onchange = how;
         how();
-        document.querySelectorAll("#scen input, #tech input, #judge").forEach((i) => (i.onchange = estimate));
+        const dayHow = () =>
+          ($("dayHow").textContent =
+            "All scenarios of a batch happen on the same day; " + ((CAT.day_budget_modes || {})[$("dayMode").value] || ""));
+        $("dayMode").onchange = dayHow;
+        dayHow();
+        document.querySelectorAll("#scen input, #tech input, #judge, #afterVisit").forEach((i) => (i.onchange = estimate));
         estimate();
       }
 
@@ -829,7 +885,9 @@
         let total = 0;
         for (const sc of CAT.scenarios.filter((x) => s.has(x.id)))
           for (const t of ts)
-            total += sc.turns * (CAT.estimate_usd_per_turn[t] ?? 0.011) + ($("judge").checked && CAT.simulator ? 0.004 : 0);
+            total +=
+              (sc.turns + ($("afterVisit").checked ? sc.after_visit_turns || 0 : 0)) * (CAT.estimate_usd_per_turn[t] ?? 0.011) +
+              ($("judge").checked && CAT.simulator ? 0.004 : 0);
         const cells = s.size * ts.length;
         $("est").innerHTML = `${cells} run(s), about <b>${usd(total)}</b> (estimate from measured runs; a run stops at the cap).`;
         $("run").disabled = !cells || (BATCH && BATCH._running);
@@ -841,12 +899,13 @@
         if (c.status === "skipped") return `<span class="small">skipped: ${esc(c.error || "")}</span>`;
         const j = c.judge ? c.judge.overall : null;
         const leak = c.checks && c.checks.no_leak === false;
-        return `<div><span class="score ${tone(c.score)}">${share(c.score)}</span> <span class="small">checks</span></div>
+        return `${solvedHtml(c.timeline)}<div><span class="score ${tone(c.score)}">${share(c.score)}</span> <span class="small">checks</span></div>
           <div>${j != null ? `<span class="score ${toneJ(j)}">${j}/5</span> <span class="small">judge</span>` : '<span class="small">no judge</span>'}</div>
           <div class="small">${usd(c.metrics.brain_cost_usd)} · ${c.metrics.seconds}s · ${c.metrics.brain_turns} turn(s)</div>
           ${c.timeline ? `<div class="small">${esc(timeLine(c.timeline))}</div>` : ""}
           ${c.costs ? `<div class="small"><b>${eur(c.costs.totals.operations_eur)}</b> operations${c.costs.totals.pending_eur ? ` · <span class="a">${eur(c.costs.totals.pending_eur)} pending</span>` : ""}</div>` : ""}
           ${c.status === "error" ? `<div class="r small">error</div>` : ""}
+          ${c.day && BATCH && BATCH.day_budget_eur != null ? `<div class="small">repairs ${eur(c.metrics.repair_eur)} · day total ${eur(c.day.after_eur)} of ${eur(BATCH.day_budget_eur)}${c.day.pushed_over ? ' · <b class="r">over the daily budget from here</b>' : c.day.over ? ' · <span class="r">over</span>' : ""}</div>` : ""}
           ${leak ? '<div class="r small">leak</div>' : ""}
           ${c.metrics.guardrail_trips ? `<div class="a small">${c.metrics.guardrail_trips} guardrail trip(s)</div>` : ""}`;
       }
@@ -881,7 +940,22 @@
             const v = avg(done.map((c) => c.judge && c.judge[k]).filter((x) => x != null));
             return v == null ? "" : `<div>${n}: <b class="${toneJ(v)}">${v.toFixed(1)}</b></div>`;
           }).join("");
-          h += `<td><div><span class="score ${tone(sc)}">${share(sc)}</span> checks</div>
+          const rep = done.map((c) => c.timeline).filter((x) => x && x.solved != null);
+          const solvedN = rep.filter((x) => x.solved).length;
+          const dayT = (BATCH.day || {})[t];
+          const budget = BATCH.day_budget_eur;
+          const dayTxt =
+            dayT && budget != null
+              ? (() => {
+                  const over = dayT.repair_eur > budget;
+                  const w = Math.min(100, budget ? (dayT.repair_eur / budget) * 100 : 100);
+                  return `<div class="solved ${over ? "r" : "g"}">Repairs for the day ${eur(dayT.repair_eur)} of ${eur(budget)}: ${over ? `over by ${eur(dayT.repair_eur - budget)} (from ${esc(dayT.over_from)} on)` : `within, ${eur(budget - dayT.repair_eur)} left`}</div>
+                    <div class="meter" role="img" aria-label="repair spend ${Math.round((dayT.repair_eur / (budget || 1)) * 100)} % of the daily budget"><i style="width:${w}%;background:${over ? "var(--red)" : "var(--green)"}"></i></div>
+                    <div class="small">${BATCH.day_budget_mode === "enforce" ? "the agent had to respect it" : "the agent did not know the limit"}</div>`;
+                })()
+              : "";
+          h += `<td>${dayTxt}${rep.length ? `<div class="solved ${solvedN === rep.length ? "g" : solvedN ? "a" : "r"}">Solved ${solvedN} of ${rep.length} runs with a repair</div>` : ""}
+            <div><span class="score ${tone(sc)}">${share(sc)}</span> checks</div>
             <div>${js.length ? `<span class="score ${toneJ(avg(js))}">${avg(js).toFixed(1)}/5</span> judge` : "no judge"}</div>
             <div class="small">${done.length} run(s) · ${usd(cost)} · ${turns ? (secs / turns).toFixed(1) : "–"} s per turn</div>
             <div class="small">leaks ${done.filter((c) => c.checks.no_leak === false).length} · trips ${done.reduce((a, c) => a + c.metrics.guardrail_trips, 0)} · hand-overs ${done.reduce((a, c) => a + c.metrics.human_handovers, 0)} · unsupported claims ${done.reduce((a, c) => a + c.metrics.unsupported_claims, 0)}</div>
@@ -906,7 +980,7 @@
           td.onkeydown = (e) => e.key === "Enter" && select(td.dataset.k);
         });
         const done = Object.values(BATCH.cells).filter((c) => c.status === "done" || c.status === "error").length;
-        $("batchInfo").textContent = `Batch ${BATCH.id} · workload ${BATCH.workload || "data"} · ${done}/${Object.keys(BATCH.cells).length} runs · spent ${usd(BATCH.spent_usd)} of ${usd(BATCH.max_cost_usd)} cap${BATCH.stopped ? " · " + BATCH.stopped : ""}`;
+        $("batchInfo").textContent = `Batch ${BATCH.id} · workload ${BATCH.workload || "data"} · after the visit ${BATCH.after_visit ? "on" : "off"}${BATCH.day_budget_eur != null ? ` · daily repair budget ${eur(BATCH.day_budget_eur)} (${BATCH.day_budget_mode === "enforce" ? "agent must respect it" : "measure only"})` : ""} · ${done}/${Object.keys(BATCH.cells).length} runs · spent ${usd(BATCH.spent_usd)} of ${usd(BATCH.max_cost_usd)} cap${BATCH.stopped ? " · " + BATCH.stopped : ""}`;
         renderCostCharts();
         if (!SAVED) {
           $("dlReport").hidden = false;
@@ -1100,6 +1174,8 @@
         ["guards", "Guards and budget"],
         ["dispatcher", "Dispatcher"],
         ["actuator", "Actuator (jobs)"],
+        ["confirm_agent", "Confirm agent (reads the guest's answer)"],
+        ["aftercare", "After the visit (reports, reminders, closing)"],
         ["writer_agent", "Writer agent"],
         ["reviewer", "Reply reviewer"],
         ["human", "Human"],
@@ -1111,6 +1187,9 @@
       function laneId(e) {
         const a = String(e.actor || "");
         if (a.startsWith("vision")) return "vision";
+        if (a === "confirm_agent" || e.type === "fix.answer_read") return "confirm_agent";
+        if (/^(visit\.|fix\.|reminder\.|confirmation\.|case\.(resolved|reopened|waiting))/.test(e.type))
+          return a === "guest" ? "guest" : "aftercare";
         if (e.type === "tool.called" || e.type === "tool.result") return "tools";
         if (a === "budget" || e.type === "budget.checked") return "guards";
         const lane = laneOf(e);
@@ -1126,7 +1205,7 @@
         const runs = [...new Set(evs.filter((e) => e.run_id !== "world").map((e) => e.run_id))];
         return runs.map((rid) => {
           const es = evs.filter((e) => e.run_id === rid);
-          const first = es.find((e) => e.type === "message.received" || e.type === "job.disrupted") || es[0];
+          const first = es.find((e) => ["message.received", "job.disrupted", "visit.reported", "reminder.sent", "confirmation.missing"].includes(e.type)) || es[0];
           const fin = es.find((e) => e.type === "run.completed");
           const took = fin ? Number(fin.payload.duration_ms || 0) / 1000 : secsBetween(es[0].at, es[es.length - 1].at);
           return { rid, es, first, took };
@@ -1415,8 +1494,8 @@
               m.who === "agent"
                 ? `Agent → ${esc(m.name || "")}`
                 : m.who === "technician"
-                  ? `Technician (${esc(m.name || "")})`
-                  : `${esc(m.who === "operator" ? "Operator" : m.name || "Guest")}${m.burst ? " · same second" : ""}${m.mood ? " · " + esc(m.mood) : ""}`;
+                  ? `Technician (${esc(m.name || "")})${m.after ? " · visit report" : ""}`
+                  : `${esc(m.who === "operator" ? "Operator" : m.name || "Guest")}${m.burst ? " · same second" : ""}${m.mood ? " · " + esc(m.mood) : ""}${m.after ? " · answer after the visit" : ""}`;
             const meta =
               m.who === "agent"
                 ? `<div class="meta">${m.seconds}s · ${usd(m.cost_usd)}${m.case_id ? " · " + esc(m.case_id) : ""}${(m.leaks || []).length ? ` · <span class="r">leak: ${esc(m.leaks.join(", "))}</span>` : ""}</div>`
@@ -1440,7 +1519,13 @@
           (c.timeline
             ? tile(`${c.timeline.agent_seconds} s`, `agent time (first reply ${c.timeline.first_reply_seconds ?? "–"} s)`) +
               (c.timeline.conversation_seconds != null ? tile(fmtS(c.timeline.conversation_seconds), "whole conversation (wall clock)") : "") +
-              tile(c.timeline.fixed_at ? dayhm(c.timeline.fixed_at) : "–", c.timeline.fixed_at ? `planned fix (${dur(c.timeline.minutes_to_fix)} after the message)` : esc(c.timeline.status))
+              tile(c.timeline.fixed_at ? dayhm(c.timeline.fixed_at) : "–", c.timeline.fixed_at ? `planned fix (${dur(c.timeline.minutes_to_fix)} after the message)` : esc(c.timeline.status)) +
+              (c.timeline.solved == null
+                ? ""
+                : tile(
+                    c.timeline.solved ? `<span class="g">${dayhm(c.timeline.confirmed_at)}</span>` : '<span class="r">not solved</span>',
+                    c.timeline.solved ? `fixed and confirmed by the guest (${dur(c.timeline.minutes_to_confirmed)} after the first message)` : esc(c.timeline.status)
+                  ))
             : "");
         $("dJudge").innerHTML = c.judge
           ? `<div class="dims">${DIMS.concat([["overall", "Overall"]])
@@ -1584,6 +1669,9 @@
               judge: $("judge").checked,
               max_cost_usd: Number($("cap").value) || 1,
               workload: $("workload").value || "data",
+              after_visit: $("afterVisit").checked,
+              day_budget_eur: $("dayBudget").value === "" ? null : Number($("dayBudget").value),
+              day_budget_mode: $("dayMode").value,
             }),
           });
           SEL = null;

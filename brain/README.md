@@ -174,6 +174,23 @@ finishes first, then the least booked; low-priority jobs to the cheapest that fi
 can start every scenario in a busy or overloaded world, and scenarios can book resources themselves (`world.busy`,
 see X13 and X14). Every run shows the agent's steps, with a dispatch table per search.
 
+After the visit (`spare_key/aftercare.py`): a case is done only when the fix is confirmed and the guest has been
+told, and no answer is not a yes (HOW_WE_WORK.md). The technician or Hausmeister reports the visit
+(`POST /api/jobs/{job_id}/report`, `fixed` or `not_fixed`). Not fixed: the next visit is booked at once with the same
+workload rules (the failed visit is still paid). Fixed: the guest is told and asked to confirm; the confirm agent
+(or the rule reader without a model) reads the answer. Yes: the guest is told, then the case closes. "Still not
+working": the case reopens and the next visit is booked. No answer: `POST /api/confirmations/check` sends a reminder
+when the time to ask again has passed (2 hours, `confirm_fix` in playbook.yaml), and after the last reminder a person
+from Guest Communication calls the guest; the case stays open. In the stress lab every scenario has an after-visit
+script (`after_visit` in stress.yaml, default: fixed, the guest confirms); every run then says **solved** (fixed and
+confirmed) or why not, and checks that the guest was asked, the answer was read right, the next visit was booked,
+the case closed only on a yes and silence was not taken as a yes.
+
+Daily repair budget (optional, per batch): every scenario of a batch happens on the same day, so the repairs one
+technique books over the batch are its spend for the day (what the booked technicians and vendors charge). "Measure
+only": the agent does not know the limit and the page shows whether, and from which scenario on, it went over.
+"Agent must respect it": the brain gets what is left of the day; a job that does not fit goes to a person.
+
 Faster replies: `REASONING=fast` in `.env` runs the live brain with the small model for every agent. On X01 (four
 turns) the agent took 24.8 s instead of 93.4 s and 0.007 instead of 0.045 USD; compare quality on `/stress` first.
 `/api/status` and the header show the active technique.

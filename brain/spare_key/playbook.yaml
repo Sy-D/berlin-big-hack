@@ -208,6 +208,12 @@ case_types:
 requires_human:
   [propose_compensation, propose_relocation, offer_paid_option, send_backup_code_via_night_phone]
 compensation_limit_eur: 50
+# After a technician reports a fix, the guest is asked to confirm (HOW_WE_WORK.md: done only when the fix is
+# confirmed and the guest has been told; no answer is not a yes). Assumption: ask again after 2 hours, then one
+# reminder; with still no answer a person from Guest Communication calls the guest.
+confirm_fix:
+  ask_again_after_minutes: 120
+  reminders_before_call: 1
 # Steps code adds when the planner leaves them out: a physical fault always gets a job, a guest always gets a reply.
 required_steps:
   heating_hot_water: [create_job, reply_guest]
