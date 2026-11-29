@@ -1,4 +1,5 @@
 import { open, rm } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import { connect } from "@spare-key/db";
 import { z } from "zod";
 import { staffAuth } from "./staff";
@@ -23,6 +24,13 @@ try {
     async (kit) => {
       await output.writeFile(JSON.stringify(kit));
       await output.sync();
+      // The new directory entry is durable only after its parent directory is synced too.
+      const parent = await open(dirname(resolve(env.ENROLLMENT_FILE)), "r");
+      try {
+        await parent.sync();
+      } finally {
+        await parent.close();
+      }
     },
   );
   seeded = true;
