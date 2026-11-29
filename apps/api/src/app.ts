@@ -20,20 +20,31 @@ import {
   staffTransaction,
   type StaffSession,
 } from "./staff";
-import { challenges, expired, ipBucket, type Binding, type Limits, type Provider } from "./verify";
+import {
+  challenges,
+  expired,
+  ipBucket,
+  maskPhone,
+  type Binding,
+  type Limits,
+  type Provider,
+} from "./verify";
 import { upgradeVoice, voiceRoute, type VoiceEnvironment } from "./voice";
 const cookie = "__Host-sparekey";
 const options = { secure: true, httpOnly: true, sameSite: "Strict" as const, path: "/" };
 const pin = z.string().regex(/^\d{6}$/);
 const verifyInput = z.strictObject({ id: z.uuid(), code: pin });
 const idInput = z.strictObject({ id: z.uuid() });
-const enrollment = z.strictObject({ phone: z.e164(), channel: z.enum(["sms", "whatsapp"]) });
+const channel = z.enum(["sms", "whatsapp"]);
+const enrollment = z.strictObject({ phone: z.e164(), channel });
 export interface GuestAccess {
   resolve(token: string): Promise<z.infer<typeof guestReservation> | null>;
   keyBox(
     binding: Pick<Binding, "subject" | "sessionId" | "phone" | "channel">,
     tx: Transaction,
   ): Promise<string | null | undefined>;
+  // The same key-box source for a staff release, looked up by unit. Null when none is on file.
+  unitKeyBox(unitId: string, tx: Transaction): Promise<string | null>;
 }
 export type ApiEnvironment = VoiceEnvironment & RouteEnv;
 interface Config {
@@ -53,8 +64,10 @@ async function input<T extends z.ZodType>(c: Context, validator: T) {
   const value = await c.req.json().catch(() => null);
   return validator.parse(value);
 }
-const rotate = (c: Context, token: string | null) => {
-  if (!token) return c.json({ error: "invalid_factor" }, 401);
+const rejected = (c: Context, attemptsLeft?: number) =>
+  c.json({ error: "invalid_factor", ...(attemptsLeft !== undefined && { attemptsLeft }) }, 401);
+const rotate = (c: Context, token: string | null, attemptsLeft?: number) => {
+  if (!token) return rejected(c, attemptsLeft);
   setCookie(c, cookie, token, options);
   return c.json({ state: "full" });
 };
@@ -112,20 +125,22 @@ export function createApp(config: Config) {
       }
       return;
     }
-    const event = route.startsWith("/api/")
-      ? "api.request"
-      : status === 429
-        ? route === "/auth/login"
-          ? "auth.login_rate_limited"
-          : "auth.sms_cap_reached"
-        : route === "/auth/login" && status === 401
-          ? "auth.login_failed"
-          : status === 401 &&
-              (route.includes("/verify") ||
-                route.includes("/change/") ||
-                route.endsWith("/confirm"))
-            ? "auth.mfa_failed"
-            : "auth.request";
+    const event =
+      c.get("securityEvent") ??
+      (route.startsWith("/api/")
+        ? "api.request"
+        : status === 429
+          ? route === "/auth/login"
+            ? "auth.login_rate_limited"
+            : "auth.sms_cap_reached"
+          : route === "/auth/login" && status === 401
+            ? "auth.login_failed"
+            : status === 401 &&
+                (route.includes("/verify") ||
+                  route.includes("/change/") ||
+                  route.endsWith("/confirm"))
+              ? "auth.mfa_failed"
+              : "auth.request");
     console.info(
       JSON.stringify({
         userId: c.get("userId"),
@@ -214,6 +229,17 @@ export function createApp(config: Config) {
     setCookie(c, cookie, result.token, options);
     return c.json({ state: "full", backupCodes: result.backupCodes });
   });
+  app.post("/auth/setup/totp", async (c) => {
+    await input(c, z.strictObject({}));
+    return c.json(await withStaff(c, (tx, s) => staff.stageSetup(tx, s)));
+  });
+  app.post("/auth/setup/totp/confirm", async (c) => {
+    const { code } = await input(c, z.strictObject({ code: pin }));
+    const result = await withStaff(c, (tx, s) => staff.confirmSetup(tx, s, code));
+    if (!result) return rejected(c);
+    setCookie(c, cookie, result.token, options);
+    return c.json({ state: "full", backupCodes: result.backupCodes });
+  });
   app.post("/auth/phone/start", async (c) => {
     await input(c, z.strictObject({}));
     const b = await withStaff(c, staffBinding);
@@ -226,10 +252,13 @@ export function createApp(config: Config) {
   });
   app.post("/auth/verify/phone", async (c) => {
     const { id, code } = await input(c, verifyInput);
+    let attemptsLeft: number | undefined;
     const result = await verify.check(id, await withStaff(c, staffBinding), code, (finish) =>
       withStaff(c, async (tx, s) => {
         const b = await staffBinding(tx, s);
-        if (!(await finish(tx, b))) {
+        const verdict = await finish(tx, b);
+        if (!verdict.verified) {
+          attemptsLeft = verdict.attemptsLeft;
           await staff.recordFailure(tx, s.userId);
           return null;
         }
@@ -242,7 +271,7 @@ export function createApp(config: Config) {
       }),
     );
     if (result === expired) return c.json({ error: "expired" }, 401);
-    return rotate(c, result);
+    return rotate(c, result, attemptsLeft);
   });
   app.post("/auth/enroll/phone", async (c) => {
     const data = await input(c, enrollment);
@@ -260,7 +289,7 @@ export function createApp(config: Config) {
     if (!binding) return c.body(null, 401);
     const ok = await verify.check(id, binding, code, (finish) =>
       withStaff(c, async (tx, s) => {
-        if (!(await finish(tx, enrollBinding(s, data)))) return false;
+        if (!(await finish(tx, enrollBinding(s, data))).verified) return false;
         await tx
           .insert(schema.phoneFactor)
           .values({ userId: s.userId, ...data })
@@ -272,7 +301,7 @@ export function createApp(config: Config) {
       }),
     );
     if (ok === expired) return c.json({ error: "expired" }, 401);
-    return ok ? c.body(null, 204) : c.json({ error: "invalid_factor" }, 401);
+    return ok ? c.body(null, 204) : rejected(c);
   });
   app.get(voiceRoute, (c) =>
     upgradeVoice(c, config.voice, async (guestToken) => {
@@ -298,9 +327,15 @@ export function createApp(config: Config) {
       channel: reservation.channel,
     };
   }
+  // The guest picks how the code travels. The destination is always the booked phone.
+  app.get("/guest/step-up", async (c) => {
+    const { reservation } = await resolveGuest(c, config.guest);
+    return c.json({ phoneHint: maskPhone(reservation.phone), channel: reservation.channel });
+  });
   app.post("/guest/step-up/start", async (c) => {
-    await input(c, z.strictObject({}));
-    return c.json({ id: await verify.start(await guest(c), ip(c)) });
+    const body = await input(c, z.strictObject({ channel: channel.optional() }));
+    const b = await guest(c);
+    return c.json({ id: await verify.start({ ...b, channel: body.channel ?? b.channel }, ip(c)) });
   });
   app.post("/guest/step-up/cancel", async (c) => {
     const { id } = await input(c, idInput);
@@ -309,16 +344,18 @@ export function createApp(config: Config) {
   app.post("/guest/verify/key-box", async (c) => {
     const { id, code } = await input(c, verifyInput),
       b = await guest(c);
-    // Wrap the key so a reservation without a key box (null) stays distinct from a failed check.
+    // A reservation without a key box (null) stays distinct from a failed check (undefined).
     const released = await verify.check(id, b, code, (finish) =>
       db.transaction(async (tx) => {
-        if (!(await finish(tx, b))) return null;
-        const key = await config.guest.keyBox(b, tx);
-        return key === undefined ? null : { key };
+        const verdict = await finish(tx, b);
+        return verdict.verified
+          ? { key: await config.guest.keyBox(b, tx), attemptsLeft: 0 }
+          : { key: undefined, attemptsLeft: verdict.attemptsLeft };
       }),
     );
     if (released === expired) return c.json({ error: "expired" }, 401);
-    if (released === null) return c.json({ error: "invalid_factor" }, 401);
+    if (released === null) return rejected(c);
+    if (released.key === undefined) return rejected(c, released.attemptsLeft);
     if (released.key === null) throw new HTTPException(404);
     return c.json({ keyBoxCode: released.key });
   });
@@ -328,7 +365,17 @@ export function createApp(config: Config) {
       z.strictObject({
         name: z.enum(["CLS", "INP", "LCP", "revisit-navigation"]),
         value: z.number().min(0).max(3_600_000),
-        route: z.enum(["/", "/units", "/units/", "/units/$unitId"]),
+        route: z.enum([
+          "/",
+          "/units",
+          "/units/",
+          "/units/$unitId",
+          "/ops",
+          "/sign-in",
+          "/g/$token",
+          "/tech",
+          "/tech/$ticketId",
+        ]),
         release: z.string().regex(/^(?:local|[0-9a-f]{7,40})$/),
       }),
     );
@@ -337,7 +384,13 @@ export function createApp(config: Config) {
   });
   app.route(
     "/api",
-    caseRoutes({ db, guest: config.guest, writer: config.caseEventWriter, cookie }),
+    caseRoutes({
+      db,
+      guest: config.guest,
+      writer: config.caseEventWriter,
+      cookie,
+      freshTotp: staff.oldFactor,
+    }),
   );
   return app;
 }

@@ -617,7 +617,8 @@ test("key-box release requires a reservation link still valid after provider ver
   const { id } = z.object({ id: z.uuid() }).parse(await start.json());
   const response = await post("/guest/verify/key-box", { id, code: verifyCode });
   expect(response.status).toBe(401);
-  expect(await response.json()).toEqual({ error: "invalid_factor" });
+  // The provider accepted the code, so the request is closed even though nothing is released.
+  expect(await response.json()).toEqual({ error: "invalid_factor", attemptsLeft: 0 });
   expect(await db.query.challenge.findFirst({ where: eq(schema.challenge.id, id) })).toMatchObject({
     active: false,
     busy: false,

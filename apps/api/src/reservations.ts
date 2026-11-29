@@ -26,6 +26,8 @@ export async function resolveGuestToken(token: string, access: GuestAccess) {
 }
 
 export function reservationAccess(db: Database, demoKeyBoxCode?: string): GuestAccess {
+  // Only labelled demo data has a key-box code. Real codes need a vault integration first.
+  const codeFor = (seed: "demo" | null) => (seed === "demo" ? (demoKeyBoxCode ?? null) : null);
   return {
     async resolve(token) {
       if (
@@ -65,7 +67,14 @@ export function reservationAccess(db: Database, demoKeyBoxCode?: string): GuestA
         ),
       });
       if (!row) return undefined;
-      return row.seed === "demo" ? (demoKeyBoxCode ?? null) : null;
+      return codeFor(row.seed);
+    },
+    async unitKeyBox(unitId, tx) {
+      const unit = await tx.query.units.findFirst({
+        columns: { seed: true },
+        where: eq(schema.units.id, unitId),
+      });
+      return codeFor(unit?.seed ?? null);
     },
   };
 }

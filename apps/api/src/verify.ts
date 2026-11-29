@@ -6,7 +6,7 @@ import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 import { HTTPException } from "hono/http-exception";
 export type Channel = "sms" | "whatsapp";
 export const expired = Symbol("expired");
-export type Finish = (tx: Transaction, current: Binding) => Promise<boolean>;
+export type Finish = (tx: Transaction, current: Binding) => Promise<Verdict>;
 export interface Provider {
   start(phone: string, channel: Channel): Promise<string>;
   check(id: string, code: string): Promise<boolean>;
@@ -30,6 +30,12 @@ export function vonage(applicationId: string, privateKey: string): Provider {
     cancel: (id) => client.cancel(id),
   };
 }
+// Shows the country code and the last three digits only, for example "+49 •••• 789".
+export function maskPhone(e164: string) {
+  const phone = parsePhoneNumberFromString(e164, { extract: false });
+  const country = phone ? "+" + phone.countryCallingCode + " " : "";
+  return country + "•••• " + e164.slice(-3);
+}
 export function ipBucket(value: string | null) {
   if (!value || !ipaddr.isValid(value)) return "missing";
   const address = ipaddr.process(value);
@@ -44,6 +50,13 @@ export interface Binding {
   purpose: Purpose;
   phone: string;
   channel: Channel;
+}
+// Each challenge closes after this many provider checks, matching Vonage Verify v2.
+export const maxChecks = 3;
+export interface Verdict {
+  verified: boolean;
+  // Checks this challenge still accepts. Zero once it closed, expired or succeeded.
+  attemptsLeft: number;
 }
 export interface Limits {
   account: number;
@@ -160,7 +173,8 @@ export function challenges(
         return stale ? expired : null;
       }
       const ok = await provider.check(row.providerId, code).catch(() => false);
-      const outcome = { busy: false, active: !ok && row.attempts < 3 };
+      const open = !ok && row.attempts < maxChecks;
+      const outcome = { busy: false, active: open };
       const held = and(
         eq(challenge.id, id),
         eq(challenge.busy, true),
@@ -173,7 +187,11 @@ export function challenges(
             .set(outcome)
             .where(and(held, matches(id, current)))
             .returning({ id: challenge.id });
-          return ok && updated.length === 1;
+          const settled = updated.length === 1;
+          return {
+            verified: ok && settled,
+            attemptsLeft: open && settled ? maxChecks - row.attempts : 0,
+          };
         });
       } finally {
         // A rolled-back or skipped finish would otherwise hold the destination until expiry.

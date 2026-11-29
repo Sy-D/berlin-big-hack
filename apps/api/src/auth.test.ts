@@ -95,6 +95,9 @@ const app = createApp({
       if (failKeyBox) throw new Error("Key box unavailable");
       return "mock-box";
     },
+    async unitKeyBox() {
+      return null;
+    },
   },
 });
 const server = Bun.serve({ hostname: "127.0.0.1", port: 0, ...voiceServer(app) });
@@ -260,7 +263,7 @@ test("a challenge replaced while its check is in flight stays retired", async ()
   };
   const res = await check(id, "000000");
   expect(res.status).toBe(401);
-  expect(await res.json()).toEqual({ error: "invalid_factor" });
+  expect(await res.json()).toEqual({ error: "invalid_factor", attemptsLeft: 0 });
 });
 test("one active destination and minimum cancel age", async () => {
   const id = await challengeId(await start());

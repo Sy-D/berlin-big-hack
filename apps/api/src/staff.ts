@@ -82,6 +82,27 @@ async function recordFailure(tx: Transaction, userId: string) {
     })
     .where(owner(userId));
 }
+const newSecret = () => randomBytes(32).toString("base64url");
+async function createStaff(tx: Transaction, email: string, hash: string) {
+  const id = randomUUID();
+  await tx.insert(user).values({ id, email, name: "Staff", emailVerified: true });
+  await tx.insert(account).values({
+    id: randomUUID(),
+    userId: id,
+    accountId: id,
+    providerId: "credential",
+    password: hash,
+  });
+  return id;
+}
+// Setup is only for a session opened by a password alone, and only while no factor is active.
+async function setupUser(tx: Transaction, s: StaffSession) {
+  if (s.state !== "enroll_required") throw new HTTPException(403);
+  const u = await tx.query.user.findFirst({ where: eq(user.id, s.userId) });
+  if (!u) throw new HTTPException(401);
+  if (u.twoFactorEnabled) throw new HTTPException(403);
+  return u;
+}
 export function staffAuth(db: Database, origin: string, secret: string, screen = compromised) {
   const authFor = (tx: Transaction) =>
     betterAuth({
@@ -102,12 +123,17 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
         twoFactor({ issuer: "Spare Key", backupCodeOptions: { storeBackupCodes: "encrypted" } }),
       ],
     });
+  const encrypt = (data: string) => symmetricEncrypt({ key: secret, data });
+  async function newBackupCodes() {
+    const backupCodes = Array.from({ length: 10 }, () => randomBytes(12).toString("base64url"));
+    return { backupCodes, stored: await encrypt(JSON.stringify(backupCodes)) };
+  }
   async function setFactor(tx: Transaction, userId: string, email: string) {
-    const raw = randomBytes(32).toString("base64url"),
-      backupCodes = Array.from({ length: 10 }, () => randomBytes(12).toString("base64url"));
+    const raw = newSecret(),
+      { backupCodes, stored } = await newBackupCodes();
     const fields = {
-      secret: await symmetricEncrypt({ key: secret, data: raw }),
-      backupCodes: await symmetricEncrypt({ key: secret, data: JSON.stringify(backupCodes) }),
+      secret: await encrypt(raw),
+      backupCodes: stored,
       verified: true,
       failedVerificationCount: 0,
       lockedUntil: null,
@@ -154,18 +180,15 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
     async seed(email: string, password: string) {
       const body = credentials.parse({ email, password }),
         hash = await newHash(body.password);
-      return db.transaction(async (tx) => {
-        const id = randomUUID();
-        await tx.insert(user).values({ id, email: body.email, name: "Staff", emailVerified: true });
-        await tx.insert(account).values({
-          id: randomUUID(),
-          userId: id,
-          accountId: id,
-          providerId: "credential",
-          password: hash,
-        });
-        return setFactor(tx, id, body.email);
-      });
+      return db.transaction(async (tx) =>
+        setFactor(tx, await createStaff(tx, body.email, hash), body.email),
+      );
+    },
+    // Creates an account without a factor. Its first login must set up an authenticator.
+    async invite(email: string, password: string) {
+      const body = credentials.parse({ email, password }),
+        hash = await newHash(body.password);
+      return db.transaction(async (tx) => ({ userId: await createStaff(tx, body.email, hash) }));
     },
     async login(body: z.infer<typeof credentials>, ip: string) {
       const { loginQuota } = schema;
@@ -282,10 +305,10 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
       if (!(await oldFactor(tx, s, code))) return null;
       const u = await tx.query.user.findFirst({ where: eq(user.id, s.userId) });
       if (!u) throw new HTTPException(401);
-      const raw = randomBytes(32).toString("base64url");
+      const raw = newSecret();
       await tx
         .update(schema.twoFactor)
-        .set({ pendingSecret: await symmetricEncrypt({ key: secret, data: raw }) })
+        .set({ pendingSecret: await encrypt(raw) })
         .where(owner(s.userId));
       return { totpURI: createOTP(raw).url("Spare Key", u.email) };
     },
@@ -298,7 +321,7 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
         await recordFailure(tx, s.userId);
         return null;
       }
-      const backupCodes = Array.from({ length: 10 }, () => randomBytes(12).toString("base64url"));
+      const { backupCodes, stored } = await newBackupCodes();
       await tx
         .update(schema.twoFactor)
         .set({
@@ -307,9 +330,54 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
           lastTotpStep: step,
           lockedUntil: null,
           failedVerificationCount: 0,
-          backupCodes: await symmetricEncrypt({ key: secret, data: JSON.stringify(backupCodes) }),
+          backupCodes: stored,
         })
         .where(owner(s.userId));
+      await revoke(tx, s.userId);
+      return { token: await issue(tx, s.userId, "full"), backupCodes };
+    },
+    async stageSetup(tx: Transaction, s: StaffSession) {
+      const u = await setupUser(tx, s),
+        raw = newSecret();
+      const pendingSecret = await encrypt(raw);
+      // The active secret stays unknown to everyone until confirmation. A new staging keeps the
+      // miss counter and lock, so restarting setup does not reset the attempt budget.
+      await tx
+        .insert(schema.twoFactor)
+        .values({
+          id: randomUUID(),
+          userId: s.userId,
+          secret: await encrypt(newSecret()),
+          backupCodes: await encrypt("[]"),
+          pendingSecret,
+          verified: false,
+        })
+        .onConflictDoUpdate({ target: schema.twoFactor.userId, set: { pendingSecret } });
+      return { totpURI: createOTP(raw).url("Spare Key", u.email) };
+    },
+    async confirmSetup(tx: Transaction, s: StaffSession, code: string) {
+      await setupUser(tx, s);
+      const f = await factor(tx, s.userId);
+      if (!f?.pendingSecret || (f.lockedUntil && f.lockedUntil.getTime() > Date.now())) return null;
+      const step = await matchedStep(f.pendingSecret, code);
+      if (step === null) {
+        await recordFailure(tx, s.userId);
+        return null;
+      }
+      const { backupCodes, stored } = await newBackupCodes();
+      await tx
+        .update(schema.twoFactor)
+        .set({
+          secret: f.pendingSecret,
+          pendingSecret: null,
+          backupCodes: stored,
+          verified: true,
+          lastTotpStep: step,
+          lockedUntil: null,
+          failedVerificationCount: 0,
+        })
+        .where(owner(s.userId));
+      await tx.update(user).set({ twoFactorEnabled: true }).where(eq(user.id, s.userId));
       await revoke(tx, s.userId);
       return { token: await issue(tx, s.userId, "full"), backupCodes };
     },
