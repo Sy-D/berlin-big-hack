@@ -7,6 +7,7 @@ and staff app.
 | File                                 | What it is                                                                               |
 | ------------------------------------ | ---------------------------------------------------------------------------------------- |
 | [`index.html`](index.html)           | The deck (7 slides, 1920 × 1080, scales to any screen)                                   |
+| [`brain.html`](brain.html)           | One slide: how the case brain decides (agents, guards in code, after the visit) and the stress lab's results |
 | [`config.js`](config.js)             | URLs of the live interfaces per environment (`local`, `gcp`)                             |
 | [`SCRIPT.md`](SCRIPT.md)             | The 2:00 voice-over with timings and on-screen actions                                   |
 | [`CONTEXT.md`](CONTEXT.md)           | Company, challenge, product names, demo data, facts we may claim                         |
