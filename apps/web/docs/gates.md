@@ -18,18 +18,16 @@ The follow-up run also confirmed that the environment check rejected the private
 
 Owner decision on PR #59 (2026-11-29): the landing page at `/` loads its 3D scene at once when WebGL 2 is available
 and shows a still otherwise. The building is the point of the page, so it does not wait for a tap. `scripts/budget.ts`
-skips exactly one module, `src/proto/landing-split/scene.ts`. Skipping it also skips the chunks only it pulls in
-(three.js with GLTFLoader, the demo building layout), whose file names carry build hashes. No pattern exempts other
-scene files.
+skips exactly one module, `src/landing/scene.ts`. Skipping it also skips the chunks only it pulls in (three.js with
+GLTFLoader, the demo building layout), whose file names carry build hashes. No pattern exempts other scene files.
 
-| Route                        | Exemption                | Route JS (Brotli bytes) | Cold JS (Brotli bytes) | Budget |
-| ---------------------------- | ------------------------ | ----------------------- | ---------------------- | ------ |
-| `/`                          | none                     | 161,659 / 50,000        | 235,443 / 150,000      | exit 1 |
-| `/`                          | landing scene            | 33,466 / 50,000         | 107,250 / 150,000      | passes |
-| `/proto/landing-prompt-neon` | landing scene (no other) | 170,628 / 50,000        | 244,412 / 150,000      | exit 1 |
+| Route | Exemption     | Route JS (Brotli bytes) | Cold JS (Brotli bytes) | Budget |
+| ----- | ------------- | ----------------------- | ---------------------- | ------ |
+| `/`   | none          | 159,761 / 50,000        | 232,699 / 150,000      | exit 1 |
+| `/`   | landing scene | 32,246 / 50,000         | 105,184 / 150,000      | passes |
 
-The neon prototype route loads its own scene (`src/proto/landing-prompt-neon/building/scene.ts`) and is over budget
-until the owner decides whether to exempt that path too or keep the route out of `main`.
+The neon prototype route (`/proto/landing-prompt-neon`) also loaded a scene and went over budget. The owner kept it out
+of `main`; it stays on its own branch (PR #56).
 
 ## React Aria under the CSP
 

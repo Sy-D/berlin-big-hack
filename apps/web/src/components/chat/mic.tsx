@@ -1,6 +1,6 @@
 import { Mic as MicIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import styles from "./landing.module.css";
+import styles from "./prompt-input.module.css";
 
 /** The field's maxLength (prompt-input.tsx). */
 const MAX_FIELD_LENGTH = 500;

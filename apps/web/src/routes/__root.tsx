@@ -21,9 +21,9 @@ const navLink = buttonVariants({
 });
 
 function Shell() {
-  // The landing page and the prototype directions under /proto/ bring their own full-bleed layout and landmarks.
+  // The landing page brings its own full-bleed layout and landmarks.
   const bare = useLocation({
-    select: (location) => location.pathname === "/" || location.pathname.startsWith("/proto/"),
+    select: (location) => location.pathname === "/",
   });
   if (bare) {
     return (

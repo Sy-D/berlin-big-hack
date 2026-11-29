@@ -1,7 +1,7 @@
 import { ArrowRight, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Mic } from "./mic";
-import styles from "./landing.module.css";
+import styles from "./prompt-input.module.css";
 
 // Ported from deindeutschland src/components/SearchInput.tsx: a pill with a one-row textarea that grows with its text,
 // a mic, a quiet clear button and a round send button. While the field is empty, example reports swap inside it.

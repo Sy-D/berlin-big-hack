@@ -14,7 +14,7 @@
   --attention: #f5a524;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  /* Tokens the owner's prompt input and chat pieces (landing-prompt-neon) read. */
+  /* Tokens the prompt input and the chat pieces in components/chat read. */
   --blue: #101828;
   --blue-hover: #26334a;
   --accent: #1d4ed8;

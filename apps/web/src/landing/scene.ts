@@ -22,7 +22,7 @@ import {
   type Object3D,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { layout } from "../landing-prompt-neon/building/building-layout";
+import { layout } from "./building/building-layout";
 import { type Mark, type MarkStatus, type Part, type PartKind, RISER_UNIT_IDS } from "./parts";
 import type { LitUnit, UnitRole } from "./reply";
 

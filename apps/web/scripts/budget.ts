@@ -41,7 +41,6 @@ const routes = [
   { template: "/app", source: "app", fixtures: false },
   { template: "/units", source: "units.index", fixtures: true },
   { template: "/units/$unitId", source: "units.$unitId", fixtures: true },
-  { template: "/proto/landing-prompt-neon", source: "proto.landing-prompt-neon", fixtures: false },
 ];
 
 function routeComponent(source: string) {
@@ -77,7 +76,7 @@ function startupAssets(route: (typeof routes)[number], routeOnly: boolean) {
       // Owner decision (PR #59, see docs/gates.md): the landing page loads its 3D scene at once when WebGL 2 is
       // available and shows a still otherwise. Skipping this one module also skips the chunks only it pulls in
       // (three.js with GLTFLoader, the demo building layout). No other scene is exempt.
-      if (dependency === "src/proto/landing-split/scene.ts") continue;
+      if (dependency === "src/landing/scene.ts") continue;
       if (routeChunks.has(dependency) && (routeOnly || dependency !== component)) continue;
       if ((routeOnly || !route.fixtures) && dependency === "../../packages/shared/src/fixtures.ts")
         continue;

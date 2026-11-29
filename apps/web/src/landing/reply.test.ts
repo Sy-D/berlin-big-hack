@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { layout } from "../landing-prompt-neon/building/building-layout";
+import { layout } from "./building/building-layout";
 import {
   MAX_MARKS,
   partLabel,

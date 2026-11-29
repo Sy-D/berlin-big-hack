@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as AppRouteImport } from "./routes/app";
-import { Route as ProtoLandingPromptNeonRouteImport } from "./routes/proto.landing-prompt-neon";
 import { Route as ProtoLandingSplitRouteImport } from "./routes/proto.landing-split";
 import { Route as UnitsIndexRouteImport } from "./routes/units.index";
 import { Route as UnitsUnitIdRouteImport } from "./routes/units.$unitId";
@@ -24,11 +23,6 @@ const IndexRoute = IndexRouteImport.update({
 const AppRoute = AppRouteImport.update({
   id: "/app",
   path: "/app",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const ProtoLandingPromptNeonRoute = ProtoLandingPromptNeonRouteImport.update({
-  id: "/proto/landing-prompt-neon",
-  path: "/proto/landing-prompt-neon",
   getParentRoute: () => rootRouteImport,
 } as any);
 const ProtoLandingSplitRoute = ProtoLandingSplitRouteImport.update({
@@ -50,7 +44,6 @@ const UnitsUnitIdRoute = UnitsUnitIdRouteImport.update({
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/app": typeof AppRoute;
-  "/proto/landing-prompt-neon": typeof ProtoLandingPromptNeonRoute;
   "/proto/landing-split": typeof ProtoLandingSplitRoute;
   "/units/$unitId": typeof UnitsUnitIdRoute;
   "/units/": typeof UnitsIndexRoute;
@@ -58,7 +51,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/app": typeof AppRoute;
-  "/proto/landing-prompt-neon": typeof ProtoLandingPromptNeonRoute;
   "/proto/landing-split": typeof ProtoLandingSplitRoute;
   "/units/$unitId": typeof UnitsUnitIdRoute;
   "/units": typeof UnitsIndexRoute;
@@ -67,7 +59,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
   "/app": typeof AppRoute;
-  "/proto/landing-prompt-neon": typeof ProtoLandingPromptNeonRoute;
   "/proto/landing-split": typeof ProtoLandingSplitRoute;
   "/units/$unitId": typeof UnitsUnitIdRoute;
   "/units/": typeof UnitsIndexRoute;
@@ -75,25 +66,13 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
-    | "/"
-    | "/app"
-    | "/proto/landing-prompt-neon"
-    | "/proto/landing-split"
-    | "/units/$unitId"
-    | "/units/";
+    "/" | "/app" | "/proto/landing-split" | "/units/$unitId" | "/units/";
   fileRoutesByTo: FileRoutesByTo;
-  to:
-    | "/"
-    | "/app"
-    | "/proto/landing-prompt-neon"
-    | "/proto/landing-split"
-    | "/units/$unitId"
-    | "/units";
+  to: "/" | "/app" | "/proto/landing-split" | "/units/$unitId" | "/units";
   id:
     | "__root__"
     | "/"
     | "/app"
-    | "/proto/landing-prompt-neon"
     | "/proto/landing-split"
     | "/units/$unitId"
     | "/units/";
@@ -102,7 +81,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   AppRoute: typeof AppRoute;
-  ProtoLandingPromptNeonRoute: typeof ProtoLandingPromptNeonRoute;
   ProtoLandingSplitRoute: typeof ProtoLandingSplitRoute;
   UnitsUnitIdRoute: typeof UnitsUnitIdRoute;
   UnitsIndexRoute: typeof UnitsIndexRoute;
@@ -122,13 +100,6 @@ declare module "@tanstack/react-router" {
       path: "/app";
       fullPath: "/app";
       preLoaderRoute: typeof AppRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/proto/landing-prompt-neon": {
-      id: "/proto/landing-prompt-neon";
-      path: "/proto/landing-prompt-neon";
-      fullPath: "/proto/landing-prompt-neon";
-      preLoaderRoute: typeof ProtoLandingPromptNeonRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/proto/landing-split": {
@@ -158,7 +129,6 @@ declare module "@tanstack/react-router" {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRoute,
-  ProtoLandingPromptNeonRoute: ProtoLandingPromptNeonRoute,
   ProtoLandingSplitRoute: ProtoLandingSplitRoute,
   UnitsUnitIdRoute: UnitsUnitIdRoute,
   UnitsIndexRoute: UnitsIndexRoute,

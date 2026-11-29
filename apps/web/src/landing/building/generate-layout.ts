@@ -3,7 +3,7 @@ import { demoBuilding, demoTicket } from "./demo-building";
 
 // The building package validates its input with zod. Laying the demo building out ahead of time
 // keeps that code out of the browser, where it would otherwise join a chunk every route loads.
-// Run `bun src/proto/landing-prompt-neon/building/generate-layout.ts && bun run fmt` from apps/web.
+// Run `bun src/landing/building/generate-layout.ts && bun run fmt` from apps/web.
 const layout = buildBuildingScene(demoBuilding);
 await Bun.write(
   new URL("building-layout.ts", import.meta.url),

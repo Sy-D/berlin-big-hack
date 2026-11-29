@@ -1,30 +1,5 @@
-/* The chat (chat-panel.tsx), after deindeutschland's hero chat. Tokens fall back to the calm direction's values, so the
-   pieces work on any page; the page decides where the log sits. */
-
-.log {
-  --chat-ink: var(--ink, #101828);
-  --chat-muted: var(--ink-muted, #52627a);
-  --chat-faint: var(--ink-faint, #6b7c95);
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  /* Answers fade out under the heading and behind the bar. */
-  mask-image: linear-gradient(transparent, #000 72px, #000 calc(100% - 36px), transparent);
-}
-
-.logInner {
-  flex: none;
-  width: 660px;
-  max-width: calc(100% - 28px);
-  margin: auto auto 0;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 56px 0 30px;
-  text-align: left;
-}
+/* Chat turns, ticket cards, close and full screen, and earlier chats (chat-panel.tsx and the landing chat), after
+   deindeutschland's hero chat. Tokens fall back to fixed values, so the pieces work on any page. */
 
 .turn {
   display: grid;
@@ -52,7 +27,7 @@
   border-radius: 24px;
   background: rgba(255, 255, 255, 0.96);
   box-shadow: var(--shadow-2, 0 1px 3px rgba(16, 24, 40, 0.1), 0 8px 28px rgba(34, 72, 134, 0.12));
-  color: var(--chat-ink);
+  color: var(--ink, #101828);
   animation: chatIn 520ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -68,7 +43,7 @@
   align-items: center;
   gap: 10px;
   margin: 0;
-  color: var(--chat-muted);
+  color: var(--ink-muted, #52627a);
   font-size: 15px;
   animation: chatIn 320ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
 }
@@ -94,11 +69,6 @@
   color: #1e40af;
 }
 
-.metaText {
-  font-size: 13px;
-  color: var(--chat-faint);
-}
-
 .cardTitle {
   font-family: "Instrument Serif", Georgia, serif;
   font-weight: 400;
@@ -112,7 +82,7 @@
   margin: 0;
   font-size: 16px;
   line-height: 1.55;
-  color: var(--chat-muted);
+  color: var(--ink-muted, #52627a);
 }
 
 .detailList {
@@ -128,7 +98,7 @@
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--chat-faint);
+  color: var(--ink-faint, #5b6a82);
   margin-bottom: 4px;
 }
 
@@ -137,25 +107,6 @@
   font-size: 15px;
   font-weight: 500;
   line-height: 1.4;
-}
-
-.reasoning {
-  margin: 18px 0 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--chat-muted);
-}
-
-.followLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin-top: 8px;
-  color: var(--accent, #1d4ed8);
-  font-size: 15px;
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 
 /* Close and full screen, beside the log. */

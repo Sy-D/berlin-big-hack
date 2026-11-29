@@ -1,12 +1,11 @@
 import { X } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { ThinkingOrb } from "thinking-orbs";
-import { ChatHistory, ChatTools } from "../landing-prompt-neon/chat-panel";
-import { PromptInput, useExampleIndex } from "../landing-prompt-neon/prompt-input";
-import type { ChatThread } from "../landing-prompt-neon/use-chat";
+import { ChatHistory, type ChatThread, ChatTools } from "@/components/chat/chat-panel";
+import { PromptInput, useExampleIndex } from "@/components/chat/prompt-input";
 import { type Mark, partKey, partLabel, STATUS_LABEL } from "./parts";
 import type { ChatRequest, Reply, Ticket } from "./reply";
-import chatStyles from "../landing-prompt-neon/chat.module.css";
+import chatStyles from "@/components/chat/chat.module.css";
 import styles from "./landing.module.css";
 
 export interface Turn {
@@ -36,7 +35,7 @@ interface ChatProps {
 }
 
 /**
- * The chat side, built from the owner's chat pieces on landing-prompt-neon: the prompt input with speech, swapping
+ * The chat side, built from the owner's chat pieces in components/chat: the prompt input with speech, swapping
  * examples and pills, the thinking orb, close, full screen and earlier chats. Marked parts ride along as chips.
  */
 export function Chat({

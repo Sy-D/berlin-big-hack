@@ -145,7 +145,7 @@ export function ModelPanel({
         ) : (
           <img
             className={styles.still}
-            src="/proto/landing-prompt-neon/building-riser.png"
+            src="/landing/building-riser.png"
             alt="The demo building with Units 4 and 7 on the shared hot-water riser"
             decoding="async"
           />

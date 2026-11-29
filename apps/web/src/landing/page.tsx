@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import type { ChatThread } from "../landing-prompt-neon/use-chat";
+import type { ChatThread } from "@/components/chat/chat-panel";
 import { Chat, type Turn } from "./chat";
 import { ModelPanel } from "./model-panel";
 import { type Mark, type MarkStatus, type Part, partKey, partLabel, toggleMark } from "./parts";

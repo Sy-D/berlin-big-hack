@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { layout } from "../landing-prompt-neon/building/building-layout";
-import { demoBuilding } from "../landing-prompt-neon/building/demo-building";
+import { layout } from "./building/building-layout";
+import { demoBuilding } from "./building/demo-building";
 
 /** What a guest can mark in the model: a whole apartment or one of its fittings. */
 export const PART_KINDS = ["unit", "riser", "stopcock", "keyBox", "frontDoor"] as const;
