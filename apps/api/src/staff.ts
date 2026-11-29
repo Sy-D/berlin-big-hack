@@ -281,6 +281,9 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
       password: string,
     ) {
       if (s.state !== "full") throw new HTTPException(403);
+      // A locked account fails in oldFactor anyway; refuse before spending a password hash on it.
+      const f = await factor(tx, s.userId);
+      if (f?.lockedUntil && f.lockedUntil.getTime() > Date.now()) return false;
       const credential = and(eq(account.userId, s.userId), eq(account.providerId, "credential"));
       const a = await tx.query.account.findFirst({ where: credential });
       if (
