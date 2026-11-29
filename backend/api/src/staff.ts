@@ -103,7 +103,14 @@ async function setupUser(tx: Transaction, s: StaffSession) {
   if (u.twoFactorEnabled) throw new HTTPException(403);
   return u;
 }
+// Local demo only: DEMO_TOTP_CODE (6 digits) is accepted in place of the authenticator code, and only when the
+// app runs on a localhost origin. It is never active on a deployed origin.
+const demoTotpCode = /^\d{6}$/.test(process.env.DEMO_TOTP_CODE ?? "")
+  ? process.env.DEMO_TOTP_CODE
+  : undefined;
+
 export function staffAuth(db: Database, origin: string, secret: string, screen = compromised) {
+  const demoTotp = new URL(origin).hostname === "localhost" ? demoTotpCode : undefined;
   const authFor = (tx: Transaction) =>
     betterAuth({
       appName: "SpareKey",
@@ -249,6 +256,10 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
         body: { code },
         asResponse: true as const,
       };
+      if (method === "totp" && demoTotp !== undefined && code === demoTotp) {
+        await tx.delete(staffSession).where(eq(staffSession.id, s.id));
+        return issue(tx, s.userId, "full");
+      }
       let step: number | null = null;
       if (method === "totp") {
         const f = await factor(tx, s.userId);
