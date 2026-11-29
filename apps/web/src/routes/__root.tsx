@@ -21,8 +21,10 @@ const navLink = buttonVariants({
 });
 
 function Shell() {
-  // Prototype directions under /proto/ bring their own full-bleed layout and landmarks.
-  const bare = useLocation({ select: (location) => location.pathname.startsWith("/proto/") });
+  // The landing page and the prototype directions under /proto/ bring their own full-bleed layout and landmarks.
+  const bare = useLocation({
+    select: (location) => location.pathname === "/" || location.pathname.startsWith("/proto/"),
+  });
   if (bare) {
     return (
       <div data-renderer={webRenderer}>
@@ -35,7 +37,7 @@ function Shell() {
       <header className="flex flex-wrap items-center justify-between gap-3 border-b py-4">
         <span className="font-heading text-sm font-semibold">Spare Key</span>
         <nav aria-label="Main" className="flex flex-wrap items-center gap-1">
-          <Link to="/" activeOptions={{ exact: true }} className={navLink}>
+          <Link to="/app" activeOptions={{ exact: true }} className={navLink}>
             Overview
           </Link>
           <Link to="/units" className={navLink}>

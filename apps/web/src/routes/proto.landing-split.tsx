@@ -1,6 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { LandingSplitPage } from "@/proto/landing-split/page";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+// The split view grew into the landing page; the prototype address forwards there.
 export const Route = createFileRoute("/proto/landing-split")({
-  component: LandingSplitPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/", replace: true });
+  },
 });

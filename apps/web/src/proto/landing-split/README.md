@@ -1,6 +1,12 @@
-# Landing page prototype: split view
+# Landing page: split view
 
-Route `/proto/landing-split`. One of several landing-page directions for Spare Key (issue #4).
+The main landing page, served at `/` (`src/routes/index.tsx`). It started as one of several landing-page directions
+(issue #4); `/proto/landing-split` now redirects to `/`. The units overview moved to `/app`, and `/units` stays
+reachable without a link from the landing page. The files stay in this folder because they share the building layout
+and the chat pieces with `../landing-prompt-neon/`.
+
+A top bar carries the brand on the left and an empty account slot on the right (`data-slot="account"`). The Log in
+button and its dialog go there; this page does not build them.
 
 The 3D demo building sits on one side and a chat on the other: 55/45 side by side on wide screens, and on phones the
 building on top at 45% of the screen with the chat below and its field docked at the bottom. A guest taps an apartment
@@ -8,6 +14,10 @@ to look inside, then taps the riser, the stopcock, the key box, the front door o
 not working or needing attention. Marked parts glow in the model and wait as chips in the chat field. Sending the
 message sends the text and the marks as one request. The reply groups the marks into tickets and lights the units on
 them: a riser marked in Unit 4 joins the open cold-shower report from Unit 7, so Units 4 and 7 share one ticket.
+
+A message with nothing marked is triaged from its words. Hot water points at the riser in Unit 4, the key box at Unit
+2, Wi-Fi at Unit 5, a leak at Unit 6 and heating at Unit 8. Anything else goes to the host on duty. The reply then
+invites the guest to mark the part if it is somewhere else; it never waits for a mark.
 
 The list under the model marks the same parts from the keyboard. Under `prefers-reduced-motion` the camera cuts and
 the glows switch without easing. Without WebGL 2 a still stands in and the list keeps working.
@@ -25,9 +35,8 @@ The building layout and the demo building come read-only from `../landing-prompt
 owner's ported pieces from `../landing-prompt-neon/`: `PromptInput` with speech to text and swapping examples,
 `useExampleIndex`, `ChatTools` (close and full screen), `ChatHistory` and the card styles in `chat.module.css`.
 `useChat` and `ChatLog` stay unused: they carry text-only reports and the neon triage plans, and this page sends marks
-with every message. An example sent from a pill or from the empty field brings the part it is about, so "No hot water
-in the shower" marks the riser in Unit 4. Ended chats stay in the earlier-reports list for the page view.
+with every message. Ended chats stay in the earlier-reports list for the page view.
 
 Everything follows the production CSP (`infra/gcp-vm/host/Caddyfile`): no inline styles and no blob or data URLs.
 Labels and the cursor move through CSSOM. `e2e/landing-split.pw.ts` serves the built app with that CSP, marks the riser
-from the list, sends a message, and fails on any CSP message or page error.
+from the list, sends a message, triages text-only messages, runs axe, and fails on any CSP message or page error.

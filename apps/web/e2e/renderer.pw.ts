@@ -98,7 +98,7 @@ async function sample(browser: Browser, renderer: (typeof renderers)[number]) {
       /\/assets\/units\.index-/.test(response.url()),
     );
     const fixtures = page.waitForResponse((response) => /\/assets\/fixtures-/.test(response.url()));
-    await page.goto("/");
+    await page.goto("/app");
     await expect(page.locator("[data-renderer]")).toHaveAttribute("data-renderer", renderer.name);
     const link = page.getByRole("link", { name: "Browse units" });
     await page.waitForFunction(() => window.timings.ready > 0 && window.timings.lcp > 0);

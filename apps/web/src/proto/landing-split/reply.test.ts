@@ -69,10 +69,35 @@ test("a whole unit marked with a Wi-Fi message gets the connectivity playbook", 
   expect(reply.riserLit).toBe(false);
 });
 
-test("a message without marks asks the guest to point at the part", () => {
-  const reply = planReply({ text: "Something is broken", marks: [] });
-  expect(reply.tickets).toEqual([]);
-  expect(reply.intro).toContain("Tap the part");
+test("a message without marks is triaged from its words and invites marking", () => {
+  const reply = planReply({ text: "No hot water in the shower", marks: [] });
+  expect(reply.intro).toBe(
+    "From your message this sounds like Riser in Unit 4. I opened one ticket for Units 4 and 7.",
+  );
+  expect(reply.tickets[0]?.title).toBe("One ticket for Units 4 and 7");
+  expect(reply.litUnitIds).toEqual(["4", "7"]);
+  expect(reply.invite).toContain("mark the part in the building");
+  expect(planReply({ text: "The key box won't open", marks: [] }).tickets[0]?.title).toBe(
+    "Getting into Unit 2",
+  );
+  expect(planReply({ text: "Wi-Fi is down", marks: [] }).tickets[0]?.title).toBe("Wi-Fi in Unit 5");
+  expect(planReply({ text: "The sink is leaking", marks: [] }).tickets[0]?.title).toBe(
+    "Plumbing in Unit 6",
+  );
+});
+
+test("a message the playbooks do not match still gets the host on duty", () => {
+  const reply = planReply({ text: "Something smells odd", marks: [] });
+  expect(reply.tickets.map((ticket) => ticket.title)).toEqual(["A host checks in"]);
+  expect(reply.litUnitIds).toEqual([]);
+});
+
+test("marked parts get no invitation to mark", () => {
+  const reply = planReply({
+    text: "",
+    marks: [{ part: { kind: "keyBox", unitId: "3" }, status: "broken" }],
+  });
+  expect(reply.invite).toBeNull();
 });
 
 test("marks for units outside the building are rejected at the boundary", () => {

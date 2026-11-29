@@ -4,7 +4,7 @@ import type { ChatThread } from "../landing-prompt-neon/use-chat";
 import { Chat, type Turn } from "./chat";
 import { ModelPanel } from "./model-panel";
 import { type Mark, type MarkStatus, type Part, partKey, partLabel, toggleMark } from "./parts";
-import { type ChatRequest, EXAMPLES, planReply, type Reply } from "./reply";
+import { type ChatRequest, planReply, type Reply } from "./reply";
 import styles from "./landing.module.css";
 
 // A short pause so the guest sees Spare Key working before the tickets land.
@@ -83,15 +83,7 @@ export function LandingSplitPage() {
   }
 
   function send(text: string) {
-    // An example sent on its own brings the part it is about.
-    const example = EXAMPLES.find((candidate) => candidate.text === text);
-    const request = {
-      text: text.trim(),
-      marks:
-        marks.length === 0 && example
-          ? [{ part: example.part, status: "broken" } satisfies Mark]
-          : marks,
-    };
+    const request = { text: text.trim(), marks };
     const id = nextId.current++;
     clearTimeout(timer.current);
     // A message sent while the last one is still being read answers that one at once.
@@ -153,38 +145,46 @@ export function LandingSplitPage() {
   }
 
   return (
-    <main className={styles.page} data-full={full || undefined}>
-      <ModelPanel
-        view={{ marks, ...lit, focusUnitId, reducedMotion }}
-        selectedUnitId={selectedUnitId}
-        status={status}
-        onStatusChange={setStatus}
-        onSelectUnit={focusUnit}
-        onToggle={toggle}
-        onPick={handlePick}
-        onShowBuilding={() => setFocusUnitId(null)}
-      />
-      <Chat
-        turns={turns}
-        draft={draft}
-        onDraftChange={setDraft}
-        marks={marks}
-        onRemoveMark={(mark) =>
-          setMarks((current) =>
-            current.filter((other) => partKey(other.part) !== partKey(mark.part)),
-          )
-        }
-        onSend={send}
-        threads={earlier.map((entry) => entry.thread)}
-        onOpenThread={reopen}
-        onRemoveThread={(id) =>
-          setEarlier((current) => current.filter((entry) => entry.thread.id !== id))
-        }
-        full={full}
-        onToggleFull={() => setFullScreen(!full)}
-        onClose={closeChat}
-        reducedMotion={reducedMotion}
-      />
-    </main>
+    <div className={styles.page} data-full={full || undefined}>
+      <header className={styles.topBar}>
+        <h1 className={styles.brand}>Spare Key</h1>
+        <span className={styles.demoTag}>Demo building, Torstrasse 112</span>
+        {/* Account slot, top right: the Log in button and dialog land here (feat/auth-ui). */}
+        <div className={styles.account} data-slot="account" />
+      </header>
+      <main className={styles.split}>
+        <ModelPanel
+          view={{ marks, ...lit, focusUnitId, reducedMotion }}
+          selectedUnitId={selectedUnitId}
+          status={status}
+          onStatusChange={setStatus}
+          onSelectUnit={focusUnit}
+          onToggle={toggle}
+          onPick={handlePick}
+          onShowBuilding={() => setFocusUnitId(null)}
+        />
+        <Chat
+          turns={turns}
+          draft={draft}
+          onDraftChange={setDraft}
+          marks={marks}
+          onRemoveMark={(mark) =>
+            setMarks((current) =>
+              current.filter((other) => partKey(other.part) !== partKey(mark.part)),
+            )
+          }
+          onSend={send}
+          threads={earlier.map((entry) => entry.thread)}
+          onOpenThread={reopen}
+          onRemoveThread={(id) =>
+            setEarlier((current) => current.filter((entry) => entry.thread.id !== id))
+          }
+          full={full}
+          onToggleFull={() => setFullScreen(!full)}
+          onClose={closeChat}
+          reducedMotion={reducedMotion}
+        />
+      </main>
+    </div>
   );
 }

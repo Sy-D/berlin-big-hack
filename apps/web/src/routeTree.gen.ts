@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
+import { Route as AppRouteImport } from "./routes/app";
 import { Route as ProtoLandingPromptNeonRouteImport } from "./routes/proto.landing-prompt-neon";
 import { Route as ProtoLandingSplitRouteImport } from "./routes/proto.landing-split";
 import { Route as UnitsIndexRouteImport } from "./routes/units.index";
@@ -18,6 +19,11 @@ import { Route as UnitsUnitIdRouteImport } from "./routes/units.$unitId";
 const IndexRoute = IndexRouteImport.update({
   id: "/",
   path: "/",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AppRoute = AppRouteImport.update({
+  id: "/app",
+  path: "/app",
   getParentRoute: () => rootRouteImport,
 } as any);
 const ProtoLandingPromptNeonRoute = ProtoLandingPromptNeonRouteImport.update({
@@ -43,6 +49,7 @@ const UnitsUnitIdRoute = UnitsUnitIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
+  "/app": typeof AppRoute;
   "/proto/landing-prompt-neon": typeof ProtoLandingPromptNeonRoute;
   "/proto/landing-split": typeof ProtoLandingSplitRoute;
   "/units/$unitId": typeof UnitsUnitIdRoute;
@@ -50,6 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
+  "/app": typeof AppRoute;
   "/proto/landing-prompt-neon": typeof ProtoLandingPromptNeonRoute;
   "/proto/landing-split": typeof ProtoLandingSplitRoute;
   "/units/$unitId": typeof UnitsUnitIdRoute;
@@ -58,6 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
+  "/app": typeof AppRoute;
   "/proto/landing-prompt-neon": typeof ProtoLandingPromptNeonRoute;
   "/proto/landing-split": typeof ProtoLandingSplitRoute;
   "/units/$unitId": typeof UnitsUnitIdRoute;
@@ -67,6 +76,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
     | "/"
+    | "/app"
     | "/proto/landing-prompt-neon"
     | "/proto/landing-split"
     | "/units/$unitId"
@@ -74,6 +84,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
+    | "/app"
     | "/proto/landing-prompt-neon"
     | "/proto/landing-split"
     | "/units/$unitId"
@@ -81,6 +92,7 @@ export interface FileRouteTypes {
   id:
     | "__root__"
     | "/"
+    | "/app"
     | "/proto/landing-prompt-neon"
     | "/proto/landing-split"
     | "/units/$unitId"
@@ -89,6 +101,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
+  AppRoute: typeof AppRoute;
   ProtoLandingPromptNeonRoute: typeof ProtoLandingPromptNeonRoute;
   ProtoLandingSplitRoute: typeof ProtoLandingSplitRoute;
   UnitsUnitIdRoute: typeof UnitsUnitIdRoute;
@@ -102,6 +115,13 @@ declare module "@tanstack/react-router" {
       path: "/";
       fullPath: "/";
       preLoaderRoute: typeof IndexRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/app": {
+      id: "/app";
+      path: "/app";
+      fullPath: "/app";
+      preLoaderRoute: typeof AppRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/proto/landing-prompt-neon": {
@@ -137,6 +157,7 @@ declare module "@tanstack/react-router" {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AppRoute: AppRoute,
   ProtoLandingPromptNeonRoute: ProtoLandingPromptNeonRoute,
   ProtoLandingSplitRoute: ProtoLandingSplitRoute,
   UnitsUnitIdRoute: UnitsUnitIdRoute,

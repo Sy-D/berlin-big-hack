@@ -10,13 +10,13 @@ export const chatRequestSchema = z.object({
 });
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
 
-/** Example reports: they swap in the empty field and sit under it as pills. Each points at the part it is about. */
+/** Example reports: they swap in the empty field and sit under it as pills. */
 export const EXAMPLES = [
-  { text: "No hot water in the shower", part: { kind: "riser", unitId: "4" } },
-  { text: "The key box won't open", part: { kind: "keyBox", unitId: "2" } },
-  { text: "Wi-Fi is down in the apartment", part: { kind: "unit", unitId: "5" } },
-  { text: "The kitchen sink is leaking", part: { kind: "unit", unitId: "6" } },
-] as const satisfies readonly { text: string; part: Part }[];
+  "No hot water in the shower",
+  "The key box won't open",
+  "Wi-Fi is down in the apartment",
+  "The kitchen sink is leaking",
+] as const;
 
 /** The open report the demo starts with: the guest in Unit 7 has had a cold shower since earlier. */
 export const EARLIER_REPORT = { unitId: "7", minutesAgo: 40 } as const;
@@ -30,6 +30,17 @@ const TOPIC_WORDS: readonly (readonly [Topic, readonly string[]])[] = [
   ["heating", ["heating", "radiator", "heater", "freezing"]],
   ["leak", ["leak", "drip", "sink", "flood", "water on the floor"]],
 ];
+
+/** Where a report that marks nothing most likely points in the demo building. */
+const LIKELY_PART = {
+  hotWater: { kind: "riser", unitId: "4" },
+  access: { kind: "keyBox", unitId: "2" },
+  wifi: { kind: "unit", unitId: "5" },
+  heating: { kind: "unit", unitId: "8" },
+  leak: { kind: "unit", unitId: "6" },
+} as const satisfies Record<Exclude<Topic, "unknown">, Part>;
+
+const INVITE = "If it is somewhere else, mark the part in the building and send again.";
 
 export function topicOf(text: string): Topic {
   const normalized = text.toLowerCase();
@@ -87,6 +98,8 @@ export interface Ticket extends Playbook {
 
 export interface Reply {
   readonly intro: string;
+  /** For a report without marks: an optional nudge to mark the part in the model. */
+  readonly invite: string | null;
   readonly tickets: readonly Ticket[];
   /** The units the model lights for this reply. */
   readonly litUnitIds: readonly string[];
@@ -149,23 +162,40 @@ function unitTicket(
 export function planReply(request: ChatRequest): Reply {
   const { text, marks } = chatRequestSchema.parse(request);
   const topic = topicOf(text);
-  if (marks.length === 0) {
+  if (marks.length === 0 && topic === "unknown") {
     return {
-      intro:
-        "Show me where it is first. Tap the part in the building, or pick it from the list beside the model, and send again.",
-      tickets: [],
+      intro: "I opened one ticket for the host on duty.",
+      invite: INVITE,
+      tickets: [
+        {
+          id: "look",
+          title: "A host checks in",
+          summary:
+            "The message does not say what is wrong yet, so the host on duty asks the guest for a photo.",
+          marks: [],
+          unitIds: [],
+          urgency: "Same-day",
+          ...PLAYBOOKS.look,
+        },
+      ],
       litUnitIds: [],
       riserLit: false,
     };
   }
+  // Nothing marked: triage from the words and point at the likeliest part.
+  const inferred = marks.length === 0;
+  const working =
+    marks.length > 0 || topic === "unknown"
+      ? marks
+      : [{ part: LIKELY_PART[topic], status: "broken" } satisfies Mark];
 
   const onRiser = (mark: Mark) =>
     RISER_UNIT_IDS.includes(mark.part.unitId) &&
     (mark.part.kind === "riser" ||
       mark.part.kind === "stopcock" ||
       (mark.part.kind === "unit" && topic === "hotWater"));
-  const riserMarks = marks.filter(onRiser);
-  const rest = marks.filter((mark) => !onRiser(mark));
+  const riserMarks = working.filter(onRiser);
+  const rest = working.filter((mark) => !onRiser(mark));
 
   const tickets: Ticket[] = riserMarks.length > 0 ? [riserTicket(riserMarks)] : [];
   const byUnit = Map.groupBy(rest, (mark) => mark.part.unitId);
@@ -229,11 +259,13 @@ export function planReply(request: ChatRequest): Reply {
   }
 
   const litUnitIds = unique(tickets.flatMap((ticket) => ticket.unitIds));
+  const opened =
+    tickets.length === 1
+      ? `I opened one ticket for ${unitList(litUnitIds)}.`
+      : `I opened ${tickets.length} tickets for ${unitList(litUnitIds)}.`;
   return {
-    intro:
-      tickets.length === 1
-        ? `I opened one ticket for ${unitList(litUnitIds)}.`
-        : `I opened ${tickets.length} tickets for ${unitList(litUnitIds)}.`,
+    intro: inferred ? `From your message this sounds like ${labels(working)}. ${opened}` : opened,
+    invite: inferred ? INVITE : null,
     tickets,
     litUnitIds,
     riserLit: riserMarks.length > 0,

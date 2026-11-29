@@ -38,10 +38,10 @@ const preloads = Array.from(
 const entry = "index.html";
 const routes = [
   { template: "/", source: "index", fixtures: false },
+  { template: "/app", source: "app", fixtures: false },
   { template: "/units", source: "units.index", fixtures: true },
   { template: "/units/$unitId", source: "units.$unitId", fixtures: true },
   { template: "/proto/landing-prompt-neon", source: "proto.landing-prompt-neon", fixtures: false },
-  { template: "/proto/landing-split", source: "proto.landing-split", fixtures: false },
 ];
 
 function routeComponent(source: string) {

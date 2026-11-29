@@ -33,8 +33,6 @@ interface ChatProps {
   readonly reducedMotion: boolean;
 }
 
-const EXAMPLE_TEXTS = EXAMPLES.map((example) => example.text);
-
 /**
  * The chat side, built from the owner's chat pieces on landing-prompt-neon: the prompt input with speech, swapping
  * examples and pills, the thinking orb, close, full screen and earlier chats. Marked parts ride along as chips.
@@ -68,23 +66,25 @@ export function Chat({
   }, [turns, reducedMotion]);
 
   return (
-    <section className={styles.chat} aria-labelledby="chat-heading">
-      <header className={styles.chatHeader}>
-        <h1 id="chat-heading" className={styles.brand}>
-          Spare Key
-        </h1>
-        <span className={styles.demoTag}>Demo building, Torstrasse 112</span>
-        {chatting ? (
-          <ChatTools
-            full={full}
-            onClose={onClose}
-            onToggleFull={onToggleFull}
-            className={styles.tools}
-          />
-        ) : null}
-      </header>
+    <section className={styles.chat} aria-label="Chat with Spare Key">
+      {chatting ? (
+        <ChatTools
+          full={full}
+          onClose={onClose}
+          onToggleFull={onToggleFull}
+          className={styles.tools}
+        />
+      ) : null}
 
-      <div ref={logRef} className={styles.log} aria-live="polite">
+      {/* Focusable, so keyboard users can scroll the conversation. */}
+      <div
+        ref={logRef}
+        className={styles.log}
+        role="log"
+        aria-label="Conversation"
+        aria-live="polite"
+        tabIndex={0}
+      >
         <p className={styles.welcome}>
           Hi, I am Spare Key. Tap whatever is not working in the building, or pick it from the list,
           then tell me what happened.
@@ -94,13 +94,13 @@ export function Chat({
             <div className={styles.pills} role="group" aria-label="Example guest reports">
               {EXAMPLES.map((example, index) => (
                 <button
-                  key={example.text}
+                  key={example}
                   type="button"
                   className={styles.pill}
                   data-active={(draft === "" && index === exampleIndex) || undefined}
-                  onClick={() => onSend(example.text)}
+                  onClick={() => onSend(example)}
                 >
-                  {example.text}
+                  {example}
                 </button>
               ))}
             </div>
@@ -156,7 +156,7 @@ export function Chat({
           value={draft}
           onChange={onDraftChange}
           onSubmit={onSend}
-          examples={EXAMPLE_TEXTS}
+          examples={EXAMPLES}
           exampleIndex={exampleIndex}
           placeholder={rotating ? undefined : "Add a detail"}
         />
@@ -182,6 +182,7 @@ function ReplyCards({ reply }: { readonly reply: Reply }) {
       {reply.tickets.map((ticket) => (
         <TicketCard key={ticket.id} ticket={ticket} />
       ))}
+      {reply.invite ? <p className={styles.invite}>{reply.invite}</p> : null}
     </div>
   );
 }
@@ -197,13 +198,15 @@ function TicketCard({ ticket }: { readonly ticket: Ticket }) {
       </div>
       <h2 className={chatStyles.cardTitle}>{ticket.title}</h2>
       <p className={chatStyles.cardBody}>{ticket.summary}</p>
-      <ul className={`${styles.chipRow} ${styles.ticketParts}`} aria-label="Parts on this ticket">
-        {ticket.marks.map((mark) => (
-          <li key={partKey(mark.part)} className={styles.chip} data-status={mark.status}>
-            <MarkLabel mark={mark} />
-          </li>
-        ))}
-      </ul>
+      {ticket.marks.length > 0 ? (
+        <ul className={`${styles.chipRow} ${styles.ticketParts}`} aria-label="Parts on this ticket">
+          {ticket.marks.map((mark) => (
+            <li key={partKey(mark.part)} className={styles.chip} data-status={mark.status}>
+              <MarkLabel mark={mark} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <dl className={chatStyles.detailList}>
         <div className={chatStyles.detailItem}>
           <dt>Next step</dt>
