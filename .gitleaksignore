@@ -1,0 +1,6 @@
+# One verified false positive, ignored by exact fingerprint (commit:file:rule:line). The rule stays on for
+# every other finding. Remove this line once the poppy-agent branch is rewritten without the value.
+# The value is an Android signing-certificate hash (android:apk-key-hash:...), which is public by design
+# (it is published in Digital Asset Links). Reviewed 2026-11-29; see docs/SECURITY.md.
+1feb88f7815ba48d509c6c1e0882840ba28ae64d:tests/native-workers.test.js:generic-api-key:12
+4b6a8ab562fb0545d996df3f78b43dcf16f7d92b:backend/sparekey-api/tests/native-workers.test.js:generic-api-key:12

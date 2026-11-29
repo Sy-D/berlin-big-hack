@@ -75,6 +75,15 @@ If a React Aria upgrade changes the injected text, the hash stops matching and t
 
 On 2026-11-28, a temporary local Hono middleware returned HTTP 503 before the authentication routes. All 10 PostgreSQL HTTP integration tests failed. Removing the middleware restored all 10 tests, including session rotation, single-use recovery, concurrent verification, factor replacement, quotas, cancellation and Origin enforcement. The middleware was removed before commit.
 
+## Gitleaks exceptions
+
+| Fingerprint                                                                                                                   | Why it is not a secret                                                                                                                                               | Review                                                                                      | Removal                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `1feb88f…:tests/native-workers.test.js:generic-api-key:12` (branch `poppy-agent`)                                             | Android signing-certificate hash (`android:apk-key-hash:…`). It identifies the app's signing key and is public by design (Digital Asset Links). It grants no access. | Value inspected masked on 2026-11-29; the author was asked to replace it with a fake value. | Delete the `.gitleaksignore` line when that commit is no longer reachable from any ref. |
+| `4b6a8ab…:backend/sparekey-api/tests/native-workers.test.js:generic-api-key:12` (branch `feat/sparekey-suite-3d-hausmeister`) | Same line as above, moved into `backend/sparekey-api`: the identical public Android signing-certificate hash.                                                        | Line content compared against the reviewed finding (identical) on 2026-11-29.               | Delete the line when that commit is no longer reachable from any ref.                   |
+
+Only exact fingerprints go into `.gitleaksignore`. No path, rule or regex allowlists.
+
 ## Lockfile for dependency scanners
 
 `bun.lock` is the source of truth. Aikido does not read it, so `yarn.lock` (v1) is generated from it with
