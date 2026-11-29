@@ -20,6 +20,19 @@ const PROBLEM_WORDS: ReadonlyMap<string, string> = new Map([
   ["default", "Other"],
 ]);
 
+export const PROBLEM_CATEGORIES = [
+  "heating_hot_water",
+  "broken_item",
+  "safety",
+  "wifi",
+  "lock_battery",
+  "access",
+  "cleanliness",
+  "pests",
+  "noise_rules",
+  "default",
+] as const;
+
 export function problemLabel(category: string) {
   const known = PROBLEM_WORDS.get(category);
   if (known) return known;

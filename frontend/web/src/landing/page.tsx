@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { CaretakerRightPanel, type RightPanelTab } from "@/caretaker/tickets-panel";
 import type { ChatThread } from "@/components/chat/chat-panel";
 import { Chat, type Turn } from "./chat";
 import { ModelPanel } from "./model-panel";
+import type { SceneMark } from "./scene";
 import { LandingSections } from "./sections";
 import { type Mark, type MarkStatus, type Part, partKey, partLabel, toggleMark } from "./parts";
 import {
@@ -41,15 +43,18 @@ function litBy(turns: readonly Turn[]): Lit {
   return reply ? { litUnits: reply.litUnits, riserLit: reply.riserLit } : NOTHING_LIT;
 }
 
-// Staff log in through the Poppy staff app on its own origin; without it configured there is no link.
-const poppyUrl = (import.meta.env.VITE_PUBLIC_POPPY_URL ?? "http://localhost:3100").replace(
-  /\/+$/,
-  "",
-);
-const staffLogin = `${poppyUrl}/sparekey-staff.html`;
-
-/** Split view: the building on one side, the chat on the other. Parts marked in the model travel with the message. */
+/** Split view: the building on one side, the chat or caretaker tickets on the other. */
 export function LandingSplitPage() {
+  const search = useSearch({ from: "/" });
+  const navigate = useNavigate({ from: "/" });
+  const panel: RightPanelTab = search.panel ?? "chat";
+  const setPanel = useCallback(
+    (next: RightPanelTab) => {
+      void navigate({ search: (prev) => ({ ...prev, panel: next }), replace: true });
+    },
+    [navigate],
+  );
+  const [ticketMarks, setTicketMarks] = useState<readonly SceneMark[]>([]);
   const reducedMotion = useSyncExternalStore(
     subscribeToMotion,
     () => matchMedia(reducedMotionQuery).matches,
@@ -178,18 +183,12 @@ export function LandingSplitPage() {
         <Link className={styles.barLink} to="/proto/explore">
           Explore
         </Link>
-        <div className={styles.account} data-slot="account">
-          {staffLogin ? (
-            <a className={styles.login} href={staffLogin}>
-              Log in
-            </a>
-          ) : null}
-        </div>
+        <div className={styles.account} data-slot="account" />
       </header>
       <main>
         <div className={styles.split}>
           <ModelPanel
-            view={{ marks, ...lit, focusUnitId, reducedMotion }}
+            view={{ marks: [...ticketMarks, ...marks], ...lit, focusUnitId, reducedMotion }}
             selectedUnitId={selectedUnitId}
             status={status}
             onStatusChange={setStatus}
@@ -198,29 +197,40 @@ export function LandingSplitPage() {
             onPick={handlePick}
             onShowBuilding={() => setFocusUnitId(null)}
           />
-          <Chat
-            inputRef={inputRef}
-            turns={turns}
-            draft={draft}
-            onDraftChange={setDraft}
-            marks={marks}
-            onRemoveMark={(mark) =>
-              setMarks((current) =>
-                current.filter((other) => partKey(other.part) !== partKey(mark.part)),
-              )
-            }
-            onSend={send}
-            examples={examplesFor({ focusUnitId, marks })}
-            threads={earlier.map((entry) => entry.thread)}
-            onOpenThread={reopen}
-            onRemoveThread={(id) =>
-              setEarlier((current) => current.filter((entry) => entry.thread.id !== id))
-            }
-            full={full}
-            onToggleFull={() => setFullScreen(!full)}
-            onClose={closeChat}
-            reducedMotion={reducedMotion}
-          />
+          <CaretakerRightPanel
+            panel={panel}
+            onPanelChange={setPanel}
+            focusUnitId={focusUnitId}
+            onFocusUnit={(unitId) => {
+              if (unitId) focusUnit(unitId);
+              else setFocusUnitId(null);
+            }}
+            onTicketMarksChange={setTicketMarks}
+          >
+            <Chat
+              inputRef={inputRef}
+              turns={turns}
+              draft={draft}
+              onDraftChange={setDraft}
+              marks={marks}
+              onRemoveMark={(mark) =>
+                setMarks((current) =>
+                  current.filter((other) => partKey(other.part) !== partKey(mark.part)),
+                )
+              }
+              onSend={send}
+              examples={examplesFor({ focusUnitId, marks })}
+              threads={earlier.map((entry) => entry.thread)}
+              onOpenThread={reopen}
+              onRemoveThread={(id) =>
+                setEarlier((current) => current.filter((entry) => entry.thread.id !== id))
+              }
+              full={full}
+              onToggleFull={() => setFullScreen(!full)}
+              onClose={closeChat}
+              reducedMotion={reducedMotion}
+            />
+          </CaretakerRightPanel>
         </div>
         {full ? null : <LandingSections />}
       </main>

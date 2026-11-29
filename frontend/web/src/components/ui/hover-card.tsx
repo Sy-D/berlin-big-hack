@@ -24,7 +24,7 @@ function HoverCardContent({
   placement = "top",
   ...props
 }: Omit<PopoverProps, "children" | "className"> & {
-  className?: string;
+  className?: string | undefined;
   children: React.ReactNode;
   "aria-label": string;
 }) {

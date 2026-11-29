@@ -1,5 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { CaretakerPage } from "@/caretaker/page";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-// The caretaker dashboard: the caretaker's buildings in 3D, lit by live tickets from the case brain.
-export const Route = createFileRoute("/caretaker")({ component: CaretakerPage });
+// The caretaker view lives on `/` (with the Tickets tab). Keep search params on redirect.
+export const Route = createFileRoute("/caretaker")({
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: "/", search: { panel: "tickets", ...search }, replace: true });
+  },
+});

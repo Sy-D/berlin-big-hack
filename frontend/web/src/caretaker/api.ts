@@ -116,6 +116,33 @@ export interface TraceInput {
   }[];
 }
 
+export const PRIORITIES = ["P1", "P2", "P3", "P4"] as const;
+export type TicketPriority = (typeof PRIORITIES)[number];
+
+export interface CreateTicketInput extends TraceInput {
+  readonly title: string;
+  readonly building_id: string;
+  readonly unit_id: string | null;
+  readonly category: string;
+  readonly priority: TicketPriority;
+  readonly hausmeister_id?: string;
+}
+
+/** Creates a new caretaker ticket through the case brain. */
+export async function createTicket(input: CreateTicketInput) {
+  const response = await fetch(`${BASE}/tickets`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) {
+    throw new Error(
+      "The ticket was not created. Check the title and reason (at least 3 characters).",
+    );
+  }
+  return ticketDetailSchema.parse(await response.json());
+}
+
 /** A traced status change: the case brain refuses it without a reason (422) or for a move it does not allow (409). */
 export async function changeStatus(ticketId: string, to: TicketStatus, trace: TraceInput) {
   const response = await fetch(`${BASE}/tickets/${encodeURIComponent(ticketId)}/status`, {
@@ -127,6 +154,32 @@ export async function changeStatus(ticketId: string, to: TicketStatus, trace: Tr
     throw new Error("That status change is not allowed from the current status.");
   if (!response.ok)
     throw new Error("The change was not saved. Add a reason of at least three characters.");
+  return ticketDetailSchema.parse(await response.json());
+}
+
+/** Adds or updates the caretaker note on a ticket. */
+export async function addTicketNote(ticketId: string, note: string, trace: TraceInput) {
+  const response = await fetch(`${BASE}/tickets/${encodeURIComponent(ticketId)}/update`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ note, ...trace }),
+  });
+  if (!response.ok) {
+    throw new Error("The note was not saved. Add at least three characters.");
+  }
+  return ticketDetailSchema.parse(await response.json());
+}
+
+/** Reassigns a ticket to another caretaker on the roster. */
+export async function reassignTicket(ticketId: string, to: string, trace: TraceInput) {
+  const response = await fetch(`${BASE}/tickets/${encodeURIComponent(ticketId)}/reassign`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ to, ...trace }),
+  });
+  if (!response.ok) {
+    throw new Error("The reassignment was not saved. Add a reason of at least three characters.");
+  }
   return ticketDetailSchema.parse(await response.json());
 }
 
