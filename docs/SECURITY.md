@@ -88,4 +88,3 @@ Only exact fingerprints go into `.gitleaksignore`. No path, rule or regex allowl
 `bun.lock` is the source of truth. Aikido does not read it, so `yarn.lock` (v1) is generated from it with
 `bun run lockfile:yarn` and committed. The `Bun audit` job regenerates it and fails when it differs, so the two
 never drift. Never edit `yarn.lock` by hand and never install with yarn or npm.
-
