@@ -9,6 +9,7 @@
   ],
   "type": "module",
   "scripts": {
+    "dev": "bun scripts/dev.ts",
     "dev:services": "docker compose --env-file .env -f deploy/dev/compose.yaml up -d --wait",
     "dev:services:down": "docker compose --env-file .env -f deploy/dev/compose.yaml down",
     "db:migrate": "bun backend/packages/db/src/migrate.ts",
