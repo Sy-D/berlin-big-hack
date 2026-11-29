@@ -233,6 +233,9 @@ test("marks go out with an empty field, by Enter and by Send", async ({ page }) 
 });
 
 test("every part marked at once is sent and answered", async ({ page }) => {
+  // 39 marks across nine apartments: reduced motion skips the camera moves, and the test gets twice the default time.
+  test.setTimeout(60_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const picker = page.getByRole("combobox", { name: "Apartment" });
   let marked = 0;
