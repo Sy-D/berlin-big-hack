@@ -108,16 +108,32 @@ const views = {
 // ---------------- Stress lab: saved stress tests of the case brain (stress/index.json, office account only) ----------------
 let stressTests = null;
 const eur = (x) => '€' + Number(x || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
-function solvedTag(t) {
-  if (!t.after_visit || !t.with_repair) return `<span class="status progress">${t.after_visit ? 'No repair' : 'Not measured'}</span>`;
-  const tone = t.solved === t.with_repair ? 'done' : t.solved ? 'waiting' : 'urgent';
-  return `<span class="status ${tone}">${t.solved} of ${t.with_repair} solved</span>`;
-}
-function budgetCell(t) {
+const stressDots = (n) => `<span class="st-dots" role="img" aria-label="judge ${n} of 5">${[1,2,3,4,5].map((i) => `<i class="${i <= Math.round(n) ? 'on' : ''}"></i>`).join('')}</span>`;
+const stressTime = (x) => x == null ? '' : x < 0.1 ? 'instant' : `${x.toFixed(1)} s per reply`;
+const stressWeek = { data: 'normal week', busy: 'busy week', overloaded: 'overloaded week' };
+function stressCard(t) {
+  const names = Object.entries(t.titles || {});
+  const title = names.length ? names.slice(0, 2).map(([, v]) => esc(v)).join(' · ') : esc(t.scenarios.join(', '));
+  const more = names.length > 2 ? `<small>and ${names.length - 2} more scenario${names.length - 2 === 1 ? '' : 's'}</small>` : '';
+  const rows = (t.per_technique || []).map((x) => `<div class="st-row"><span class="t">${esc(x.label)}</span>${x.judge == null ? '<span></span>' : stressDots(x.judge)}<span class="st-time">${x.uses_model ? stressTime(x.per_reply_s) : 'no AI'}</span></div>`).join('');
+  const solved = t.after_visit && t.with_repair ? `<span class="status ${t.solved === t.with_repair ? 'done' : t.solved ? 'waiting' : 'urgent'}">${t.solved} of ${t.with_repair} repairs solved</span>` : '';
   const d = t.day_budget;
-  if (!d) return '<small>none</small>';
-  const per = Object.entries(d.per_technique).map(([k, v]) => `${esc(k)} ${eur(v)}`).join(', ');
-  return `<strong>${eur(d.budget_eur)} ${d.mode === 'enforce' ? '(agent must respect it)' : '(measured)'}</strong><small>${d.over.length ? `over: ${esc(d.over.join(', '))}` : 'all within'} · ${per}</small>`;
+  const budget = d ? `<span class="status ${d.over.length ? 'urgent' : 'done'}">${d.over.length ? 'Over' : 'Within'} the ${eur(d.budget_eur)} daily budget</span>` : '';
+  const day = new Date(t.started).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  return `<article class="st-card"><div class="st-when">${esc(day)} · ${esc(stressWeek[t.workload] || t.workload)}</div>
+    <h3 class="st-title">${title}${more}</h3>
+    <div class="st-rows">${rows}</div>
+    <div class="st-foot">${solved}${budget}<button class="mini-btn open" type="button" data-stress="${esc(t.id)}">Open</button></div></article>`;
+}
+function stressHero(list) {
+  const rep = list.filter((t) => t.after_visit && t.with_repair);
+  const solved = rep.reduce((a, t) => a + t.solved, 0), repairs = rep.reduce((a, t) => a + t.with_repair, 0);
+  const fast = list.flatMap((t) => (t.per_technique || []).filter((x) => x.uses_model && x.per_reply_s != null)).sort((a, b) => a.per_reply_s - b.per_reply_s)[0];
+  const runs = list.reduce((a, t) => a + t.runs, 0);
+  const kpi = (v, l) => `<div class="st-kpi"><b>${v}</b><span>${l}</span></div>`;
+  return kpi(list.length, `saved tests, ${runs} conversations in all`) +
+    (repairs ? kpi(`${solved} of ${repairs}`, 'repairs solved and confirmed by the guest') : '') +
+    (fast ? kpi(`${fast.per_reply_s.toFixed(1)} s`, `fastest reply (${esc(fast.label)})`) : '');
 }
 async function renderStress() {
   if (!stressTests) {
@@ -126,25 +142,19 @@ async function renderStress() {
       if (!res.ok) throw new Error(res.status === 403 ? 'The saved tests are for the office account.' : 'Could not load the saved tests.');
       stressTests = (await res.json()).batches;
     } catch (error) {
-      $('stressRows').innerHTML = `<tr><td colspan="7" class="empty">${esc(error.message)}</td></tr>`;
+      $('stressCards').innerHTML = `<div class="empty">${esc(error.message)}</div>`;
       return;
     }
   }
-  $('stressRows').innerHTML = stressTests.length ? stressTests.map((t) => `<tr>
-    <td><strong>${esc(t.scenarios.join(', '))}</strong><small>${esc(dateTime.format(new Date(t.started)))} · workload ${esc(t.workload)} · after the visit ${t.after_visit ? 'on' : 'off'}${t.stopped ? ' · ' + esc(t.stopped) : ''}</small></td>
-    <td>${esc(t.techniques.join(', '))}<small>${t.runs} of ${t.cells} runs</small></td>
-    <td>${solvedTag(t)}</td>
-    <td><strong>${Math.round((t.checks || 0) * 100)} % checks</strong><small>${t.judge == null ? 'no judge' : `judge ${t.judge.toFixed(1)} of 5`}</small></td>
-    <td><strong>${t.seconds_per_turn ?? '–'} s per turn</strong><small>operations ${eur(t.operations_eur)} · AI $${Number(t.ai_usd || 0).toFixed(3)}</small></td>
-    <td>${budgetCell(t)}</td>
-    <td><button class="mini-btn" type="button" data-stress="${esc(t.id)}">Open</button></td></tr>`).join('') : '<tr><td colspan="7" class="empty">No saved tests yet.</td></tr>';
+  $('stressHero').innerHTML = stressTests.length ? stressHero(stressTests) : '';
+  $('stressCards').innerHTML = stressTests.length ? stressTests.map(stressCard).join('') : '<div class="empty">No saved tests yet.</div>';
 }
 function openStress(id) {
   const t = (stressTests || []).find((x) => x.id === id);
   if (!t) return;
   const url = `/stress/${encodeURIComponent(id)}.html`;
-  $('stressTitle').textContent = `${t.scenarios.join(', ')} · ${t.techniques.join(', ')}`;
-  $('stressSub').textContent = `Saved ${dateTime.format(new Date(t.started))}. Click a result box for the conversation, the step chart and the cost table.`;
+  $('stressTitle').textContent = Object.values(t.titles || {}).slice(0, 2).join(' · ') || t.scenarios.join(', ');
+  $('stressSub').textContent = `Saved ${dateTime.format(new Date(t.started))}. Click a result to see the conversation and every step the agent took.`;
   $('stressOpen').href = url;
   $('stressFrame').src = url;
   $('stressViewer').hidden = false;

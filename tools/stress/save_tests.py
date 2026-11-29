@@ -23,7 +23,7 @@ from pathlib import Path
 DEST = Path(__file__).resolve().parents[2] / "frontend" / "sparekey-web" / "stress"
 CODE_WORD = re.compile(r"(?i)\b(code|pin|keybox|key box|key-box|schlüssel)\b(?!_)")
 NUMBER = re.compile(r"(?<![\w.,:/-])\d{4,6}(?![\w.,:/-])")
-YEAR = re.compile(r"^20[2-3]\d$")
+YEAR = re.compile(r"^(19|20)\d\d$")  # years (a boiler from 2009); real access codes are matched exactly above
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}")
 PHONE = re.compile(r"\+\d{2}[\d ]{7,}\d")
 
@@ -58,7 +58,29 @@ def leaks(text: str, codes: set[str]) -> list[str]:
     return found
 
 
-def summary(bid: str, b: dict) -> dict | None:
+def embedded(report: str) -> dict:
+    """The data a saved report carries (catalog, batch), to name scenarios and techniques in words."""
+    start = report.find("window.STRESS_STATIC = ")
+    end = report.find(";</script>", start)
+    if start < 0 or end < 0:
+        return {}
+    return json.loads(report[start + len("window.STRESS_STATIC = ") : end].replace("<\\/", "</"))
+
+
+def technique_stats(cells: list[dict]) -> dict:
+    turns = sum(c["metrics"]["brain_turns"] for c in cells)
+    secs = sum((c["metrics"].get("avg_turn_seconds") or 0) * c["metrics"]["brain_turns"] for c in cells)
+    rep = [c["timeline"] for c in cells if c.get("timeline") and c["timeline"].get("solved") is not None]
+    judged = [c["judge"]["overall"] for c in cells if c.get("judge")]
+    return {
+        "solved": sum(1 for t in rep if t["solved"]),
+        "with_repair": len(rep),
+        "judge": round(sum(judged) / len(judged), 2) if judged else None,
+        "per_reply_s": round(secs / turns, 1) if turns else None,
+    }
+
+
+def summary(bid: str, b: dict, cat: dict | None = None) -> dict | None:
     done = [c for c in b["cells"].values() if c.get("status") in ("done", "error")]
     if not done:
         return None
@@ -96,6 +118,16 @@ def summary(bid: str, b: dict) -> dict | None:
         "ai_usd": b.get("spent_usd", 0),
         "day_budget": day,
         "stopped": b.get("stopped"),
+        "titles": {x["id"]: x["title"] for x in (cat or {}).get("scenarios", []) if x["id"] in b["scenarios"]},
+        "per_technique": [
+            {
+                "id": t,
+                "label": next((x["label"] for x in (cat or {}).get("techniques", []) if x["id"] == t), t),
+                "uses_model": next((x.get("llm", True) for x in (cat or {}).get("techniques", []) if x["id"] == t), True),
+                **technique_stats([c for c in done if c.get("technique") == t]),
+            }
+            for t in b["techniques"]
+        ],
     }
 
 
@@ -114,11 +146,12 @@ def main() -> None:
         if not report.exists():
             print(f"skipped {bid}: no report.html (open the batch once on /stress to write it)")
             continue
-        hits = leaks(report.read_text(encoding="utf-8"), codes)
+        text = report.read_text(encoding="utf-8")
+        hits = leaks(text, codes)
         if hits:
             print(f"refused {bid}: {len(hits)} code or contact pattern(s) in the report")
             continue
-        row = summary(bid, json.loads((folder / "batch.json").read_text()))
+        row = summary(bid, json.loads((folder / "batch.json").read_text()), embedded(text).get("catalog"))
         if row is None:
             print(f"skipped {bid}: no finished runs")
             continue

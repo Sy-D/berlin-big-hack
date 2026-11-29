@@ -46,12 +46,31 @@
     <section class="section-view" id="view-workers" aria-label="Workers"><div class="card"><div class="board-head"><div><h2>Worker routing</h2><p>Assign a primary and backup username for each role.</p></div><a class="secondary app-link" href="/sparekey-staff.html">Invite workers</a></div><div class="board-body"><div class="workers" id="workerGrid"></div></div></div></section>
     <section class="section-view" id="view-schedule" aria-label="Operations calendar"><div class="calendar-intro"><div><h2>Appointments and follow-ups</h2><p>Work appointments and follow-ups across all properties, with overdue work visible alongside the calendar.</p></div><div class="calendar-intro-count"><strong id="calendarOpenCount">0</strong><span>open tasks</span></div></div><div class="calendar-toolbar"><div class="calendar-nav"><button id="calendarPrev" aria-label="Previous month">‹</button><h2 id="calendarMonth"></h2><button id="calendarNext" aria-label="Next month">›</button><button id="calendarToday">Today</button></div><div class="calendar-key"><span><i class="key-task"></i>Work task</span><span><i class="key-follow"></i>Follow-up</span></div></div><div class="calendar-layout"><section class="card calendar-card"><div class="calendar-weekdays"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div><div id="calendarGrid" class="calendar-grid" role="grid" aria-label="Monthly operations calendar"></div></section><section class="card calendar-side"><div class="card-head"><div><h2 id="selectedDayTitle">Selected day</h2><p id="selectedDayCount">Choose a date to inspect its work</p></div></div><div id="selectedDayEvents" class="calendar-side-list"></div></section></div><div class="calendar-bottom"><section class="card"><div class="card-head"><div><h2>All scheduled work</h2><p>Appointments and follow-ups, including overdue items</p></div></div><div class="board-body" id="scheduleRows"></div></section><section class="card"><div class="card-head"><div><h2>Unscheduled tasks</h2><p>Open issues without a work appointment</p></div></div><div class="board-body" id="unscheduledRows"></div></section></div></section>
     <section class="section-view" id="view-stress" aria-label="Stress lab">
-      <div class="card">
-        <div class="board-head"><div><h2>Saved stress tests</h2><p>Scenarios played against each reasoning technique, with guests and technicians played by an AI: solved or not, checks, judge, costs and every step. New tests run in the case brain at /stress.</p></div></div>
-        <div class="board-body">
-          <div class="table-wrap"><table class="table"><thead><tr><th>Test</th><th>Techniques</th><th>Solved</th><th>Checks · judge</th><th>Speed and cost</th><th>Daily repair budget</th><th></th></tr></thead><tbody id="stressRows"><tr><td colspan="7" class="empty">Loading saved tests…</td></tr></tbody></table></div>
-        </div>
-      </div>
+      <style>
+        .st-hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:18px}
+        .st-kpi{background:#fff;border:1px solid #ebe6f1;border-radius:17px;padding:18px 20px}
+        .st-kpi b{display:block;font-size:30px;letter-spacing:-.8px;color:#2c2140;line-height:1.1}
+        .st-kpi span{display:block;font-size:12px;color:#8a7f97;margin-top:6px}
+        .st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:16px}
+        .st-card{background:#fff;border:1px solid #ebe6f1;border-radius:17px;padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+        .st-when{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#9a8fa8;font-weight:700}
+        .st-title{font-size:15px;font-weight:700;color:#2c2140;line-height:1.35;margin:0}
+        .st-title small{display:block;font-weight:500;color:#8a7f97;font-size:12px;margin-top:4px}
+        .st-rows{display:grid;gap:7px}
+        .st-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;font-size:12.5px;color:#433650}
+        .st-row .t{font-weight:700}
+        .st-dots{display:inline-flex;gap:3px}
+        .st-dots i{width:8px;height:8px;border-radius:50%;background:#e9e1f1}
+        .st-dots i.on{background:#674098}
+        .st-time{color:#7a6e88;min-width:88px;text-align:right}
+        .st-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:auto}
+        .st-foot .open{margin-left:auto}
+        .st-legend{font-size:12px;color:#8a7f97;margin:0 0 12px}
+        @media(max-width:620px){.st-grid{grid-template-columns:1fr}.st-row{grid-template-columns:minmax(0,1fr) auto}.st-time{grid-column:2}}
+      </style>
+      <div class="st-hero" id="stressHero"></div>
+      <p class="st-legend">Each test plays real guest situations against the agent's reasoning techniques, with guests and technicians played by an AI. A repair counts as solved only when the guest confirms it works. Dots: the judge's score out of 5. Time: how long the agent takes per reply.</p>
+      <div class="st-grid" id="stressCards"><div class="empty">Loading saved tests…</div></div>
       <div class="card" id="stressViewer" hidden style="margin-top:18px">
         <div class="board-head"><div><h2 id="stressTitle">Saved test</h2><p id="stressSub"></p></div><div class="service-actions"><a class="mini-btn" id="stressOpen" target="_blank" rel="noopener">Open in a new tab</a><button class="mini-btn" type="button" id="stressClose">Close</button></div></div>
         <iframe id="stressFrame" title="Saved stress test report" style="display:block;width:100%;height:82vh;border:0;border-radius:0 0 17px 17px"></iframe>
