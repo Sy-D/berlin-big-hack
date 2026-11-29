@@ -3,9 +3,38 @@
 Each building has a Hausmeister (caretaker) who looks after it. The case brain decides what to do about a guest
 problem; the Hausmeister ticket is the building-side work that follows from it, plus anything the Hausmeister or the
 Verwaltung opens by hand. This is the base for the Hausmeister portal for Arbio partners: one login per Hausmeister,
-their buildings' tickets, and later a 3D twin of each of their buildings.
+their buildings' tickets, and a 3D view of each of their buildings.
 
-Page: http://localhost:8000/hausmeister. API: `docs/ENDPOINTS.md`, section "Hausmeister tickets".
+Pages: http://localhost:8000/hausmeister (plain board) and http://localhost:5173/hausmeister (3D view, below). API:
+`docs/ENDPOINTS.md`, section "Hausmeister tickets".
+
+## 3D view
+
+`frontend/web/src/hausmeister/` (route `/hausmeister` in the web app) draws each of a Hausmeister's buildings with the
+landing page's scene (`src/landing/scene.ts`, the same apartment model and glows) and lights each flat by its live
+tickets:
+
+| Ticket                                             | Model                                      |
+| -------------------------------------------------- | ------------------------------------------ |
+| `blocked`, or `open` with P1                       | flat glows red, label shows the open count |
+| any other active status                            | flat glows amber                           |
+| heating or hot water on a flat with a shared riser | the riser lights up                        |
+| no flat (building-wide)                            | every flat gets a soft outline             |
+| `done`, `cancelled`, removed, archived             | dark                                       |
+
+Click a flat (in the model or the list) to filter the tickets; open a ticket to see its jobs, web alternatives and
+trace, and to change its status with an argument and reasoning steps. The page refreshes on every `hm.ticket.*`
+event from the case brain's stream. Without WebGL 2 the flat list does the same job.
+
+Layouts are generated ahead of time from the Arbio data pack, like the landing's demo building, so zod and the data
+pack stay out of the browser: `cd frontend/web && ARBIO_DATA_DIR=/path/to/data bun
+src/hausmeister/generate-buildings.ts && bun run fmt` writes `buildings-layout.ts` (unit ids, floors and listing
+names only). Floor and position come from the unit SKU; flats stacked in one column are assumed to share a riser,
+because the data pack has no plumbing plan.
+
+The page reaches the case brain under `/brain`: the Vite dev server proxies it to `CASE_BRAIN_URL` (default
+`http://127.0.0.1:8000`). The GCP VM does not run the case brain yet, so in production the page shows "not
+reachable" until a `/brain` route is added to `deploy/gcp-vm/host/Caddyfile`.
 
 ## Who looks after which building
 
@@ -13,11 +42,11 @@ Page: http://localhost:8000/hausmeister. API: `docs/ENDPOINTS.md`, section "Haus
 invented for the demo and holds no contact data. Building IDs are the data pack's; every building has exactly one
 Hausmeister (a test checks this).
 
-| Hausmeister | Buildings |
-| --- | --- |
-| `hm-lindenhof` Klaus Becker | Lindenhof Vorderhaus `bld-c4dd6b9eba2c`, Hinterhaus `bld-650cdd7b0c00` |
-| `hm-kanalblick` Mehmet Yilmaz | Kanalblick `bld-51c890fc63a9` |
-| `hm-wien` Andrea Pichler | Hofgarten Residenz `bld-9582c4544209`, Stadtbahnbogen `bld-2f30329d5c94` |
+| Hausmeister                   | Buildings                                                                |
+| ----------------------------- | ------------------------------------------------------------------------ |
+| `hm-lindenhof` Klaus Becker   | Lindenhof Vorderhaus `bld-c4dd6b9eba2c`, Hinterhaus `bld-650cdd7b0c00`   |
+| `hm-kanalblick` Mehmet Yilmaz | Kanalblick `bld-51c890fc63a9`                                            |
+| `hm-wien` Andrea Pichler      | Hofgarten Residenz `bld-9582c4544209`, Stadtbahnbogen `bld-2f30329d5c94` |
 
 ## Statuses
 
@@ -47,14 +76,14 @@ Events: `hm.ticket.created`, `status`, `updated`, `reassigned`, `removed`, `arch
 from the case's own events (case opened, steps proposed, decisions, jobs, photos), so a ticket leads back to the guest
 message.
 
-| Case brain event | Ticket change |
-| --- | --- |
-| `job.created`, no ticket yet for the case | Open a ticket for the building's Hausmeister with the job |
-| `job.created`, ticket exists | Add the job; a blocked ticket moves to `in_progress` (replacement booked) |
-| `job.disrupted` (cancelled, sick, no-show, late) | Move to `blocked` and search the web for alternatives |
-| `case.resolved` | Move to `done` |
-| `case.reopened` | A done or cancelled ticket moves back to `open` |
-| `case.archived` | Archive a closed ticket |
+| Case brain event                                 | Ticket change                                                             |
+| ------------------------------------------------ | ------------------------------------------------------------------------- |
+| `job.created`, no ticket yet for the case        | Open a ticket for the building's Hausmeister with the job                 |
+| `job.created`, ticket exists                     | Add the job; a blocked ticket moves to `in_progress` (replacement booked) |
+| `job.disrupted` (cancelled, sick, no-show, late) | Move to `blocked` and search the web for alternatives                     |
+| `case.resolved`                                  | Move to `done`                                                            |
+| `case.reopened`                                  | A done or cancelled ticket moves back to `open`                           |
+| `case.archived`                                  | Archive a closed ticket                                                   |
 
 Each source event is handled once, also across restarts: on start the desk replays the log without searching the web.
 
@@ -86,5 +115,5 @@ archive with a trace; disallowed moves return 409; input validation; a missing k
 - Login per Hausmeister. Today `by` names the actor and anyone can change any ticket; the portal will take the
   Hausmeister from the session and only show and change tickets of their buildings.
 - The roster from Arbio's partner list instead of `hausmeister.yaml`.
-- A 3D twin per building, using the same overlay as `/twin/` (`docs/BUILDING_TWIN.md`), coloured by Hausmeister
-  ticket status.
+- Serve the case brain behind `/brain` on the VM so the 3D view works outside dev.
+- Real floor plans and riser data per building instead of the SKU-based layout.

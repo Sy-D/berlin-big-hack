@@ -19,20 +19,20 @@ How to run it: [`DEMO.md`](DEMO.md). Every endpoint: [`ENDPOINTS.md`](ENDPOINTS.
 
 ## Components
 
-| Folder | What it is | Stack |
-| --- | --- | --- |
-| `backend/case-brain` | The case brain: event-sourced cases, agent pipeline, playbook, guards, voice calls, call-backs | Python 3.12, FastAPI, Google ADK, Gemini, Gradium, Neo4j, FastMCP |
-| `backend/case-brain` (MCP) | Two MCP servers the agents use: data (reservations, units, jobs, knowledge, graph) and tools (web search, ops) | FastMCP, Tavily |
-| `backend/sparekey-api` | Operations API: public assistant, office console, staff app, username calls, guest app bridge, Web Push, voice messages | Node, Express, libsql |
-| `frontend/brain-dashboard` | Brain pages: chat and run panel (`/`), decision trace, ticket board, guest page, softphone | Plain HTML and JavaScript |
-| `frontend/3d-building-twin-lindenhof-sample` | 3D building twin for the Verwaltung: buildings, flats, equipment, live cases and jobs; served by the case brain at `/twin/` | React, three.js, Vite, Bun |
-| `frontend/sparekey-web` | Operations pages: public assistant, office console, staff app, guest app (installable PWA) | Plain HTML and JavaScript |
-| `frontend/sparekey-android` | Android launcher (Trusted Web Activity) for a hosted deployment (`-PsparekeyOrigin=`) | Java, Gradle |
-| `deploy/local` | One-command demo stack: 7 containers on 127.0.0.1 (`make up`); the case brain image includes the twin | Docker Compose |
-| `backend/api`, `frontend/web` | TypeScript case API and web app (auth, Vonage Verify 2FA, ClickHouse events) | Bun, TypeScript |
-| `backend/packages`, `frontend/packages` | Shared TypeScript libraries: db, integrations, playbook (API side); shared, building (web side) | Bun, TypeScript |
-| `deploy/dev` | Dev services for the TypeScript API: PostgreSQL, Mailpit, ClickHouse | Docker Compose |
-| `deploy/gcp-vm` | Google Cloud deployment of the TypeScript API and web app | OpenTofu |
+| Folder                                       | What it is                                                                                                                  | Stack                                                             |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `backend/case-brain`                         | The case brain: event-sourced cases, agent pipeline, playbook, guards, voice calls, call-backs                              | Python 3.12, FastAPI, Google ADK, Gemini, Gradium, Neo4j, FastMCP |
+| `backend/case-brain` (MCP)                   | Two MCP servers the agents use: data (reservations, units, jobs, knowledge, graph) and tools (web search, ops)              | FastMCP, Tavily                                                   |
+| `backend/sparekey-api`                       | Operations API: public assistant, office console, staff app, username calls, guest app bridge, Web Push, voice messages     | Node, Express, libsql                                             |
+| `frontend/brain-dashboard`                   | Brain pages: chat and run panel (`/`), decision trace, ticket board, guest page, softphone                                  | Plain HTML and JavaScript                                         |
+| `frontend/3d-building-twin-lindenhof-sample` | 3D building twin for the Verwaltung: buildings, flats, equipment, live cases and jobs; served by the case brain at `/twin/` | React, three.js, Vite, Bun                                        |
+| `frontend/sparekey-web`                      | Operations pages: public assistant, office console, staff app, guest app (installable PWA)                                  | Plain HTML and JavaScript                                         |
+| `frontend/sparekey-android`                  | Android launcher (Trusted Web Activity) for a hosted deployment (`-PsparekeyOrigin=`)                                       | Java, Gradle                                                      |
+| `deploy/local`                               | One-command demo stack: 7 containers on 127.0.0.1 (`make up`); the case brain image includes the twin                       | Docker Compose                                                    |
+| `backend/api`, `frontend/web`                | TypeScript case API and web app (auth, Vonage Verify 2FA, ClickHouse events)                                                | Bun, TypeScript                                                   |
+| `backend/packages`, `frontend/packages`      | Shared TypeScript libraries: db, integrations, playbook (API side); shared, building (web side)                             | Bun, TypeScript                                                   |
+| `deploy/dev`                                 | Dev services for the TypeScript API: PostgreSQL, Mailpit, ClickHouse                                                        | Docker Compose                                                    |
+| `deploy/gcp-vm`                              | Google Cloud deployment of the TypeScript API and web app                                                                   | OpenTofu                                                          |
 
 ## Features by layer
 
@@ -81,6 +81,9 @@ How to run it: [`DEMO.md`](DEMO.md). Every endpoint: [`ENDPOINTS.md`](ENDPOINTS.
   them; a vendor drop-out blocks it, a replacement unblocks it, a resolved case closes it. People change status,
   update, reassign, remove and archive, and every change carries its argument, evidence and reasoning chain, so a
   ticket can be traced back to the guest message (`docs/HAUSMEISTER.md`, page `/hausmeister`).
+- **Hausmeister 3D view.** The web app's `/hausmeister` draws each of the Hausmeister's buildings with the landing
+  page's 3D scene, every flat lit red or amber by its live tickets, with the ticket list, trace and traced status
+  changes beside it (`frontend/web/src/hausmeister/`).
 - **Alternatives from the web.** When a ticket's job changes (vendor cancelled, sick, no-show, late, or the ticket
   is marked blocked) the desk searches Tavily for technicians and help near the property (postcode and city only)
   and shows the leads as untrusted, never booked or called automatically.
@@ -93,12 +96,12 @@ How to run it: [`DEMO.md`](DEMO.md). Every endpoint: [`ENDPOINTS.md`](ENDPOINTS.
 
 The brief says the missing piece is "what to do in a case". That knowledge is in three places:
 
-| Kind | Where | What it holds |
-| --- | --- | --- |
-| Playbook | `backend/case-brain/src/case_brain/resources/playbook.yaml` | 9 case types: allowed steps, teams, priorities, escalation conditions, what the guest is told |
-| Guardrails | `resources/guardrails.yaml`, `PUT /api/guardrails` | Budgets, compensation caps, safety rules, janitor settings |
-| Knowledge graph | Neo4j (or an in-memory graph) | Units, reservations, jobs, knowledge entries, cases, decisions, facts, photos; precedents from earlier jobs feed the planner |
-| Data ontology | Neo4j `Term` nodes | What each data concept means and how it joins (see below) |
+| Kind            | Where                                                       | What it holds                                                                                                                |
+| --------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Playbook        | `backend/case-brain/src/case_brain/resources/playbook.yaml` | 9 case types: allowed steps, teams, priorities, escalation conditions, what the guest is told                                |
+| Guardrails      | `resources/guardrails.yaml`, `PUT /api/guardrails`          | Budgets, compensation caps, safety rules, janitor settings                                                                   |
+| Knowledge graph | Neo4j (or an in-memory graph)                               | Units, reservations, jobs, knowledge entries, cases, decisions, facts, photos; precedents from earlier jobs feed the planner |
+| Data ontology   | Neo4j `Term` nodes                                          | What each data concept means and how it joins (see below)                                                                    |
 
 Quality is measured by 12 golden scenarios (`make eval`), multi-turn follow-up checks, the photo use case
 (`make photo-check`) and the call check (`make call-check`).
@@ -128,16 +131,16 @@ the graph above.
 
 ## Alignment with the brief
 
-| The brief asks for | Status |
-| --- | --- |
-| L1: voice or chat that handles the case end to end | Done: chat, voice calls, photos, actions with guards, call-backs |
-| L2: live helper for the person who takes over | Partly: decision trace, operator questions, approvals. No live listening widget |
-| L3: tickets that know who still has work, change themselves, show ownership | Done: board with scope and owners, vendor disruption handling, field app |
-| Knowledge of what to do (ontology, rule set, playbook) | Done: playbook, guardrails, graph with precedents, bootstrap data ontology |
-| Tickets of different scope, changing while open | Done: reservation, unit and building scope; scope widening; replacements |
-| Guest knows what is going on without hearing too much | Done: leak filter, next-update times, call-backs and voice messages |
-| UX counts as much as function | 3D building twin for the Verwaltung; brain pages and operations apps are plain HTML; not unified with `frontend/web` |
-| Would Arbio use it on Monday | Runs on their data shape and team names; phone channels need provider keys |
+| The brief asks for                                                          | Status                                                                                                               |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| L1: voice or chat that handles the case end to end                          | Done: chat, voice calls, photos, actions with guards, call-backs                                                     |
+| L2: live helper for the person who takes over                               | Partly: decision trace, operator questions, approvals. No live listening widget                                      |
+| L3: tickets that know who still has work, change themselves, show ownership | Done: board with scope and owners, vendor disruption handling, field app                                             |
+| Knowledge of what to do (ontology, rule set, playbook)                      | Done: playbook, guardrails, graph with precedents, bootstrap data ontology                                           |
+| Tickets of different scope, changing while open                             | Done: reservation, unit and building scope; scope widening; replacements                                             |
+| Guest knows what is going on without hearing too much                       | Done: leak filter, next-update times, call-backs and voice messages                                                  |
+| UX counts as much as function                                               | 3D building twin for the Verwaltung; brain pages and operations apps are plain HTML; not unified with `frontend/web` |
+| Would Arbio use it on Monday                                                | Runs on their data shape and team names; phone channels need provider keys                                           |
 
 Hackathon rules: partner technologies used are Google DeepMind (Gemini), Gradium, Tavily, Vonage (Verify 2FA in
 `backend/api`, voice channel adapter) and ClickHouse (case events in `backend/api`). Still to do for the submission: an

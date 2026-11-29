@@ -12,6 +12,8 @@ const apiRoutes = ["/api", "/auth"];
 // Dev only: the API rejects non-GET requests whose Origin is not AUTH_ORIGIN (https). Vite serves http,
 // so the proxy presents the configured origin. scripts/dev.ts passes AUTH_ORIGIN from the root .env.
 const apiOrigin = process.env.AUTH_ORIGIN;
+// The case brain (backend/case-brain) under /brain: the Hausmeister dashboard reads its tickets and event stream.
+const brainTarget = process.env.CASE_BRAIN_URL ?? "http://127.0.0.1:8000";
 
 const renderer = z.enum(["redact", "react-dom"]).default("redact").parse(process.env.RENDERER);
 
@@ -32,12 +34,18 @@ export default defineConfig({
     renderer === "redact" && redact(),
   ],
   server: {
-    proxy: Object.fromEntries(
-      apiRoutes.map((route) => [
-        route,
-        { target: apiTarget, ws: true, headers: apiOrigin ? { origin: apiOrigin } : {} },
-      ]),
-    ),
+    proxy: {
+      ...Object.fromEntries(
+        apiRoutes.map((route) => [
+          route,
+          { target: apiTarget, ws: true, headers: apiOrigin ? { origin: apiOrigin } : {} },
+        ]),
+      ),
+      "/brain": {
+        target: brainTarget,
+        rewrite: (path: string) => path.replace(/^\/brain/, ""),
+      },
+    },
   },
   build: { manifest: true },
 });

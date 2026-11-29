@@ -22,7 +22,8 @@ import {
   type Object3D,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { layout } from "./building/building-layout";
+import type { BuildingScene } from "@sparekey/building";
+import { layout as demoLayout } from "./building/building-layout";
 import { type Mark, type MarkStatus, type Part, type PartKind, RISER_UNIT_IDS } from "./parts";
 import type { LitUnit, UnitRole } from "./reply";
 
@@ -115,10 +116,20 @@ function overlay(depthTest: boolean) {
   return new MeshBasicMaterial({ transparent: true, opacity: 0, depthTest, depthWrite: false });
 }
 
+/** A building to draw: its laid-out units and the units a shared riser runs through. */
+export interface SceneBuilding {
+  readonly layout: BuildingScene;
+  readonly riserUnitIds: readonly string[];
+}
+
+const DEMO: SceneBuilding = { layout: demoLayout, riserUnitIds: RISER_UNIT_IDS };
+
 export async function createSplitScene(
   canvas: HTMLCanvasElement,
   labels: ReadonlyMap<string, HTMLElement>,
+  building: SceneBuilding = DEMO,
 ): Promise<SplitScene> {
+  const { layout, riserUnitIds } = building;
   const { scene: template } = await new GLTFLoader().loadAsync("/models/apartment.glb");
   for (const camera of template.children.filter((node) => node.name.startsWith("Cam_"))) {
     camera.removeFromParent();
@@ -165,7 +176,7 @@ export async function createSplitScene(
     const apartment = template.clone();
     apartment.position.set(...unit.transform.position);
     apartment.rotation.y = unit.transform.rotationY;
-    const onRiser = RISER_UNIT_IDS.includes(unit.unitId);
+    const onRiser = riserUnitIds.includes(unit.unitId);
     const ownRiser = apartment.getObjectByName(NODE_OF.riser);
     if (ownRiser) ownRiser.visible = onRiser;
     group.add(apartment);
