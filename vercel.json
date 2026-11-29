@@ -1,0 +1,80 @@
+{
+  "framework": null,
+  "outputDirectory": "public",
+  "functions": {
+    "api/office.js": {
+      "includeFiles": "public/poppy.html"
+    },
+    "api/minute.js": {
+      "experimentalTriggers": [
+        {
+          "retryAfterSeconds": 30,
+          "topic": "poppy-followups",
+          "type": "queue/v2beta"
+        }
+      ]
+    }
+  },
+  "routes": [
+    {
+      "src": "/android/(poppy\\.apk|latest\\.json)",
+      "status": 410,
+      "headers": {
+        "Cache-Control": "no-store"
+      }
+    },
+    {
+      "src": "/android/(?:(?:guest|worker)/)?update\\.json",
+      "headers": {
+        "Cache-Control": "no-store"
+      },
+      "continue": true
+    },
+    {
+      "src": "/android/releases/(poppy-(?:guest-)?[0-9.]+\\.apk)",
+      "headers": {
+        "Content-Type": "application/vnd.android.package-archive",
+        "Content-Disposition": "attachment; filename=$1",
+        "Cache-Control": "public, max-age=86400"
+      },
+      "continue": true
+    },
+    {
+      "src": "/api/minute",
+      "dest": "/api/minute.js"
+    },
+    {
+      "src": "/api/start-minute",
+      "dest": "/api/start-minute.js"
+    },
+    {
+      "src": "/api/(.*)",
+      "dest": "https://poppy-arbio-ops.netlify.app/api/$1"
+    },
+    {
+      "src": "/poppy\\.html",
+      "dest": "/api/office"
+    },
+    {
+      "src": "/operator-login/?",
+      "dest": "/poppy-office-login.html"
+    },
+    {
+      "src": "/",
+      "dest": "/poppy-app.html"
+    },
+    {
+      "src": "/worker/?",
+      "dest": "/poppy-staff.html"
+    },
+    {
+      "handle": "filesystem"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/start-minute",
+      "schedule": "0 0 * * *"
+    }
+  ]
+}

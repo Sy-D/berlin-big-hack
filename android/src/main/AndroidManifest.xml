@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <application android:label="${poppyName}" android:icon="@drawable/ic_poppy"
+      android:theme="@android:style/Theme.Material.Light.NoActionBar"
+      android:allowBackup="false" android:usesCleartextTraffic="false">
+    <activity android:name=".Home" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity>
+    <activity android:name=".WorkerHome" android:exported="false" android:enabled="${poppyWorkerEnabled}"/>
+    <service android:name=".NativeCallAlerts" android:exported="false" android:enabled="${poppyWorkerEnabled}">
+      <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT"/></intent-filter>
+    </service>
+    <meta-data android:name="asset_statements" android:resource="@string/asset_statements"/>
+  </application>
+</manifest>
