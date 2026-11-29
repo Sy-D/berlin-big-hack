@@ -1,31 +1,18 @@
-/* The prompt input and the mic, ported from deindeutschland's SearchInput. Colour and shadow tokens come from the
-   page (--ink, --surface, --shadow-2, --beam-a, --voice-ring and the rest); the landing page defines them. */
+/* The prompt input and the mic, ported from deindeutschland's SearchInput. Brand tokens come from base.css; the
+   beam colours (--beam-a, --beam-b, --voice-ring) come from the page. */
 
-/* A subtle CSS-only beam around the field; the listening microphone turns it into a slow pulse. */
+/* A filled field with a thin lime beam running round its edge; the listening microphone turns it into a slow pulse. */
 .beamFrame {
   position: relative;
   padding: 2px;
-  border-radius: 100px;
+  border-radius: calc(var(--radius-3xl) + 2px);
   overflow: hidden;
-  box-shadow: var(--shadow-2);
-  transition:
-    border-radius 180ms ease,
-    box-shadow 180ms ease;
 }
 
-.beamFrame:focus-within {
-  box-shadow: var(--shadow-2-hover);
-}
-
-/* Keyboard focus in the field gets a visible ring, not just a deeper shadow. */
+/* Keyboard focus in the field gets a visible ink ring. */
 .beamFrame:has(.textarea:focus-visible) {
-  box-shadow:
-    0 0 0 3px rgba(37, 99, 235, 0.28),
-    var(--shadow-2-hover);
-}
-
-.beamFrame[data-tall] {
-  border-radius: 30px;
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
 }
 
 .beamFrame::before {
@@ -57,14 +44,10 @@
 @keyframes voicePulse {
   0%,
   100% {
-    box-shadow:
-      0 0 0 3px var(--voice-ring),
-      var(--shadow-2);
+    box-shadow: 0 0 0 3px var(--voice-ring);
   }
   50% {
-    box-shadow:
-      0 0 0 9px var(--voice-ring),
-      var(--shadow-2);
+    box-shadow: 0 0 0 9px var(--voice-ring);
   }
 }
 
@@ -78,13 +61,11 @@
   margin: 0;
   padding: 22px 24px 22px 40px;
   border: 1px solid transparent;
-  border-radius: 100px;
-  background: var(--surface);
-  transition: border-radius 180ms ease;
+  border-radius: var(--radius-3xl);
+  background: var(--color-grey-100);
 }
 
 .search[data-tall] {
-  border-radius: 28px;
   align-items: flex-end;
 }
 
@@ -111,7 +92,7 @@
   left: 0;
   right: 0;
   top: 50%;
-  color: var(--ink-faint);
+  color: var(--color-ink-muted);
   line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
@@ -162,7 +143,7 @@
   padding: 10px 0;
   border: 0;
   background: transparent;
-  color: var(--ink);
+  color: var(--color-ink);
   font: inherit;
   line-height: var(--line);
   text-align: left;
@@ -180,7 +161,7 @@
 }
 
 .textarea::placeholder {
-  color: var(--ink-faint);
+  color: var(--color-ink-muted);
 }
 
 .textarea:placeholder-shown {
@@ -195,7 +176,7 @@
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-xl);
   padding: 0;
   cursor: pointer;
 }
@@ -204,7 +185,7 @@
   width: 44px;
   height: 44px;
   background: transparent;
-  color: #3c4a5e;
+  color: var(--color-ink-muted);
   transition:
     background-color 150ms ease,
     color 150ms ease,
@@ -212,8 +193,8 @@
 }
 
 .mic[data-state="listening"] {
-  background: var(--accent);
-  color: #ffffff;
+  background: var(--color-ink);
+  color: var(--color-paper);
   animation: micPulse 1.2s ease-in-out infinite;
 }
 
@@ -228,11 +209,38 @@
   }
 }
 
+/* The voice ring floats above the field while the guest speaks and while a spoken message is answered. It never
+   takes space, so the layout does not move, and it lets clicks through. */
+.voiceRing {
+  position: absolute;
+  bottom: calc(100% + 1rem);
+  left: 50%;
+  translate: -50% 0;
+  pointer-events: none;
+  user-select: none;
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity 200ms var(--arbio-ease-out),
+    scale 200ms var(--arbio-ease-out);
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voiceRing {
+    transition: none;
+  }
+}
+
 .searchClear {
   width: 44px;
   height: 44px;
   background: transparent;
-  color: var(--ink-muted);
+  color: var(--color-ink-muted);
   transition:
     background-color 150ms ease,
     color 150ms ease,
@@ -247,28 +255,26 @@
 .send {
   width: 48px;
   height: 48px;
-  background: var(--blue);
-  color: #ffffff;
+  background: var(--color-ink);
+  color: var(--color-paper);
   transition:
-    background-color 150ms ease,
-    transform 420ms var(--spring);
+    box-shadow 150ms var(--ease-standard),
+    transform 150ms ease-out;
 }
 
 .send:active {
-  transform: scale(0.95);
-  transition-duration: 150ms, 110ms;
-  transition-timing-function: ease, ease-out;
+  transform: scale(0.96);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .send:hover {
-    background: var(--blue-hover);
+    box-shadow: var(--overlay-hover-on-ink);
   }
 
   .searchClear:hover,
   .mic:not([aria-disabled="true"], [data-state="listening"]):hover {
-    background: var(--surface-2);
-    color: var(--ink);
+    background: var(--color-grey-200);
+    color: var(--color-ink);
   }
 }
 
@@ -277,14 +283,6 @@
     --line: 24px;
     gap: 4px;
     padding: 12px 12px 12px 22px;
-  }
-
-  .search[data-tall] {
-    border-radius: 24px;
-  }
-
-  .beamFrame[data-tall] {
-    border-radius: 26px;
   }
 
   .field {

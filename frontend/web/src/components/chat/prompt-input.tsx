@@ -38,6 +38,8 @@ interface PromptInputProps {
   readonly placeholder?: string | undefined;
   /** Enter and Send submit an empty field as "", for pages that send more than text (marked parts). */
   readonly allowEmptySubmit?: boolean | undefined;
+  /** SpareKey is answering the last message; after a spoken message the voice ring shows it working. */
+  readonly answering?: boolean | undefined;
 }
 
 export function PromptInput({
@@ -49,10 +51,14 @@ export function PromptInput({
   exampleIndex: index,
   placeholder,
   allowEmptySubmit = false,
+  answering = false,
 }: PromptInputProps) {
   const field = inputRef;
   const [tall, setTall] = useState(false);
   const [listening, setListening] = useState(false);
+  // Whether the text in the field came from the microphone, and whether the last message sent did.
+  const [dictated, setDictated] = useState(false);
+  const [spokenTurn, setSpokenTurn] = useState(false);
   const rotating = placeholder === undefined;
 
   // The height is measured on every change: grow to fit the text, up to the max height in CSS, then scroll inside.
@@ -84,6 +90,8 @@ export function PromptInput({
     // Sending the empty field sends the example on screen, as deindeutschland does.
     const text = value.trim() || (rotating ? (examples[index] ?? "") : "");
     if (text || allowEmptySubmit) {
+      setSpokenTurn(dictated);
+      setDictated(false);
       onSubmit(text);
     }
   }
@@ -111,7 +119,10 @@ export function PromptInput({
             ref={field}
             rows={1}
             value={value}
-            onChange={(event) => onChange(event.target.value)}
+            onChange={(event) => {
+              setDictated(false);
+              onChange(event.target.value);
+            }}
             onKeyDown={handleKeyDown}
             enterKeyHint="send"
             maxLength={500}
@@ -139,7 +150,15 @@ export function PromptInput({
             </>
           ) : null}
         </span>
-        <Mic value={value} onText={onChange} onListeningChange={setListening} />
+        <Mic
+          value={value}
+          onText={(text) => {
+            setDictated(true);
+            onChange(text);
+          }}
+          onListeningChange={setListening}
+          processing={answering && spokenTurn}
+        />
         {value ? (
           <button
             type="button"
