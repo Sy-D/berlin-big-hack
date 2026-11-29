@@ -18,7 +18,7 @@ import time
 import wave
 
 import httpx
-from fastapi import APIRouter, FastAPI, HTTPException, Path, Query, Request, WebSocket
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Query, Request, WebSocket
 from fastapi.responses import Response
 
 from case_brain.application.voice.call_session import CallContext, CallSession, for_speech, phrase, speech_language
@@ -43,6 +43,7 @@ from case_brain.infrastructure.speech.gradium import (
     synthesize_bytes,
     transcribe,
 )
+from case_brain.interfaces.http.auth import require_voice_admin
 from case_brain.interfaces.http.channels import (
     ChannelAdapter,
     ChannelError,
@@ -53,7 +54,12 @@ from case_brain.interfaces.http.channels import (
 from case_brain.interfaces.http.schemas import BrowserSession, Outbound, Speak, TextIn
 
 log = logging.getLogger("case_brain.voice")
+# Three routers, one per credential. `router` sits behind BRAIN_API_TOKEN (added in app.py). `webhooks` routes check
+# their own credential: the provider's signature, the single-use stream grant or the SpareKey shared token. `admin`
+# routes need VOICE_ADMIN_TOKEN instead of the operator token, because one request carries only one bearer token.
 router = APIRouter()
+webhooks = APIRouter()
+admin = APIRouter(dependencies=[Depends(require_voice_admin)])
 
 
 def setup(app: FastAPI) -> None:
@@ -72,12 +78,6 @@ def _adapter(request: Request | WebSocket, name: str) -> ChannelAdapter:
     if not adapter or not adapter.ready():
         raise HTTPException(404, "channel not configured")
     return adapter
-
-
-def _admin(request: Request) -> None:
-    token = request.app.state.voice.admin_token
-    if token and request.headers.get("authorization", "") != f"Bearer {token}":
-        raise HTTPException(401, "admin token required")
 
 
 def _event(channel: str, event: str, **fields: str | int | bool | None) -> None:
@@ -107,7 +107,7 @@ def channel_status(request: Request) -> dict:
 
 
 # ---------------- inbound calls ----------------
-@router.post("/api/channels/{channel}/answer")
+@webhooks.post("/api/channels/{channel}/answer")
 async def answer(channel: str, request: Request) -> Response:
     adapter = _adapter(request, channel)
     if not adapter.can_answer:
@@ -125,7 +125,7 @@ async def answer(channel: str, request: Request) -> Response:
     return adapter.answer(grant, g.call_id)
 
 
-@router.post("/api/channels/{channel}/event", status_code=204)
+@webhooks.post("/api/channels/{channel}/event", status_code=204)
 async def call_event(channel: str, request: Request) -> Response:
     adapter = _adapter(request, channel)
     body = await request.body()
@@ -135,7 +135,7 @@ async def call_event(channel: str, request: Request) -> Response:
     return Response(status_code=204)
 
 
-@router.websocket("/api/channels/{channel}/ws")
+@webhooks.websocket("/api/channels/{channel}/ws")
 async def media(channel: str, ws: WebSocket) -> None:
     adapter = ws.app.state.channels.get(channel)
     if not adapter or not adapter.ready():
@@ -188,7 +188,7 @@ def _sparekey(request: Request) -> SpareKeyChannel:
     return adapter
 
 
-@router.post("/api/channels/sparekey/session")
+@webhooks.post("/api/channels/sparekey/session")
 def sparekey_session(body: BrowserSession, request: Request) -> dict:
     """The guest calls in from the SpareKey app.
 
@@ -206,10 +206,9 @@ def sparekey_session(body: BrowserSession, request: Request) -> dict:
     return {"call_id": g.call_id, "grant": grant, "ws_url": adapter.ws_url, "format": "pcm_16000"}
 
 
-@router.post("/api/channels/sparekey/invite")
+@admin.post("/api/channels/sparekey/invite")
 async def sparekey_invite(body: BrowserSession, request: Request) -> dict:
     """A one-use link for the guest to join the SpareKey app with a username (no phone number, no e-mail)."""
-    _admin(request)
     adapter = _sparekey(request)
     res = pack().reservation_view(body.reservation_id or "")
     if not res:
@@ -225,7 +224,7 @@ async def sparekey_invite(body: BrowserSession, request: Request) -> dict:
 # ---------------- text channels ----------------
 
 
-@router.post("/api/channels/{channel}/messages")
+@webhooks.post("/api/channels/{channel}/messages")
 async def text_message(channel: str, request: Request) -> dict:
     adapter = _adapter(request, channel)
     if not adapter.supports_text:
@@ -303,9 +302,8 @@ async def place_call(app: FastAPI, reservation_id: str, channel: str | None, mes
     return {"call_id": g.call_id, "channel": adapter.name, "call_ref": call_ref}
 
 
-@router.post("/api/calls/outbound")
+@admin.post("/api/calls/outbound")
 async def outbound(body: Outbound, request: Request) -> dict:
-    _admin(request)
     try:
         return await place_call(request.app, body.reservation_id, body.channel, body.message)
     except DialError as exc:
@@ -341,10 +339,9 @@ def pending_callbacks(request: Request) -> dict:
     }  # fmt: skip
 
 
-@router.post("/api/callbacks/{callback_id}/now")
+@admin.post("/api/callbacks/{callback_id}/now")
 async def callback_now(request: Request, callback_id: str = Path(pattern=r"^cb-[0-9a-f]{12}$")) -> dict:
     """Demo: place a booked call-back now instead of waiting for it."""
-    _admin(request)
     cbs: Callbacks = request.app.state.callbacks
     if not any(c.callback_id == callback_id for c in cbs.pending()):
         raise HTTPException(404, "no pending call-back with that id")
