@@ -152,6 +152,13 @@
   box-shadow: var(--shadow-2-hover);
 }
 
+/* Keyboard focus in the field gets a visible ring, not just a deeper shadow. */
+.beamFrame:has(.textarea:focus-visible) {
+  box-shadow:
+    0 0 0 3px rgba(37, 99, 235, 0.28),
+    var(--shadow-2-hover);
+}
+
 .beamFrame[data-tall] {
   border-radius: 30px;
 }
@@ -335,7 +342,8 @@
   color: #3c4a5e;
   transition:
     background-color 150ms ease,
-    color 150ms ease;
+    color 150ms ease,
+    transform 160ms ease-out;
 }
 
 .mic[data-state="listening"] {
@@ -362,7 +370,8 @@
   color: var(--ink-muted);
   transition:
     background-color 150ms ease,
-    color 150ms ease;
+    color 150ms ease,
+    transform 160ms ease-out;
 }
 
 .send {
@@ -373,6 +382,11 @@
   transition:
     background-color 150ms ease,
     transform 420ms var(--spring);
+}
+
+.mic:not([aria-disabled="true"]):active,
+.searchClear:active {
+  transform: scale(0.95);
 }
 
 .send:active {
@@ -441,6 +455,13 @@
 
 .chip:nth-child(4) {
   animation-delay: 646ms;
+}
+
+/* Touch screens get the full 44px tap target. */
+@media (pointer: coarse) {
+  .chip {
+    min-height: 44px;
+  }
 }
 
 .chip:active {
