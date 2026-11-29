@@ -103,3 +103,81 @@ test('the brain calls a guest by username without either side seeing the other\'
     db.close();
   }
 });
+
+// every query waits a few milliseconds, like a hosted libsql database, so parallel requests interleave
+const later = (query) => async (...args) => { await new Promise((resolve) => setTimeout(resolve, 3)); return query(...args); };
+
+test('two parallel joins with one pass create exactly one guest session', async () => {
+  const db = openDatabase({ DB_PATH: ':memory:' });
+  let server;
+  try {
+    const env = { SPAREKEY_BRAIN_TOKEN: TOKEN, ORIGIN: 'http://localhost:3100' };
+    const auth = await createAuth(db, env);
+    const remote = { ...db, prepare: (sql) => { const statement = db.prepare(sql); return { get: later(statement.get), all: later(statement.all), run: later(statement.run) }; } };
+    const bridge = await createBrainBridge(remote, auth, await createCalls(db, auth), null, env);
+    const app = express();
+    app.use(express.json());
+    app.use('/api', bridge.router);
+    server = app.listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const send = async (path, body, headers = {}) => {
+      const r = await fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+      return { status: r.status, body: await r.text(), cookie: r.headers.get('set-cookie') };
+    };
+    const mint = async (reservationId) => new URL(JSON.parse((await send('/api/brain/passes', { reservationId }, { authorization: `Bearer ${TOKEN}` })).body).link).hash.split('pass=')[1];
+    const sessions = async () => (await db.prepare('SELECT COUNT(*) AS n FROM sessions').get()).n;
+    const race = async (code) => {
+      const results = await Promise.all(['racer_one', 'racer_two', 'racer_three', 'racer_four']
+        .map((handle) => send('/api/tenant/join', { pass: code, handle })));
+      const outcome = results.map((r) => [r.status, Boolean(r.cookie)]).toSorted();
+      assert.deepEqual(outcome, [[200, true], [403, false], [403, false], [403, false]], results.map((r) => r.body).join('\n'));
+    };
+
+    // a returning guest: a fresh pass for a stay that already has an account signs in to that account, once
+    assert.equal((await send('/api/tenant/join', { pass: await mint(RSV), handle: 'first_guest' })).status, 200);
+    await race(await mint(RSV));
+    assert.equal(await sessions(), 2);
+    // a new guest: one account, one session
+    await race(await mint('rsv-0000aaaa1111'));
+    assert.equal(await sessions(), 3);
+    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM sparekey_tenants').get()).n, 2);
+  } finally {
+    server?.close();
+    db.close();
+  }
+});
+
+test('a taken username does not use up the pass, and join attempts per pass are throttled', async () => {
+  const db = openDatabase({ DB_PATH: ':memory:' });
+  let server;
+  try {
+    const env = { SPAREKEY_BRAIN_TOKEN: TOKEN, ORIGIN: 'http://localhost:3100' };
+    const auth = await createAuth(db, env);
+    const bridge = await createBrainBridge(db, auth, await createCalls(db, auth), null, env);
+    const app = express();
+    app.use(express.json());
+    app.use('/api', bridge.router);
+    server = app.listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const send = async (path, body, headers = {}) => {
+      const r = await fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+      return { status: r.status, data: await r.json() };
+    };
+    await db.prepare('INSERT INTO users (id,email,handle) VALUES (?,?,?)').run('taken', 'taken@sparekey.test', 'taken_name');
+    const mint = async () => new URL((await send('/api/brain/passes', { reservationId: RSV }, { authorization: `Bearer ${TOKEN}` })).data.link).hash.split('pass=')[1];
+
+    const code = await mint();
+    assert.equal((await send('/api/tenant/join', { pass: code, handle: 'taken_name' })).status, 409);
+    assert.equal((await send('/api/tenant/join', { pass: code, handle: 'free_name' })).status, 200, 'the rolled-back claim leaves the pass usable');
+
+    const guessed = 'z'.repeat(32);
+    const statuses = [];
+    for (let i = 0; i < 11; i += 1) statuses.push((await send('/api/tenant/join', { pass: guessed, handle: 'guesser' })).status);
+    assert.deepEqual(statuses, [...Array(10).fill(403), 429], 'ten attempts per pass, then 429');
+  } finally {
+    server?.close();
+    db.close();
+  }
+});

@@ -24,7 +24,22 @@ function passwordMatches(password, saved) {
   return timingSafeEqual(scryptSync(password, salt, 64), Buffer.from(encoded, 'hex'));
 }
 
+// Loopback only: 127.0.0.0/8 and ::1. A container that binds 0.0.0.0 does not count, even when its port is published
+// on 127.0.0.1, because the code would then reach anything that can route to the container.
+const LOOPBACK = /^(127(\.\d{1,3}){3}|::1)$/;
+
+// Email delivery is not connected, so the only email sign-in is a laptop mode that returns the code in the response.
+// It needs an explicit opt-in, development mode and a loopback bind; any other combination with the opt-in refuses
+// to start instead of quietly serving codes.
+export function insecureDevAuth(env) {
+  if (env.ALLOW_INSECURE_DEV_AUTH !== '1') return false;
+  if (env.NODE_ENV === 'production') throw new Error('ALLOW_INSECURE_DEV_AUTH is not allowed in production.');
+  if (!LOOPBACK.test(String(env.HOST || '127.0.0.1'))) throw new Error('ALLOW_INSECURE_DEV_AUTH needs HOST on a loopback address.');
+  return true;
+}
+
 export async function createAuth(db, env) {
+  const devAuth = insecureDevAuth(env);
   await db.exec(`
     CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, handle TEXT NOT NULL UNIQUE, allow_ai INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL);
@@ -34,14 +49,22 @@ export async function createAuth(db, env) {
   const run = (sql, ...args) => db.prepare(sql).run(...args);
   const columns = await db.prepare('PRAGMA table_info(users)').all();
   if (!columns.some((column) => column.name === 'password_hash')) await run('ALTER TABLE users ADD COLUMN password_hash TEXT');
+  const officeEmail = String(env.SPAREKEY_OFFICE_EMAIL || '').trim().toLowerCase();
+  if (env.NODE_ENV === 'production') {
+    await run("DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE password_hash IS NULL AND email NOT LIKE '%@guest.sparekey.invalid')");
+    if (officeEmail && await one('SELECT id FROM users WHERE email=? AND password_hash IS NULL', officeEmail)) {
+      await run('DELETE FROM sparekey_invites WHERE used_at IS NULL');
+    }
+  }
   const cookieName = 'sparekey_session';
   const secure = env.NODE_ENV === 'production';
   const router = Router();
+  const publicUser = (user) => ({ id: user.id, email: user.email, handle: user.handle, office: Boolean(officeEmail) && user.email === officeEmail });
   async function issueSession(res, user) {
     const token = randomBytes(32).toString('base64url');
     await run('INSERT INTO sessions VALUES (?,?,?)', hash(token), user.id, Date.now() + 30 * 86400000);
     res.cookie(cookieName, token, { httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge: 30 * 86400000 });
-    return { id: user.id, email: user.email, handle: user.handle };
+    return publicUser(user);
   }
   const sessionToken = req => (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1);
   async function current(req) {
@@ -62,13 +85,13 @@ export async function createAuth(db, env) {
     } catch (error) { next(error); }
   });
   router.get('/me', async (req, res, next) => {
-    try { const user = await current(req); res.json({ user: user ? { id: user.id, email: user.email, handle: user.handle } : null }); }
+    try { const user = await current(req); res.json({ user: user ? publicUser(user) : null }); }
     catch (error) { next(error); }
   });
   router.get('/config', async (_req, res, next) => {
     try {
-      const office = await one('SELECT id FROM users WHERE email=?', String(env.SPAREKEY_OFFICE_EMAIL || '').trim().toLowerCase());
-      res.json({ production: env.NODE_ENV === 'production', officeReady: Boolean(office), officeEmail: String(env.SPAREKEY_OFFICE_EMAIL || '').trim().toLowerCase() });
+      const office = await one('SELECT id FROM users WHERE email=? AND password_hash IS NOT NULL', officeEmail);
+      res.json({ production: env.NODE_ENV === 'production', officeReady: Boolean(office) });
     } catch (error) { next(error); }
   });
   router.post('/setup', async (req, res, next) => {
@@ -79,10 +102,16 @@ export async function createAuth(db, env) {
       const password = String(req.body?.password || '');
       const supplied = String(req.body?.setupToken || '');
       const expected = String(env.SPAREKEY_SETUP_TOKEN || '');
-      if (email !== String(env.SPAREKEY_OFFICE_EMAIL || '').trim().toLowerCase() || !USERNAME.test(handle) || password.length < 12 || password.length > 200 || expected.length < 32 || supplied.length !== expected.length || !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) return res.status(400).json({ error: 'Check the office email, username, password and setup code.' });
-      if (await one('SELECT id FROM users WHERE email=?', email)) return res.status(409).json({ error: 'The office account is already set up.' });
-      const user = { id: randomUUID(), email, handle };
-      await run('INSERT INTO users (id,email,handle,password_hash) VALUES (?,?,?,?)', user.id, email, handle, passwordHash(password));
+      if (email !== officeEmail || !USERNAME.test(handle) || password.length < 12 || password.length > 200 || expected.length < 32 || !timingSafeEqual(createHash('sha256').update(supplied).digest(), createHash('sha256').update(expected).digest())) return res.status(400).json({ error: 'Check the office email, username, password and setup code.' });
+      const existing = await one('SELECT id, password_hash FROM users WHERE email=?', email);
+      if (existing?.password_hash) return res.status(409).json({ error: 'The office account is already set up.' });
+      const user = { id: existing?.id || randomUUID(), email, handle };
+      if (existing) {
+        await run('UPDATE users SET handle=?, password_hash=? WHERE id=?', handle, passwordHash(password), user.id);
+        await run('DELETE FROM sessions WHERE user_id=?', user.id);
+      } else {
+        await run('INSERT INTO users (id,email,handle,password_hash) VALUES (?,?,?,?)', user.id, email, handle, passwordHash(password));
+      }
       res.json({ user: await issueSession(res, user) });
     } catch (error) { next(error); }
   });
@@ -127,13 +156,14 @@ export async function createAuth(db, env) {
   router.post('/email/start', async (req, res) => {
     const email = String(req.body?.email || '').trim().toLowerCase();
     if (!EMAIL.test(email) || email.length > 254) return res.status(400).json({ error: 'Enter a valid email address.' });
-    if (env.NODE_ENV === 'production') return res.status(503).json({ error: 'Email delivery must be configured before production sign-in.' });
+    if (!devAuth) return res.status(503).json({ error: 'Email sign-in is not configured.' });
     const code = String(randomBytes(4).readUInt32BE(0) % 1000000).padStart(6, '0');
     codes.set(email, { hash: hash(code), expires: Date.now() + 10 * 60000, attempts: 0 });
     res.json({ sent: true, devCode: code });
   });
   router.post('/email/verify', async (req, res, next) => {
     try {
+      if (!devAuth) return res.status(503).json({ error: 'Email sign-in is not configured.' });
       const email = String(req.body?.email || '').trim().toLowerCase();
       const code = String(req.body?.code || '').trim();
       const entry = codes.get(email);

@@ -18,6 +18,7 @@ const root = resolve(process.cwd());
 export async function createApp(env = process.env, { serverless = false, openDatabase, runAgentTimer = !serverless } = {}) {
 if (!openDatabase) throw new Error('SpareKey database adapter is missing.');
 if (env.NODE_ENV === 'production' && (!env.SPAREKEY_OFFICE_EMAIL || !env.SPAREKEY_SETUP_TOKEN || !env.PUSH_PUBLIC_KEY || !env.PUSH_PRIVATE_KEY || !env.GRADIUM_API_KEY)) throw new Error('SpareKey production credentials are incomplete.');
+if (serverless && env.ALLOW_INSECURE_DEV_AUTH) throw new Error('ALLOW_INSECURE_DEV_AUTH is not allowed serverless.');
 if (env.NODE_ENV === 'production' && serverless && (!env.TURSO_DATABASE_URL || !env.TURSO_AUTH_TOKEN)) throw new Error('SpareKey hosted database credentials are incomplete.');
 if (!serverless) mkdirSync(resolve(root, 'data'), { recursive: true });
 if (!serverless) adoptLegacyDatabaseFile(env, resolve(root, 'data'));

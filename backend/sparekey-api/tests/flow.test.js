@@ -12,7 +12,7 @@ test('public report reaches the role worker and updates guest and office', async
   const db = openDatabase({ DB_PATH: ':memory:' });
   let automation, server;
   try {
-    const env = { SPAREKEY_OFFICE_EMAIL: 'office@sparekey.test' };
+    const env = { SPAREKEY_OFFICE_EMAIL: 'office@sparekey.test', ALLOW_INSECURE_DEV_AUTH: '1' };
     const auth = await createAuth(db, env);
     const hooks = {};
     const ops = await createSpareKeyOps(db, auth, env, hooks);

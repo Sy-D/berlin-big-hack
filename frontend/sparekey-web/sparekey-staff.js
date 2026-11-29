@@ -189,11 +189,7 @@ async function bootSignedIn(user) {
   $("workspace").hidden = false;
   $("bottomNav").hidden = false;
   $("accountButton").title = "Signed in as @" + user.handle;
-  if (
-    state.authConfig?.production &&
-    user.email === state.authConfig.officeEmail &&
-    !$("officeInvite")
-  ) {
+  if (state.authConfig?.production && user.office && !$("officeInvite")) {
     document
       .querySelector("#teamView .permission")
       .insertAdjacentHTML(
@@ -256,7 +252,6 @@ async function init() {
   $("passwordForm").hidden = !state.authConfig.production || !state.authConfig.officeReady;
   $("registerForm").hidden = !state.authConfig.production || !state.authConfig.officeReady;
   $("setupForm").hidden = !state.authConfig.production || state.authConfig.officeReady;
-  if (state.authConfig.officeEmail) $("setupEmail").value = state.authConfig.officeEmail;
 }
 function connectCalls() {
   if (state.transport) return;

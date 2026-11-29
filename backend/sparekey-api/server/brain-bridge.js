@@ -19,6 +19,7 @@ const hash = (value) => createHash('sha256').update(value).digest('hex');
 const USERNAME = /^[a-z0-9_]{3,24}$/;
 const RESERVATION = /^rsv-[a-z0-9]{6,40}$/;
 const RING_MS = 45000;
+const refuse = (status, message) => Object.assign(new Error(message), { status, refused: true });
 
 export async function createBrainBridge(db, auth, calls, push, env, { fetcher = fetch } = {}) {
   await db.exec(`
@@ -67,29 +68,55 @@ export async function createBrainBridge(db, auth, calls, push, env, { fetcher = 
     } catch (error) { next(error); }
   });
 
+  // Join attempts per client address and per pass, 15-minute windows. A pass is 192 bits, so this is about load and
+  // retries, not guessing; the per-pass bucket stops one leaked link from being replayed in a loop.
+  const joinAttempts = new Map();
+  function joinAllowed(key, limit) {
+    const now = Date.now();
+    if (joinAttempts.size > 5000) for (const [k, v] of joinAttempts) if (v.until < now) joinAttempts.delete(k);
+    const entry = joinAttempts.get(key);
+    const next = !entry || entry.until < now ? { count: 1, until: now + 15 * 60000 } : { count: entry.count + 1, until: entry.until };
+    joinAttempts.set(key, next);
+    return next.count <= limit;
+  }
+
   router.post('/tenant/join', async (req, res, next) => {
     try {
       const code = String(req.body?.pass || '');
       const handle = String(req.body?.handle || '').trim().toLowerCase().replace(/^@/, '');
       if (code.length !== 32) return res.status(400).json({ error: 'This link is incomplete.' });
-      const pass = await one('SELECT * FROM sparekey_guest_passes WHERE token_hash=? AND used_at IS NULL AND expires_at>?', hash(code), Date.now());
-      if (!pass) return res.status(403).json({ error: 'This link is invalid, used or expired.' });
-      const existing = await one('SELECT u.* FROM sparekey_tenants t JOIN users u ON u.id=t.user_id WHERE t.reservation_id=?', pass.reservation_id);
-      let user = existing;
-      if (!user) {
-        if (!USERNAME.test(handle)) return res.json({ needsHandle: true, guestName: pass.guest_name || '' });
-        if (await one('SELECT id FROM users WHERE handle=?', handle)) return res.status(409).json({ error: 'That username is taken.' });
-        // users.email is required by the staff schema; guests get an internal placeholder that is never shown or mailed
-        user = { id: randomUUID(), email: `${randomUUID()}@guest.sparekey.invalid`, handle };
-        await db.transaction(async () => {
-          await run('INSERT INTO users (id,email,handle,allow_ai) VALUES (?,?,?,1)', user.id, user.email, user.handle);
-          await run('INSERT INTO sparekey_tenants VALUES (?,?,?)', user.id, pass.reservation_id, Date.now());
-        });
+      const passHash = hash(code);
+      if (!joinAllowed(`ip:${req.ip || 'unknown'}`, 30) || !joinAllowed(`pass:${passHash}`, 10)) {
+        return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
       }
-      await run('UPDATE sparekey_guest_passes SET used_at=? WHERE token_hash=?', Date.now(), hash(code));
-      const session = await auth.issueSession(res, user);
-      res.json({ user: { handle: session.handle }, guestName: pass.guest_name || '', returning: Boolean(existing) });
-    } catch (error) { next(error); }
+      // One write transaction for the whole join, so parallel joins with one pass run one after another. The claim
+      // only counts when it changes the row: exactly one join gets the session, and a failure rolls the claim back.
+      const joined = await db.transaction(async () => {
+        const now = Date.now();
+        const pass = await one('SELECT * FROM sparekey_guest_passes WHERE token_hash=? AND used_at IS NULL AND expires_at>?', passHash, now);
+        if (!pass) throw refuse(403, 'This link is invalid, used or expired.');
+        const guestName = pass.guest_name || '';
+        const existing = await one('SELECT u.* FROM sparekey_tenants t JOIN users u ON u.id=t.user_id WHERE t.reservation_id=?', pass.reservation_id);
+        // asking for a username does not use the pass
+        if (!existing && !USERNAME.test(handle)) return { needsHandle: true, guestName };
+        const claimed = await run('UPDATE sparekey_guest_passes SET used_at=? WHERE token_hash=? AND used_at IS NULL AND expires_at>?', now, passHash, now);
+        if (claimed.changes !== 1) throw refuse(403, 'This link is invalid, used or expired.');
+        let user = existing;
+        if (!user) {
+          if (await one('SELECT id FROM users WHERE handle=?', handle)) throw refuse(409, 'That username is taken.');
+          // users.email is required by the staff schema; guests get an internal placeholder that is never shown or mailed
+          user = { id: randomUUID(), email: `${randomUUID()}@guest.sparekey.invalid`, handle };
+          await run('INSERT INTO users (id,email,handle,allow_ai) VALUES (?,?,?,1)', user.id, user.email, user.handle);
+          await run('INSERT INTO sparekey_tenants VALUES (?,?,?)', user.id, pass.reservation_id, now);
+        }
+        const session = await auth.issueSession(res, user);
+        return { user: { handle: session.handle }, guestName, returning: Boolean(existing) };
+      });
+      res.json(joined);
+    } catch (error) {
+      if (error.refused) return res.status(error.status).json({ error: error.message });
+      next(error);
+    }
   });
 
   router.get('/tenant/me', auth.requireUser, async (req, res, next) => {
