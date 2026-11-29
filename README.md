@@ -199,4 +199,10 @@ scanning via `yarn.lock`).
 
 ## License
 
-See [`LICENSE`](LICENSE). Arbio's data pack is owned by Arbio and is not part of this repository.
+SpareKey is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You may use, copy, change and share
+it for any noncommercial purpose: personal projects, study, research, teaching, and use by charities, public bodies and
+educational institutions. Commercial use needs a separate license from the SpareKey team.
+
+Third-party parts keep their own licenses: the vendored anti-slop Oxlint plugin in `tools/oxlint/anti-slop/`, the fonts
+(SIL Open Font License, see the licence files next to them) and all dependencies. Arbio's data pack is owned by Arbio and
+is not part of this repository.
