@@ -61,6 +61,9 @@ resource "google_compute_backend_service" "app" {
   port_name             = "http"
   health_checks         = [google_compute_health_check.app.id]
   security_policy       = google_compute_security_policy.edge.id
+  # The app keys its per-IP quotas on this header (EDGE_IP_HEADER). A client-supplied copy cannot
+  # name another address: the API treats any value that is not a single IP as the shared bucket.
+  custom_request_headers = ["X-Client-Ip: {client_ip_address}"]
   backend { group = google_compute_instance_group.app.self_link }
   log_config {
     enable      = true

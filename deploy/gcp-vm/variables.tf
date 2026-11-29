@@ -40,6 +40,7 @@ variable "notification_channels" {
     error_message = "Supply a verified Monitoring notification channel."
   }
 }
-variable "secrets" { default = ["vonage", "gradium", "tavily", "clickhouse"] }
+# Each runtime secret holds a JSON object of container environment variables (lab mode).
+variable "secrets" { default = ["app-env", "vonage", "gradium", "tavily", "clickhouse"] }
 variable "enforce_org_policies" { default = false }
 variable "sql_deletion_protection" { default = true }

@@ -46,7 +46,7 @@ RestartSec=5
 ExecStartPre=/usr/local/bin/gce-app-db-env
 %{ endif ~}
 ExecStartPre=-/usr/bin/docker rm -f gce-app
-ExecStart=/usr/bin/docker run --name gce-app --pull=never --user 65532:65532 --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=32m --publish 127.0.0.1:18080:8080 %{ if lab }--env-file /run/gce-app-db.env --mount type=bind,src=/run/gce-sql,dst=/run/gce-sql,readonly %{ endif }--env PORT=8080 --env INSTANCE_CONNECTION_NAME=${connection} $APP_IMAGE
+ExecStart=/usr/bin/docker run --name gce-app --pull=never --user 65532:65532 --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=32m --publish 127.0.0.1:18080:8080 %{ if lab }--env-file /run/gce-app-db.env --mount type=bind,src=/run/gce-sql,dst=/run/gce-sql,readonly %{ endif }--env PORT=8080 --env AUTH_ORIGIN=${origin} --env EDGE_IP_HEADER=x-client-ip --env INSTANCE_CONNECTION_NAME=${connection} $APP_IMAGE
 ExecStop=/usr/bin/docker stop gce-app
 StandardOutput=append:/var/log/gce-app/events.log
 StandardError=journal
