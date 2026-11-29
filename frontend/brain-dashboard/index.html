@@ -104,6 +104,137 @@
         }
       }
 
+      /* Command and control: brain performance and live calls */
+      .row-cc {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+        gap: 16px;
+      }
+      @media (max-width: 1100px) {
+        .row-cc {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .row-cc > .card {
+        display: grid;
+        align-content: start;
+        gap: 12px;
+        min-width: 0;
+      }
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+        gap: 8px;
+      }
+      .kpi {
+        display: grid;
+        gap: 2px;
+        padding: 10px 12px;
+        border-radius: var(--radius-xl);
+        background: var(--white);
+      }
+      .kpi b {
+        font: 500 20px/1.2 var(--font-display);
+        font-variant-numeric: tabular-nums;
+      }
+      .kpi.warn b {
+        color: var(--red);
+      }
+      .bars {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr) max-content;
+        align-items: center;
+        gap: 4px 10px;
+        font-size: 12px;
+      }
+      .bars .bar {
+        height: 8px;
+        border-radius: var(--radius-md);
+        background: var(--grey-200);
+        overflow: hidden;
+      }
+      .bars .bar i {
+        display: block;
+        height: 100%;
+        background: var(--ink);
+      }
+      .bars .num {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        color: var(--grey-600);
+      }
+      .agents {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      .agents td,
+      .agents th {
+        padding: 4px 8px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+      }
+      .agents td.n {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+      .calls {
+        display: grid;
+        gap: 10px;
+        max-height: 520px;
+        overflow: auto;
+        overscroll-behavior: contain;
+      }
+      .call {
+        display: grid;
+        gap: 8px;
+        padding: 12px 14px;
+        border-radius: var(--radius-xl);
+        background: var(--white);
+      }
+      .call-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 10px;
+      }
+      .live-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--red);
+        animation: live-pulse 1.2s ease-in-out infinite alternate;
+      }
+      .call.ended .live-dot {
+        background: var(--grey-400);
+        animation: none;
+      }
+      @keyframes live-pulse {
+        to {
+          opacity: 0.35;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .live-dot {
+          animation: none;
+        }
+      }
+      .transcript {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .transcript .msg {
+        max-width: 92%;
+      }
+      .transcript .note {
+        align-self: center;
+        font-size: 11px;
+        color: var(--grey-600);
+      }
+
       /* Layout */
       .row-main,
       .row-low {
@@ -225,17 +356,6 @@
       }
       .gcard .gtitle {
         font-size: 14px;
-      }
-      .gscore {
-        font: 400 11px/1.5 var(--font-mono);
-        text-transform: uppercase;
-        font-variant-numeric: tabular-nums;
-      }
-      .gscore.ok {
-        color: var(--green);
-      }
-      .gscore.no {
-        color: var(--red);
       }
       .gcard .del {
         align-self: flex-end;
@@ -971,21 +1091,48 @@
     </header>
     <main class="page">
       <div class="ph">
-        <span class="eyebrow">Ask</span>
+        <span class="eyebrow">Command and control</span>
         <h1>Case brain</h1>
+      </div>
+      <div class="row-cc">
+        <section class="card" aria-labelledby="perfTitle">
+          <div class="head">
+            <h2 id="perfTitle">Brain performance</h2>
+            <span class="small" id="perfNote">Loading…</span>
+          </div>
+          <div class="kpis" id="perfKpis"></div>
+          <div>
+            <div class="small">Time per stage (p50 seconds)</div>
+            <div class="bars" id="perfStages"></div>
+          </div>
+          <table class="agents" aria-label="Agents">
+            <thead>
+              <tr>
+                <th>Agent</th>
+                <th>Model</th>
+                <th>Calls</th>
+                <th>p50 s</th>
+                <th>p95 s</th>
+              </tr>
+            </thead>
+            <tbody id="perfAgents"></tbody>
+          </table>
+        </section>
+        <section class="card" aria-labelledby="callsTitle">
+          <div class="head">
+            <h2 id="callsTitle">Guest calls</h2>
+            <span class="small">Live transcript: what the guest says and what Poppy answers.</span>
+          </div>
+          <div class="calls" id="calls" aria-live="polite"></div>
+        </section>
       </div>
       <section class="card scen">
         <div class="head">
-          <h2>Golden scenarios</h2>
+          <h2>Scenarios</h2>
           <span class="small"
-            >The reference set the brain is scored on (docs/GOLDEN.md). Pick one to play it in the
-            chat and check the result.</span
+            >Write an interaction, run it in the chat below, save it for the team. Or type in the
+            chat directly as the guest or the operator.</span
           >
-        </div>
-        <div class="gold" id="gold"></div>
-        <div class="head next">
-          <h2>Your scenarios</h2>
-          <span class="small">Written here, saved on the server, not scored by the eval.</span>
         </div>
         <div class="gold" id="mine"></div>
         <details class="builder" id="builder">
@@ -1198,7 +1345,6 @@
         caseId = null,
         runEvents = [],
         cy = null,
-        golden = [],
         selected = null,
         scenarioRuns = [],
         scenarioCase = null,
@@ -1231,17 +1377,13 @@
           .join(" ");
       }
 
-      // ---------------- scenarios: golden (scored) and custom (written here) ----------------
-      const lastScores = {};
+      // ---------------- scenarios written by the team (the golden set is scored by `make eval`) ----------------
       let custom = [],
         rsvMap = {},
         conv = null;
       async function loadScenarios() {
         const d = await api("/api/scenarios");
-        golden = d.golden;
         custom = d.custom;
-        const latest = (await api("/api/eval/latest").catch(() => ({}))).latest;
-        for (const r of latest?.results || []) lastScores[r.id] = r.score;
         renderScenarios();
       }
       async function loadReservations() {
@@ -1249,23 +1391,20 @@
         rsvMap = Object.fromEntries(d.reservations.map((r) => [r.id, r]));
         builder.fillGuests(d.reservations);
       }
-      const scenarioById = (id) => [...golden, ...custom].find((c) => c.id === id);
+      const scenarioById = (id) => custom.find((c) => c.id === id);
       const firstRsv = (s) => s?.turns.find((x) => x.ask)?.ask.reservation_id;
       const lastRsv = () =>
         [...(selected?.turns || [])].reverse().find((x) => x.ask)?.ask.reservation_id;
       function scenarioCard(c) {
-        const s = lastScores[c.id];
         const guest = rsvMap[firstRsv(c)];
         return `<div class="gcard ${selected?.id === c.id ? "sel" : ""}" data-g="${esc(c.id)}" role="button" tabindex="0">
           <span><span class="gid">${esc(c.id)}</span> <span class="small">${c.turns.length} turn(s)${guest ? " · " + esc(guest.guestFirstName) : ""}</span></span>
           <span class="gtitle">${esc(c.title)}</span>
           <span class="small">${(c.tags || []).map(esc).join(" · ")}</span>
-          ${s == null || c.custom ? "" : `<span class="gscore ${s >= 1 ? "ok" : "no"}">last eval ${Math.round(s * 100)}%</span>`}
           ${c.custom ? `<button type="button" class="del" data-del="${esc(c.id)}" aria-label="Delete ${esc(c.id)}">Delete</button>` : ""}
         </div>`;
       }
       function renderScenarios() {
-        $("gold").innerHTML = golden.map(scenarioCard).join("");
         $("mine").innerHTML = custom.length
           ? custom.map(scenarioCard).join("")
           : '<span class="small">None yet. Write one under “New scenario”.</span>';
@@ -1285,7 +1424,7 @@
         const b = e.target.closest("[data-g]");
         if (b) pickScenario(scenarioById(b.dataset.g));
       }
-      for (const box of ["gold", "mine"]) {
+      for (const box of ["mine"]) {
         $(box).addEventListener("click", onScenarioClick);
         $(box).addEventListener("keydown", (e) => {
           if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-g]")) {
@@ -1507,22 +1646,6 @@
       }
       async function scoreScenario() {
         const last = scenarioRuns[scenarioRuns.length - 1];
-        if (/^G\d{2}$/.test(selected.id)) {
-          const chk = await post("/api/eval/check", {
-            golden_id: selected.id,
-            run_ids: scenarioRuns,
-          });
-          lastScores[selected.id] = chk.score;
-          renderScenarios();
-          chat.add(
-            "check",
-            checkHtml(
-              `Golden check: <span class="${chk.score >= 1 ? "ok" : "no"}">${Math.round(chk.score * 100)}%</span>`,
-              chk.checks,
-            ),
-          );
-          return;
-        }
         const fc = await post("/api/eval/followup", { run_id: last, case_id: caseId || null });
         const { reply_grounded, no_codes_or_phone_numbers } = fc.checks;
         chat.add(
@@ -1650,7 +1773,7 @@
           if (role === "guest") {
             const target = scenarioCase || caseId;
             const fc = await post("/api/eval/followup", {
-              golden_id: /^[GC]\d{2}$/.test(selected?.id || "") ? selected.id : null,
+              golden_id: /^C\d{2}$/.test(selected?.id || "") ? selected.id : null,
               case_id: target && target.startsWith("case-") ? target : null,
               run_id: res.run_id,
             });
@@ -1889,11 +2012,151 @@
         if (runId === "pending" && (ev.type === "message.received" || ev.type === "job.disrupted"))
           runId = ev.run_id;
         liveTyping(ev);
+        calls.onEvent(ev);
+        if (ev.type === "run.completed") perf.soon();
         if (ev.run_id === runId && !runEvents.some((x) => x.id === ev.id)) {
           runEvents.push(ev);
           renderEvents();
         }
       });
+
+      // ---------------- brain performance (GET /api/metrics/inference) ----------------
+      const perf = (() => {
+        let timer = null;
+        const sec = (x) => (x == null ? "–" : Number(x).toFixed(1));
+        const kpi = (label, value, warn = false) =>
+          `<div class="kpi${warn ? " warn" : ""}"><span class="small">${esc(label)}</span><b>${esc(value)}</b></div>`;
+        async function load() {
+          const m = await api("/api/metrics/inference?runs=50").catch(() => null);
+          if (!m) {
+            $("perfNote").textContent = "Metrics are not reachable.";
+            return;
+          }
+          const tripped = Object.values(m.guardrails_tripped || {}).reduce(
+            (a, b) => a + Number(b),
+            0,
+          );
+          const t = m.triage || {};
+          $("perfNote").textContent =
+            `Last ${m.runs} runs · ${m.active?.label || "?"} reasoning${m.active?.llm ? "" : " · models off"}`;
+          $("perfKpis").innerHTML = [
+            kpi("Runs", String(m.runs)),
+            kpi("Run p50", sec(m.run_seconds?.p50) + " s"),
+            kpi("Run p95", sec(m.run_seconds?.p95) + " s", (m.run_seconds?.p95 || 0) > 30),
+            kpi("Cost per run", "$" + Number(m.cost_usd?.per_run || 0).toFixed(4)),
+            kpi(
+              "Fast triage",
+              `${t.jev_fast_path || 0} / ${(t.model || 0) + (t.jev_fast_path || 0) + (t.fallback || 0)}`,
+            ),
+            kpi("Fallbacks", String(t.fallback || 0), (t.fallback || 0) > 0),
+            kpi("Guardrails hit", String(tripped), tripped > 0),
+          ].join("");
+          const stages = Object.entries(m.stages || {}).sort((a, b) => b[1].p50 - a[1].p50);
+          const top = Math.max(0.1, ...stages.map(([, s]) => s.p50));
+          $("perfStages").innerHTML =
+            stages
+              .map(
+                ([name, s]) =>
+                  `<span>${esc(name)}</span><span class="bar"><i data-w="${Math.round((s.p50 / top) * 100)}"></i></span><span class="num">${sec(s.p50)}</span>`,
+              )
+              .join("") || '<span class="small">No runs yet.</span>';
+          for (const bar of $("perfStages").querySelectorAll("i[data-w]"))
+            bar.style.width = bar.dataset.w + "%";
+          $("perfAgents").innerHTML = (m.agents || [])
+            .map(
+              (a) =>
+                `<tr><td>${esc(a.agent)}</td><td>${esc(a.model || "")}</td><td class="n">${esc(a.calls)}</td><td class="n">${sec(a.latency?.p50)}</td><td class="n">${sec(a.latency?.p95)}</td></tr>`,
+            )
+            .join("");
+        }
+        // A burst of runs (a scenario, a call) reloads once.
+        const soon = () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => void load(), 1500);
+        };
+        return { load, soon };
+      })();
+
+      // ---------------- guest calls: live transcript from the event stream ----------------
+      // Call events carry no words; each spoken turn is a brain run with channel "voice", so the guest's text comes
+      // from message.received and Poppy's answer from reply.sent of the same run.
+      const calls = (() => {
+        const list = new Map(); // call_id -> {started, ended, provider, direction, rid, lines: []}
+        const voiceRuns = new Map(); // run_id -> call_id
+        const MAX = 6;
+        function liveCallFor(rid) {
+          return [...list.entries()].reverse().find(([, c]) => !c.ended && c.rid === rid)?.[0];
+        }
+        function onEvent(ev, quiet = false) {
+          const p = ev.payload || {};
+          if (ev.type === "call.started") {
+            list.set(p.call_id, {
+              at: ev.at,
+              provider: p.provider,
+              direction: p.direction,
+              rid: p.reservation_id,
+              ended: false,
+              lines: [],
+            });
+          } else if (ev.type === "call.identify" && list.has(p.call_id)) {
+            if (p.reservation_id) list.get(p.call_id).rid = p.reservation_id;
+          } else if (ev.type === "message.received" && p.channel === "voice") {
+            const id = liveCallFor(p.reservation_id);
+            if (!id) return;
+            voiceRuns.set(ev.run_id, id);
+            list.get(id).lines.push({ who: "guest", text: p.text });
+          } else if (ev.type === "reply.sent" && voiceRuns.has(ev.run_id)) {
+            list
+              .get(voiceRuns.get(ev.run_id))
+              ?.lines.push({ who: "brain", text: p.text, case: ev.case_id });
+          } else if (ev.type === "call.callback_offered" && list.has(p.call_id)) {
+            list.get(p.call_id).lines.push({ who: "note", text: "Poppy offered a call-back" });
+          } else if (ev.type === "callback.scheduled") {
+            const id = liveCallFor(p.reservation_id);
+            if (id) list.get(id).lines.push({ who: "note", text: "Call-back booked" });
+          } else if (ev.type === "call.ended" && list.has(p.call_id)) {
+            list.get(p.call_id).ended = true;
+          } else return;
+          while (list.size > MAX) list.delete(list.keys().next().value);
+          if (!quiet) render();
+        }
+        function render() {
+          const items = [...list.entries()].reverse();
+          $("calls").innerHTML = items.length
+            ? items
+                .map(([id, c]) => {
+                  const guest = rsvMap[c.rid];
+                  const who = guest
+                    ? `${guest.guestFirstName} · ${guest.unitName || c.rid}`
+                    : c.rid || "unknown caller";
+                  const lines = c.lines
+                    .map((l) =>
+                      l.who === "note"
+                        ? `<span class="note">${esc(l.text)}</span>`
+                        : `<div class="msg ${l.who}"><div class="bubble">${esc(l.text)}</div></div>`,
+                    )
+                    .join("");
+                  return `<article class="call${c.ended ? " ended" : ""}">
+                    <div class="call-head"><span class="live-dot" aria-hidden="true"></span>
+                      <b>${esc(who)}</b>
+                      <span class="small">${esc(c.direction || "")} · ${esc(c.provider || "")} · ${esc(new Date(c.at).toLocaleTimeString())} · ${c.ended ? "ended" : "live"}</span>
+                      <a class="nav" href="/trace?run=${encodeURIComponent(id)}">Trace</a></div>
+                    <div class="transcript">${lines || '<span class="note">Waiting for the guest to speak…</span>'}</div>
+                  </article>`;
+                })
+                .join("")
+            : '<span class="small">No calls yet. Start one from the Call lab or the guest app; the transcript appears here as it happens.</span>';
+          const box = $("calls").querySelector(".call:not(.ended) .transcript");
+          box?.lastElementChild?.scrollIntoView({ block: "nearest" });
+        }
+        // Calls from before the page opened: replay the log once.
+        async function load() {
+          const events = await api("/api/events").catch(() => []);
+          for (const ev of events) onEvent(ev, true);
+          render();
+        }
+        return { onEvent, load };
+      })();
 
       // ---------------- decision branches (SVG tree) ----------------
       const ROW = 24;
@@ -3194,7 +3457,9 @@
       if (q.get("view") === "3d") setView("3d");
       else if (scopeAll) renderGraph();
       status();
-      loadReservations().then(loadScenarios);
+      loadReservations()
+        .then(() => Promise.all([loadScenarios(), calls.load(), perf.load()]))
+        .catch(() => {});
       renderFollowups();
       renderVersions();
       renderCases();

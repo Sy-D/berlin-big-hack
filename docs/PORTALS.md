@@ -15,14 +15,14 @@ endpoints behind every page are listed in [`ENDPOINTS.md`](ENDPOINTS.md).
 
 Pages from `frontend/brain-dashboard`, served by the case brain. The top navigation links them:
 
-| Page            | Path       | Use it to                                                                                 |
-| --------------- | ---------- | ----------------------------------------------------------------------------------------- |
-| Pipeline        | `/`        | Send a message as a guest or operator and watch every agent, guard and tool in the run.   |
-| Decision trace  | `/trace`   | Read one run step by step: what each agent saw, what it proposed, which guard allowed it. |
-| Log history     | `/history` | Browse every run and event; filter by run, case id, event type and actor.                 |
-| Tickets         | `/tickets` | The case board: owner team, priority, approve, resolve, reopen, budget.                   |
-| Call lab        | `/voice`   | Softphone call to the guest line; guest app invites; ring booked call-backs now.          |
-| Guest simulator | `/guest`   | Type or talk as a guest with every step timed.                                            |
+| Page                | Path       | Use it to                                                                                                                                    |
+| ------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Command and control | `/`        | Brain performance, live guest call transcripts, team scenarios, and a chat as guest or operator with every agent, guard and tool in the run. |
+| Decision trace      | `/trace`   | Read one run step by step: what each agent saw, what it proposed, which guard allowed it.                                                    |
+| Log history         | `/history` | Browse every run and event; filter by run, case id, event type and actor.                                                                    |
+| Tickets             | `/tickets` | The case board: owner team, priority, approve, resolve, reopen, budget.                                                                      |
+| Call lab            | `/voice`   | Softphone call to the guest line; guest app invites; ring booked call-backs now.                                                             |
+| Guest simulator     | `/guest`   | Type or talk as a guest with every step timed.                                                                                               |
 
 ## Hausmeister: the buildings
 

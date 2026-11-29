@@ -412,12 +412,16 @@ published to Phoenix.
   experiments shows what a change did.
 - Phoenix being down never blocks a reply: annotations are sent from a worker thread and failures are logged.
 
-## 6n. Main page: golden scenarios, decision branches, graph views
+## 6n. Main page: command and control, decision branches, graph views
 
-- Golden scenarios replace the free situation prompts. Each card is one scenario from `golden.yaml` with its last
-  eval score. Running it plays every turn (guest messages with their ticket budget, vendor drop-outs) against the
-  live brain, then `POST /api/eval/check` scores the runs with the same checks as `make eval` and shows the best
-  answer next to the real reply. A custom message is still available under the run panel.
+- The top row is command and control. Brain performance (`GET /api/metrics/inference`, reloaded after each
+  `run.completed`): run p50 and p95, cost per run, fast-triage share, fallbacks, guardrails hit, time per stage and
+  per agent. Guest calls: a live transcript built from the event stream. Call events carry no words; each spoken
+  turn is a brain run whose `message.received` has `channel: "voice"`, so the guest's text and Poppy's
+  `reply.sent` of that run are shown under the call, with call-back offers and bookings as notes.
+- Scenarios are the team's own (`POST /api/scenarios`): write the turns (guest messages with a ticket budget,
+  vendor drop-outs), run them in the chat, save them. The golden set is scored by `make eval`, not on this page.
+  The chat takes free text as the guest or the operator.
 - Decision branches (`GET /api/cases/{id}/branches`): a tree of case → decision → evidence. Every reference is looked
   up in the knowledge graph (Neo4j, or the in-memory graph): ✔ found, ! found but outdated (`stale` knowledge),
   ✖ missing or pruned. A decision without references is drawn dashed and listed as flagged. Reply decisions carry

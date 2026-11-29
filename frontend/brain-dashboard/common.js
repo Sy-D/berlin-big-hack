@@ -226,7 +226,7 @@ function meterHtml(m) {
 // guests have their own portals (frontend/web /hausmeister, and the Poppy app on the SpareKey API).
 function nav(active) {
   const items = [
-    ["/", "Pipeline"],
+    ["/", "Command and control"],
     ["/trace", "Decision trace"],
     ["/history", "Log history"],
     ["/tickets", "Tickets"],

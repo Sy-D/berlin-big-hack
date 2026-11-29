@@ -48,3 +48,27 @@ def test_guest_message_needs_a_reservation_and_rejects_bad_ids(client):
 def test_operator_question_answers_without_opening_a_case(client):
     res = client.post("/api/ask", json={"role": "operator", "text": "What is wrong in unt-01c572fed84c?"}).json()
     assert res["case_id"] is None and "get_unit_context" in res["answer"]
+
+
+def test_the_guest_message_records_its_channel_so_the_pipeline_page_can_show_call_transcripts(client):
+    """A turn spoken on a call is logged with channel "voice"; a typed message keeps "chat"."""
+    typed = client.post(
+        "/api/ask",
+        json={"role": "guest", "reservation_id": SARAH_BALCONY_21, "text": "The heating is off"},
+    ).json()
+    spoken = client.post(
+        "/api/ask",
+        json={
+            "role": "guest",
+            "reservation_id": DANIEL_STUDIO_11,
+            "text": "The radiator is cold",
+            "channel": "voice",
+        },
+    ).json()
+
+    def received(run_id: str) -> dict:
+        events = client.get("/api/events", params={"run_id": run_id}).json()
+        return next(e for e in events if e["type"] == "message.received")["payload"]
+
+    assert received(typed["run_id"])["channel"] == "chat"
+    assert received(spoken["run_id"])["channel"] == "voice"

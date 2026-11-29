@@ -219,16 +219,16 @@ Statuses: `open → acknowledged → in_progress → waiting / blocked → done`
 
 ### Pages: the Arbio team portal (`pages.py`)
 
-| Path                     | Page                                                                                 |
-| ------------------------ | ------------------------------------------------------------------------------------ |
-| `/`                      | Pipeline: chat with the brain, run panel, decision tree, knowledge graph, scenarios. |
-| `/trace`                 | Decision trace of one run (`?run=<id>`): every agent, tool call, guard and decision. |
-| `/history`               | Log history: every run and event, filterable by run, case, type and actor.           |
-| `/tickets`               | Case ticket board.                                                                   |
-| `/voice`                 | Call lab: softphone, guest app invites, booked call-backs.                           |
-| `/guest`                 | Guest simulator: type or talk as a guest, every step timed.                          |
-| `/hausmeister`, `/twin/` | Redirect to the Hausmeister portal (`WEB_APP_URL` + `/hausmeister`).                 |
-| `/static/*`              | Page assets.                                                                         |
+| Path                     | Page                                                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `/`                      | Command and control: brain performance, live call transcripts, team scenarios, chat, decision tree, graph. |
+| `/trace`                 | Decision trace of one run (`?run=<id>`): every agent, tool call, guard and decision.                       |
+| `/history`               | Log history: every run and event, filterable by run, case, type and actor.                                 |
+| `/tickets`               | Case ticket board.                                                                                         |
+| `/voice`                 | Call lab: softphone, guest app invites, booked call-backs.                                                 |
+| `/guest`                 | Guest simulator: type or talk as a guest, every step timed.                                                |
+| `/hausmeister`, `/twin/` | Redirect to the Hausmeister portal (`WEB_APP_URL` + `/hausmeister`).                                       |
+| `/static/*`              | Page assets.                                                                                               |
 
 ---
 

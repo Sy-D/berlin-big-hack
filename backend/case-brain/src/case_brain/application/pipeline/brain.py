@@ -191,7 +191,7 @@ class Brain:
         channel: str = "chat",
     ) -> str:
         with ctx.timed("intake"):
-            case = intake.resolve(ctx, text, rid, self.open_cases(), budget_eur)
+            case = intake.resolve(ctx, text, rid, self.open_cases(), budget_eur, channel)
         if case is None:
             return "Unknown reservation."
         case.channel = channel

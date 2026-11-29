@@ -6,7 +6,14 @@ from case_brain.application.pipeline.state import GuestCase
 from case_brain.infrastructure.data_pack import pack
 
 
-def resolve(ctx: RunContext, text: str, rid: str, open_cases: list[dict], budget_eur: float | None) -> GuestCase | None:
+def resolve(
+    ctx: RunContext,
+    text: str,
+    rid: str,
+    open_cases: list[dict],
+    budget_eur: float | None,
+    channel: str = "chat",
+) -> GuestCase | None:
     """Log the message and what it was resolved to. Returns None (and logs a rejection) for an unknown booking."""
     p = pack()
     res = p.reservation_view(rid)
@@ -19,7 +26,7 @@ def resolve(ctx: RunContext, text: str, rid: str, open_cases: list[dict], budget
         "message.received",
         "guest",
         f"{res['guestFirstName']} wrote from {res['unitName']}",
-        {"text": text[:1000], "reservation_id": rid},
+        {"text": text[:1000], "reservation_id": rid, "channel": channel},
         [rid],
     )
     ctx.emit(
