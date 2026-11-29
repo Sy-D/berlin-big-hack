@@ -194,6 +194,9 @@ export function CaretakerRightPanel({
   const portfolio = caretakerPortfolio(theirs, all);
   const selectedBuildingUnitId = buildingUnitFor(focusUnitId);
   const selectedUnitLabel = building?.units.find((u) => u.id === selectedBuildingUnitId)?.label;
+  const shown = selectedBuildingUnitId
+    ? here.filter((t) => t.unit_id === selectedBuildingUnitId || t.unit_id === null)
+    : here;
 
   return (
     <div className={styles.wrapper}>
@@ -327,13 +330,30 @@ export function CaretakerRightPanel({
             />
           ) : null}
 
-          {here.length === 0 ? (
+          {selectedUnitLabel ? (
+            <div className={styles.topRow}>
+              <p className={styles.muted}>Filtered to {selectedUnitLabel}</p>
+              <button
+                type="button"
+                className={styles.secondaryBtn}
+                onClick={() => onFocusUnit(null)}
+              >
+                Show all units
+              </button>
+            </div>
+          ) : null}
+
+          {shown.length === 0 ? (
             <p className={styles.muted}>
-              {tickets.isPending ? "Loading tickets…" : "No tickets in this building."}
+              {tickets.isPending
+                ? "Loading tickets…"
+                : selectedUnitLabel
+                  ? `No tickets for ${selectedUnitLabel}.`
+                  : "No tickets in this building."}
             </p>
           ) : (
             <ul className={styles.list}>
-              {here.map((t) => (
+              {shown.map((t) => (
                 <li key={t.id}>
                   <button
                     type="button"
