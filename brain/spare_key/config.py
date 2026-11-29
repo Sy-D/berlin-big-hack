@@ -34,6 +34,7 @@ class Settings:
     jev_timeout_s: float
     snapshot_at: str
     cors_origins: tuple[str, ...]  # browser origins allowed to call the API (the web app); empty = same origin only
+    stress_dir: Path  # where stress-lab batches are kept (results, event stores, reports)
 
     @property
     def use_llm(self) -> bool:
@@ -76,6 +77,7 @@ def load_settings() -> Settings:
         jev_timeout_s=float(os.environ.get("JEV_TIMEOUT_S", "4")),
         snapshot_at=os.environ.get("SNAPSHOT_AT", "2026-11-28T10:00:00+01:00"),
         cors_origins=tuple(o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()),
+        stress_dir=Path(os.environ.get("STRESS_DIR") or Path(os.environ.get("STATE_DIR", "./.state")) / "stress"),
     )
 
 

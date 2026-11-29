@@ -31,6 +31,7 @@ from .config import SETTINGS
 from .data import pack, snapshot_now
 from .dispatch import directory
 from .events import Event, EventStore, current
+from .guardrails import guardrails, price_for
 from .simulate import Simulator
 from .techniques import Technique, techniques
 
@@ -505,6 +506,83 @@ async def run_cell(
     }
 
 
+STATIC = Path(__file__).with_name("static")
+
+
+def backfill(batch: dict, folder: Path) -> bool:
+    """Costs and timelines for runs saved before those were recorded, rebuilt from each run's own event store.
+
+    AI usage comes from the run's `usage.recorded` events (tokens x prices in guardrails.yaml); the test harness
+    (LLM guest, technician, judge) was not recorded in events, so it is left out and the ledger says so."""
+    changed = False
+    rails = guardrails()
+    for key, c in batch["cells"].items():
+        if c.get("status") not in ("done", "error") or ("costs" in c and "timeline" in c):
+            continue
+        sid, tid = key.split("|")
+        path = folder / f"{sid}__{tid}.sqlite"
+        if not path.exists():
+            continue
+        events = EventStore(path).list()
+        if "timeline" not in c:
+            c["timeline"] = timeline(events, snapshot_now())
+        if "costs" not in c:
+            agents: dict[str, dict] = {}
+            for e in events:
+                p = e.payload
+                if e.type != "usage.recorded" or not p.get("agent"):
+                    continue
+                a = agents.setdefault(
+                    p["agent"],
+                    {
+                        "model": p.get("model"),
+                        "calls": 0,
+                        "input_tokens": 0,
+                        "output_tokens": 0,
+                        "thinking_tokens": 0,
+                        "cost_usd": 0.0,
+                    },
+                )
+                inp, out, think = (int(p.get(k) or 0) for k in ("input_tokens", "output_tokens", "thinking_tokens"))
+                price = price_for(p.get("model") or "", rails)
+                a["calls"] += 1
+                a["input_tokens"] += inp
+                a["output_tokens"] += out
+                a["thinking_tokens"] += think
+                a["cost_usd"] += (
+                    float(p["cost_usd"])
+                    if "cost_usd" in p
+                    else (inp * price.input + (out + think) * price.output) / 1e6
+                )
+            c["costs"] = stress_costs.ledger(events, agents, {})
+            c["costs"]["note"] = "rebuilt from the run's event log; the test harness was not recorded for this run"
+        c["backfilled"] = True
+        changed = True
+    return changed
+
+
+def report_html(batch: dict, events: dict[str, list[dict]]) -> str:
+    """One self-contained HTML file: the stress page with the batch, its events and the catalog embedded.
+
+    It opens offline in any browser and shows the same grid, charts, conversations, steps and costs, read-only."""
+    data = {
+        "catalog": catalog(),
+        "batch": batch,
+        "events": events,
+        "exported": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    blob = json.dumps(data, ensure_ascii=False, default=str).replace("</", "<\\/")
+    page = (STATIC / "stress.html").read_text(encoding="utf-8")
+    css = (STATIC / "common.css").read_text(encoding="utf-8")
+    js = (STATIC / "common.js").read_text(encoding="utf-8")
+    link = '<link rel="stylesheet" href="/static/common.css" />'
+    script = '<script src="/static/common.js"></script>'
+    if link not in page or script not in page:
+        raise ValueError("stress.html no longer links common.css and common.js as expected")
+    page = page.replace(link, f"<style>\n{css}\n</style>")
+    return page.replace(script, f"<script>window.STRESS_STATIC = {blob};</script>\n<script>\n{js}\n</script>")
+
+
 class Lab:
     """The batch that is running or ran last, kept in memory and written to STATE_DIR/stress/<batch>/batch.json."""
 
@@ -514,7 +592,7 @@ class Lab:
 
     @staticmethod
     def root() -> Path:
-        return SETTINGS.state_dir / "stress"
+        return SETTINGS.stress_dir
 
     def running(self) -> bool:
         return bool(self.task and not self.task.done())
@@ -617,7 +695,19 @@ class Lab:
         if self.batch and self.batch["id"] == bid:
             return self.batch
         p = self.root() / bid / "batch.json"
-        return json.loads(p.read_text()) if p.exists() else None
+        if not p.exists():
+            return None
+        b = json.loads(p.read_text())
+        if backfill(b, p.parent):  # older batches get their costs and timelines once, then keep them
+            p.write_text(json.dumps(b, ensure_ascii=False, default=str))
+        return b
+
+    def report(self, bid: str) -> str | None:
+        b = self.load(bid)
+        if not b:
+            return None
+        events = {k: self.events(bid, *k.split("|")) for k, c in b["cells"].items() if c.get("transcript")}
+        return report_html(b, events)
 
     def events(self, bid: str, sid: str, tid: str) -> list[dict]:
         p = self.root() / bid / f"{sid}__{tid}.sqlite"

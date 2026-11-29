@@ -515,6 +515,7 @@
   <body>
     <header>
       <h1><span>Spare Key</span> stress lab</h1>
+      <span class="small" id="savedBanner" hidden></span>
       <span id="nav"></span>
       <span class="small" id="status" aria-live="polite"></span>
     </header>
@@ -576,7 +577,10 @@
       <section class="card">
         <div class="row" style="justify-content: space-between">
           <h2>Results</h2>
-          <span class="small" id="batchInfo"></span>
+          <span class="small"
+            ><span id="batchInfo"></span>
+            <a id="dlReport" href="#" hidden>Download report</a></span
+          >
         </div>
         <div class="small" style="margin-bottom: 6px">
           Each cell: checks passed (golden expectations plus no leak and every message answered),
@@ -675,7 +679,26 @@
       </section>
     </main>
     <script>
-      $("nav").innerHTML = nav("/stress");
+      const SAVED = window.STRESS_STATIC || null;
+      if (SAVED) {
+        // a saved report: the data is embedded, nothing is sent anywhere, the run controls are hidden
+        window.api = async (path, opt) => {
+          if (opt && opt.method === "POST") throw new Error("This is a saved report; run new tests on the live Stress lab page.");
+          const url = new URL(path, "http://report");
+          const p = url.pathname;
+          if (p === "/api/stress/catalog") return SAVED.catalog;
+          if (p === "/api/stress/status") return { running: false, batch: SAVED.batch };
+          if (p === "/api/stress/batches") return [];
+          if (/^\/api\/stress\/batches\/[^/]+\/events$/.test(p))
+            return SAVED.events[`${url.searchParams.get("scenario")}|${url.searchParams.get("technique")}`] || [];
+          if (/^\/api\/stress\/batches\/[^/]+$/.test(p)) return SAVED.batch;
+          throw new Error("Not in this saved report: " + p);
+        };
+        document.querySelector(".setup").hidden = true;
+        $("savedBanner").hidden = false;
+        $("savedBanner").textContent = `Saved report of batch ${SAVED.batch.id} · exported ${SAVED.exported.replace("T", " ")} UTC · read-only`;
+      }
+      $("nav").innerHTML = SAVED ? "" : nav("/stress");
       let CAT = null;
       let BATCH = null;
       let SEL = null; // "X01|standard"
@@ -846,6 +869,11 @@
         const done = Object.values(BATCH.cells).filter((c) => c.status === "done" || c.status === "error").length;
         $("batchInfo").textContent = `Batch ${BATCH.id} · workload ${BATCH.workload || "data"} · ${done}/${Object.keys(BATCH.cells).length} runs · spent ${usd(BATCH.spent_usd)} of ${usd(BATCH.max_cost_usd)} cap${BATCH.stopped ? " · " + BATCH.stopped : ""}`;
         renderCostCharts();
+        if (!SAVED) {
+          $("dlReport").hidden = false;
+          $("dlReport").href = `/api/stress/batches/${BATCH.id}/report.html`;
+          $("dlReport").setAttribute("download", `stress-report-${BATCH.id}.html`);
+        }
       }
 
       // Cost types keep one colour everywhere (validated palette, slots 1-4); pending money is hatched grey.
@@ -1303,6 +1331,15 @@
         CAT = await api("/api/stress/catalog");
         renderSetup();
         await refresh();
+        const wanted = !SAVED && new URLSearchParams(location.search).get("batch");
+        if (wanted && (!BATCH || BATCH.id !== wanted)) {
+          try {
+            BATCH = await api(`/api/stress/batches/${encodeURIComponent(wanted)}`);
+            renderMatrix();
+          } catch (err) {
+            $("status").textContent = "Batch not found: " + wanted;
+          }
+        }
         if (!BATCH) {
           const hs = await loadHistory();
           if (hs.length) {

@@ -13,7 +13,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi import Path as Path_
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from neo4j.exceptions import Neo4jError
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -928,6 +928,15 @@ def stress_batch(batch_id: str = Path_(pattern=BATCH_ID)) -> dict:
     if not b:
         raise HTTPException(404, "batch not found")
     return b
+
+
+@app.get("/api/stress/batches/{batch_id}/report.html")
+def stress_report(batch_id: str = Path_(pattern=BATCH_ID)) -> HTMLResponse:
+    """The batch as one self-contained HTML file (grid, charts, conversations, steps, costs) that opens offline."""
+    html = stresslab.LAB.report(batch_id)
+    if html is None:
+        raise HTTPException(404, "batch not found")
+    return HTMLResponse(html, headers={"Content-Disposition": f'attachment; filename="stress-report-{batch_id}.html"'})
 
 
 @app.get("/api/stress/batches/{batch_id}/events")

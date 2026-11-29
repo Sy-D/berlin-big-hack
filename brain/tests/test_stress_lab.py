@@ -272,3 +272,34 @@ def test_every_stress_run_carries_its_timeline(client):
     assert t["brain_runs"] == 1 and t["agent_seconds"] >= 0
     assert t["conversation_seconds"] is not None and t["conversation_seconds"] >= t["agent_seconds"] - 0.5
     assert t["status"] == "fix planned" and t["fixed_at"].startswith("2026-11-28T18:00")  # Kowalczyk 16:00-18:00
+
+
+def test_a_batch_downloads_as_one_self_contained_report_and_old_batches_are_backfilled(client):
+    import json as _json
+
+    from spare_key import stresslab
+
+    batch = client.post(
+        "/api/stress/run", json={"scenario_ids": ["X13"], "techniques": ["rules"], "judge": False, "wait": True}
+    ).json()
+    bid = batch["id"]
+    r = client.get(f"/api/stress/batches/{bid}/report.html")
+    assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
+    html = r.text
+    assert "window.STRESS_STATIC = " in html and bid in html
+    assert "/static/common.js" not in html and "/static/common.css" not in html  # nothing to fetch: opens offline
+    assert '"X13|rules": [' in html  # the run's events are embedded for the step view
+    assert client.get("/api/stress/batches/20000101-000000-abcd/report.html").status_code == 404
+
+    # a batch saved before costs and timelines existed gets them from its own event store
+    path = stresslab.LAB.root() / bid / "batch.json"
+    old = _json.loads(path.read_text())
+    for c in old["cells"].values():
+        c.pop("costs", None)
+        c.pop("timeline", None)
+    path.write_text(_json.dumps(old))
+    stresslab.LAB.batch = None
+    cell = client.get(f"/api/stress/batches/{bid}").json()["cells"]["X13|rules"]
+    assert cell["backfilled"] and cell["timeline"]["fixed_at"].startswith("2026-11-28T18:00")
+    assert cell["costs"]["totals"]["technicians_eur"] > 0 and "rebuilt" in cell["costs"]["note"]
+    assert "costs" in _json.loads(path.read_text())["cells"]["X13|rules"]  # saved, so it is done once
