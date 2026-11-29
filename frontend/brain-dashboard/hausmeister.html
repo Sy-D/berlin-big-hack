@@ -5,227 +5,280 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/static/sparekey-logo.svg" />
     <title>SpareKey · Hausmeister</title>
+    <link rel="stylesheet" href="/static/common.css" />
     <style>
-      :root {
-        --bg: #f4f4f1;
-        --card: #fff;
-        --ink: #121212;
-        --mut: #6b6b6b;
-        --line: #e2e2dc;
-        --brand: #ddf299;
-        --red: #c8372d;
-        --amber: #c27c0e;
-        --green: #16794f;
-        --blue: #2f6fed;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        font:
-          13px/1.45 Inter,
-          system-ui,
-          sans-serif;
-        background: var(--bg);
-        color: var(--ink);
-      }
-      header {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        padding: 10px 16px;
-        border-bottom: 1px solid var(--line);
-        background: var(--card);
-        flex-wrap: wrap;
-      }
-      h1 {
-        font-size: 15px;
-        margin: 0 12px 0 0;
-      }
-      h2 {
-        font-size: 13px;
-        margin: 0 0 8px;
-      }
-      main {
-        display: grid;
-        grid-template-columns: 260px 1fr 420px;
-        gap: 12px;
-        padding: 12px 16px;
+      main.page {
+        grid-template-columns: 260px minmax(0, 1fr) 420px;
         align-items: start;
       }
       @media (max-width: 1100px) {
-        main {
-          grid-template-columns: 1fr;
+        main.page {
+          grid-template-columns: minmax(0, 1fr);
         }
       }
-      .card {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 12px;
+      .head {
+        grid-column: 1 / -1;
+        display: grid;
+        justify-items: start;
+        gap: 8px;
+        padding-top: 8px;
       }
-      .small {
-        font-size: 12px;
-        color: var(--mut);
+      .head .small {
+        margin: 0;
+        text-wrap: pretty;
       }
+      .card h2 {
+        margin: 0 0 12px;
+        font-size: 16px;
+      }
+
+      /* Caretakers: white tiles, the selected one lime like the current page link */
       .hm {
         display: block;
         width: 100%;
-        text-align: left;
-        border: 1px solid var(--line);
-        background: #fff;
-        border-radius: 8px;
-        padding: 8px;
+        min-height: 0;
         margin-bottom: 6px;
-        cursor: pointer;
-        font: inherit;
+        padding: 10px 12px;
+        border-radius: var(--radius-xl);
+        background: var(--white);
+        font: 400 13px/1.5 var(--font-sans);
+        text-align: left;
+        text-transform: none;
+        white-space: normal;
+      }
+      .hm b {
+        font-weight: 500;
       }
       .hm.cur {
-        border-color: var(--ink);
-        background: var(--brand);
+        background: var(--lime);
       }
+      .hm.cur .small {
+        color: var(--ink);
+      }
+      .hm .pill {
+        margin-top: 6px;
+      }
+      .toggle {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 12px;
+        color: var(--grey-600);
+        font-size: 12px;
+        cursor: pointer;
+      }
+
+      /* Ticket board: one column per status, tickets as filled tiles toned by state */
       .cols {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-        gap: 8px;
+        gap: 16px 12px;
       }
       .col h3 {
-        font-size: 11px;
+        margin: 0 0 8px;
+        color: var(--grey-600);
+        font: 400 11px/1.4 var(--font-mono);
         text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: var(--mut);
-        margin: 0 0 6px;
       }
       .tk {
         display: block;
         width: 100%;
-        text-align: left;
-        font: inherit;
-        border: 1px solid var(--line);
-        border-left: 4px solid var(--amber);
-        border-radius: 6px;
-        background: #fff;
-        padding: 6px 8px;
+        min-height: 0;
         margin-bottom: 6px;
-        cursor: pointer;
+        padding: 8px 10px;
+        border-radius: var(--radius-xl);
+        background: var(--white);
+        font: 400 13px/1.45 var(--font-sans);
+        text-align: left;
+        text-transform: none;
+        white-space: normal;
+        overflow-wrap: anywhere;
       }
-      .tk.cur {
-        outline: 2px solid var(--ink);
+      .tk .small {
+        display: inline-block;
+        margin-top: 4px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+      }
+      .tk.waiting {
+        background: var(--blue-soft);
       }
       .tk.blocked {
-        border-left-color: var(--red);
+        background: var(--red-soft);
       }
       .tk.done,
       .tk.cancelled {
-        border-left-color: var(--green);
+        background: transparent;
+        box-shadow: none;
+        color: var(--grey-600);
       }
-      .tk.waiting {
-        border-left-color: var(--blue);
+      .tk.cur {
+        background: var(--ink);
+        color: var(--white);
       }
+      .tk.cur .small {
+        color: rgb(255 255 255 / 0.7);
+      }
+      @media (hover: hover) {
+        .tk.cur:hover {
+          box-shadow: var(--hover-overlay-dark);
+        }
+      }
+
+      /* Priority chips */
       .pill {
-        display: inline-block;
+        display: inline-flex;
+        align-items: center;
+        min-height: 20px;
         padding: 0 6px;
-        border-radius: 9px;
-        background: #eee;
-        font-size: 11px;
+        border-radius: var(--radius-md);
+        background: var(--grey-200);
+        color: var(--ink);
+        font: 400 11px/1 var(--font-mono);
+        text-transform: uppercase;
+        white-space: nowrap;
+        vertical-align: 1px;
       }
       .pill.P1 {
-        background: #f7d4d1;
+        background: var(--red);
+        color: var(--white);
       }
       .pill.P2 {
-        background: #f8e6c4;
+        background: var(--amber-soft);
+        color: var(--amber);
       }
-      ol.hist {
-        list-style: none;
-        padding: 0;
-        margin: 0;
+
+      /* Ticket detail */
+      #detail h2 {
+        margin-bottom: 4px;
       }
-      ol.hist li {
-        border-left: 2px solid var(--line);
-        padding: 0 0 10px 10px;
-        margin-left: 4px;
+      #detail > h2:first-child {
+        font-size: 20px;
+        line-height: 1.3;
       }
-      ol.hist li b {
-        font-weight: 600;
+      #detail > h2:not(:first-child) {
+        padding-top: 12px;
+        margin-bottom: 8px;
       }
-      ol.chain {
-        margin: 4px 0 0 16px;
-        padding: 0;
+      #detail > h2:first-child + .small {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
       }
-      label {
-        display: block;
-        font-size: 12px;
-        margin: 6px 0 2px;
-      }
-      input,
-      select,
-      textarea {
-        width: 100%;
-        font: inherit;
-        padding: 5px 6px;
-        border: 1px solid var(--line);
-        border-radius: 6px;
-      }
-      textarea {
-        min-height: 54px;
-      }
-      .row {
-        display: flex;
-        gap: 6px;
-        flex-wrap: wrap;
-        margin-top: 8px;
-      }
-      button.act {
-        font: inherit;
-        padding: 5px 10px;
-        border-radius: 6px;
-        border: 1px solid var(--ink);
-        background: var(--brand);
-        cursor: pointer;
-      }
-      button.act.sec {
-        background: #fff;
-      }
-      .alt a {
-        color: var(--blue);
+      #detail p {
+        margin: 8px 0;
       }
       .warn {
-        background: #fff6e0;
-        border: 1px solid #f0d58a;
-        border-radius: 6px;
-        padding: 6px 8px;
+        padding: 8px 10px;
+        border-radius: var(--radius-lg);
+        background: var(--amber-soft);
+        color: var(--amber);
         font-size: 12px;
       }
+      ol.alt {
+        margin: 8px 0;
+        padding-left: 18px;
+      }
+      ol.alt li {
+        margin: 4px 0;
+      }
+      #detail label {
+        display: block;
+        margin: 12px 0 4px;
+        color: var(--grey-600);
+        font-size: 12px;
+      }
+      #detail input,
+      #detail select,
+      #detail textarea {
+        width: 100%;
+        min-width: 0;
+      }
+      #detail textarea {
+        min-height: 84px;
+      }
+      #detail .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      button.act {
+        background: var(--ink);
+        color: var(--white);
+      }
+      @media (hover: hover) {
+        button.act:hover:not(:disabled) {
+          box-shadow: var(--hover-overlay-dark);
+        }
+      }
+      button.act.sec {
+        background: var(--grey-200);
+        color: var(--ink);
+      }
+      @media (hover: hover) {
+        button.act.sec:hover:not(:disabled) {
+          box-shadow: var(--hover-overlay);
+        }
+      }
+      #msg {
+        margin-top: 8px;
+        color: var(--red);
+      }
+
+      /* Trace: newest first, hairlines between entries */
+      ol.hist {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      ol.hist > li {
+        padding: 10px 0;
+      }
+      ol.hist > li + li {
+        border-top: 1px solid var(--grey-200);
+      }
+      ol.hist > li > b {
+        font: 400 12px/1.5 var(--font-mono);
+      }
+      ol.hist > li > span.small {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+      }
+      ol.hist .small {
+        margin-top: 2px;
+      }
+      ol.chain {
+        margin: 4px 0 0;
+        padding-left: 18px;
+      }
     </style>
-    <link rel="stylesheet" href="/static/common.css" />
     <script src="/static/common.js"></script>
   </head>
   <body>
-    <header>
-      <h1>
-        <img
-          src="/static/sparekey-logo.svg"
-          alt=""
-          width="22"
-          height="22"
-          style="margin-right: 6px; vertical-align: -5px"
-        /><span>SpareKey</span>
-        Hausmeister
-      </h1>
-      <span id="nav"></span>
-      <span class="small"
-        >Preview of the Hausmeister portal: one login per caretaker comes later.
-        <a href="http://localhost:5173/hausmeister">3D view</a> (web app dev server).</span
+    <header class="bar">
+      <a class="brand" href="/"
+        ><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" /><span
+          >SpareKey</span
+        ></a
       >
+      <nav class="navs" id="nav" aria-label="Pages"></nav>
     </header>
-    <main>
+    <main class="page">
+      <div class="head">
+        <span class="eyebrow">Hausmeister</span>
+        <h1>Caretaker tickets</h1>
+        <p class="small">
+          Preview of the Hausmeister portal: one login per caretaker comes later.
+          <a href="http://localhost:5173/hausmeister">3D view</a> (web app dev server).
+        </p>
+      </div>
       <section class="card">
         <h2>Hausmeister</h2>
         <div id="people"></div>
-        <label
-          ><input type="checkbox" id="showClosed" style="width: auto" /> show removed and
-          archived</label
+        <label class="toggle"
+          ><input type="checkbox" id="showClosed" /> show removed and archived</label
         >
       </section>
       <section class="card">

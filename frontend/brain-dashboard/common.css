@@ -341,8 +341,8 @@
 }
 
 @layer components {
-  /* App bar: logo, page links, page controls. */
-  .bar {
+  /* App bar: logo, page links, page controls. Scoped to header: pages use .bar for timing tracks. */
+  header.bar {
     position: sticky;
     top: 0;
     z-index: var(--z-sticky);
