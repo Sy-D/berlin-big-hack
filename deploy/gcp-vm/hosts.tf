@@ -37,8 +37,10 @@ resource "google_compute_instance" "host" {
       lab_sql_setup = local.lab && each.key == "app" ? templatefile("${path.module}/host/lab-sql.sh.tftpl", {
         project    = var.project_id
         connection = google_sql_database_instance.app.connection_name
+        secrets    = var.secrets
       }) : ""
       caddy      = file("${path.module}/host/Caddyfile")
+      origin     = "https://${var.domain}"
       connection = google_sql_database_instance.app.connection_name
     })])
   }, each.key == "app" ? { app-image = var.image } : {})

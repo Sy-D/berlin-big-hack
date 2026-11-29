@@ -1,0 +1,25 @@
+# The release image builds only the Bun workspaces (backend/api, backend/packages, frontend/web, frontend/packages).
+.git
+.claude
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/test-results
+**/playwright-report
+**/.terraform
+**/*.tfstate*
+**/*.tfvars
+**/*.tfplan
+assets
+deploy
+docs
+presentation
+scripts
+tools
+backend/case-brain
+backend/sparekey-api
+frontend/assets3d
+frontend/brain-dashboard
+frontend/sparekey-android
+frontend/sparekey-web

@@ -23,12 +23,16 @@ ProtectHome=true
 WantedBy=multi-user.target
 UNIT
 
-# ExecStartPre runs on each app start, including after a reboot or rotation.
+# ExecStartPre runs on each app start, including after a reboot or rotation. Each runtime secret holds a
+# JSON object of environment variables for the container; a secret without a version is skipped.
 cat >/usr/local/bin/gce-app-db-env <<'PYTHON'
 #!/usr/bin/python3
 import base64
 import json
 import os
+import re
+import sys
+from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
@@ -38,12 +42,35 @@ def fetch(url, headers):
 
 metadata = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
 token = fetch(metadata, {"Metadata-Flavor": "Google"})["access_token"]
-version = "https://secretmanager.googleapis.com/v1/projects/${project}/secrets/gce-sql-app/versions/latest:access"
-payload = fetch(version, {"Authorization": "Bearer " + token})
-password = quote(base64.b64decode(payload["payload"]["data"]).decode(), safe="")
+
+def secret(name):
+    version = f"https://secretmanager.googleapis.com/v1/projects/${project}/secrets/{name}/versions/latest:access"
+    try:
+        payload = fetch(version, {"Authorization": "Bearer " + token})
+    except HTTPError as error:
+        if error.code != 404:
+            raise
+        print(json.dumps({"event": "app.secret_missing", "secret": name}), file=sys.stderr)
+        return None
+    return base64.b64decode(payload["payload"]["data"]).decode()
+
+lines = []
+for name in ${jsonencode(secrets)}:
+    value = secret(name)
+    if value is None:
+        continue
+    for key, item in json.loads(value).items():
+        # Docker env files hold one line per variable; the host and SQL settings stay under this script's control.
+        if not re.fullmatch(r"[A-Z][A-Z0-9_]*", key) or key in ("DATABASE_URL", "PORT", "INSTANCE_CONNECTION_NAME"):
+            sys.exit(f"secret {name}: variable name not allowed")
+        if not isinstance(item, str) or "\n" in item:
+            sys.exit(f"secret {name}: {key} must be a single-line string")
+        lines.append(f"{key}={item}")
+password = quote(secret("gce-sql-app"), safe="")
 socket = quote("/run/gce-sql/${connection}", safe="")
+lines.append(f"DATABASE_URL=postgresql://lab_app:{password}@localhost/app?host={socket}")
 os.umask(0o077)
 with open("/run/gce-app-db.env", "w") as env:
-    env.write(f"DATABASE_URL=postgresql://lab_app:{password}@localhost/app?host={socket}\n")
+    env.write("\n".join(lines) + "\n")
 PYTHON
 chmod 0755 /usr/local/bin/gce-app-db-env

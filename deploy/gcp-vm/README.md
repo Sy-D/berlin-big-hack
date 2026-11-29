@@ -112,6 +112,19 @@ Use the lab example for the stack and set `iam_mode = "lab"` in **both** stack a
 1. Verify the default account exists and is enabled. Use IAM Policy Troubleshooter or ask an organizer to verify the operator can act as that account. Verify the account can write logs and metrics, connect to/get the SQL instance, pull the private repository and predict on Vertex AI. If any are absent, ask an organizer for the corresponding narrow grants before deploying. Secret-level IAM and the access-log bucket writer are managed by the stack. Keep state bucket access limited to platform operators.
 2. Have an organizer grant the operator `roles/iap.tunnelResourceAccessor` scoped to the target and destination port (22 on both hosts, 443 on the manager). Verify OS Login with 2FA through IAP; public SSH stays closed.
 3. Publish from the laptop using `gcloud auth configure-docker europe-west3-docker.pkg.dev`, push the release to the deployed repository, then set the digest-qualified image in the stack. The app host runs a pinned Auth Proxy using private IP and client certificates. The container receives its socket and a `DATABASE_URL` built from Secret Manager at each service start. Host root and Docker administrators can read these credentials. Docker persists the URL on the boot disk; rotate after snapshotting or decommissioning.
+
+   The release image is `backend/api/Dockerfile`: the API serves the built web app next to `/api`, `/auth` and `/guest`. Build and push it from the repository root:
+
+   ```sh
+   REV=$(git rev-parse --short HEAD)
+   IMAGE=europe-west3-docker.pkg.dev/$PROJECT/gce-app/sparekey
+   docker build --platform linux/amd64 -f backend/api/Dockerfile --build-arg VITE_PUBLIC_RELEASE="$REV" -t "$IMAGE:$REV" .
+   docker push "$IMAGE:$REV"
+   gcloud artifacts docker images describe "$IMAGE:$REV" --format='value(image_summary.fully_qualified_digest)'
+   ```
+
+   Each secret in `secrets` holds one JSON object of container environment variables; the host skips a secret without a version. `app-env` carries `AUTH_SECRET` (and optionally `DEMO_KEY_BOX_CODE`), `vonage` carries `VONAGE_APPLICATION_ID` and `VONAGE_PRIVATE_KEY`. Values must be single-line. Add versions from stdin, for example `python3 -c 'import json,secrets; print(json.dumps({"AUTH_SECRET": secrets.token_hex(32)}))' | gcloud secrets versions add app-env --data-file=-`. The unit sets `AUTH_ORIGIN` from `domain` and `EDGE_IP_HEADER=x-client-ip`; the load balancer writes `X-Client-Ip` from the client address. Never set `DEMO_TOTP_CODE` here.
+
 4. Connect to database `app` through the private Auth Proxy as `postgres` using the operator's vaulted password. Run:
 
    ```sql
@@ -133,6 +146,8 @@ Use the lab example for the stack and set `iam_mode = "lab"` in **both** stack a
    ```
 
    Run migrations as `lab_migrator` in schema `public`. Verify `lab_app` can read and write application rows but cannot create tables in `public`, create schemas or assume `cloudsqlsuperuser`. Rotate credentials with a reviewed plan replacing the corresponding `random_password.sql` resource, then restart the app service to load the latest version.
+
+   Without IAP access, run both steps server-side with `gcloud sql import sql` instead. Put the grant block above in one file and import it with `--user=postgres`. Build the data locally: start a throwaway `postgres:16`, run `bun run db:migrate`, `bun run db:seed` (with the production `AUTH_SECRET` and `AUTH_ORIGIN`, because the TOTP secret is encrypted with them) and `seed:demo`. Dump with pg_dump 16: `pg_dump --no-owner --no-privileges -n public -n drizzle`. Remove `\restrict`/`\unrestrict`, `CREATE SCHEMA public` and `COMMENT ON SCHEMA public`, prepend the two `ALTER DEFAULT PRIVILEGES` lines, wrap the file in `BEGIN;`/`COMMIT;` and import it with `--user=lab_migrator`. Stage both files in a temporary private bucket readable by the instance's `serviceAccountEmailAddress`, and delete the bucket afterwards: the dump holds password and token hashes. This works only on an empty database; later migrations need the Auth Proxy path.
 
 5. After deploying the release, reboot the app host once. On the host, check the current boot with `journalctl -b -u google-startup-scripts.service` and confirm the startup script exited with status 0. Run `sudo docker inspect --format '{{.State.Running}} {{.Config.Image}}' gce-app` and confirm it reports `true` and the digest-qualified image from the release.
 

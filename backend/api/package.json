@@ -5,6 +5,7 @@
   "scripts": {
     "check": "tsc --noEmit",
     "build": "bun build src/index.ts --target=bun --packages=external --outdir=dist",
+    "build:release": "bun build src/index.ts --target=bun --external kerberos --outdir=dist",
     "start": "bun run dist/index.js",
     "seed": "bun src/seed.ts",
     "seed:demo": "bun src/seed-demo.ts",
