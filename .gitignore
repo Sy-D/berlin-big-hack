@@ -10,9 +10,15 @@ dist/
 .terraform/
 
 # Blender (the .blend embeds local paths; rebuild it with -- --save-blend)
-frontend/assets3d/apartment.blend
+frontend/assets3d/*.blend
 *.blend1
 __pycache__/
+
+# bake_variants.py also writes the looks of the PR #40 comparison; the landing page draws only the textured one.
+frontend/web/public/models/textured/apartment_flat.glb
+frontend/web/public/models/textured/apartment_ao.glb
+frontend/web/public/models/textured/apartment_baked.glb
+frontend/assets3d/variants/
 
 # Case brain and SpareKey demo stack (backend/, frontend/, deploy/)
 /data/
