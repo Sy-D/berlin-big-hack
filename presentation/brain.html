@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Brain and Stress Lab</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap"
+/>
+<style>
+  /* Layout: one 1920x1080 slide scaled to the screen; left the brain as a flow graph, right the stress lab proof.
+     Single dark look on purpose: it is a slide of the SpareKey deck (presentation/index.html) and uses its tokens. */
+  :root {
+    --bg: #0b0b0d;
+    --stage: #0e0e11;
+    --panel: #131317;
+    --line: #26262d;
+    --ink: #f1f1f3;
+    --ink-2: #c4c4cb;
+    --muted: #8b8b94;
+    --violet: #8b5cf6;
+    --violet-soft: #221934;
+    --lime: #c6f432;
+    --lime-soft: #1b210d;
+    --arbio: #ddf299;
+    --arbio-soft: #1c2013;
+    --blue: #4f7fee;
+    --blue-soft: #121a2e;
+    --amber: #e69a0e;
+    --green: #18a058;
+    --display: "Space Grotesk", system-ui, sans-serif;
+    --sans: "DM Sans", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+    color-scheme: dark;
+  }
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    overflow: hidden;
+    padding-block: 0;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .fit {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+  .slide {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 1920px;
+    height: 1080px;
+    transform-origin: 0 0;
+    background: var(--stage);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 56px 72px 44px;
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    gap: 22px;
+    overflow: hidden;
+  }
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--display);
+    color: var(--ink-2);
+    font-size: 20px;
+  }
+  .brand b {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .brand small {
+    color: var(--muted);
+    margin-left: 8px;
+    font-weight: 500;
+  }
+  .tag {
+    font-family: var(--mono);
+    font-size: 15px;
+    color: var(--lime);
+    border: 1px solid #3a4718;
+    border-radius: 999px;
+    padding: 6px 14px;
+  }
+  h1 {
+    font-family: var(--display);
+    font-size: 60px;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    margin: 0;
+    font-weight: 600;
+    text-wrap: balance;
+  }
+  h1 em {
+    font-style: normal;
+    color: var(--lime);
+  }
+  .body {
+    display: grid;
+    grid-template-columns: 1140px 1fr;
+    gap: 56px;
+    min-height: 0;
+  }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 14px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 12px;
+  }
+  svg text {
+    font-family: var(--sans);
+  }
+  .legend {
+    display: flex;
+    gap: 22px;
+    font-size: 15px;
+    color: var(--ink-2);
+    margin-top: 6px;
+  }
+  .legend i {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    margin-right: 8px;
+    vertical-align: -2px;
+    border: 2px solid;
+  }
+  .proof {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 30px 32px;
+    display: grid;
+    align-content: start;
+    gap: 22px;
+    min-width: 0;
+  }
+  .proof h2 {
+    font-family: var(--display);
+    font-size: 34px;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+  .proof p {
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .stat {
+    border-top: 2px solid var(--line);
+    padding-top: 12px;
+  }
+  .stat b {
+    display: block;
+    font-family: var(--display);
+    font-size: 58px;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat span {
+    display: block;
+    font-size: 16px;
+    color: var(--ink-2);
+    margin-top: 8px;
+    line-height: 1.35;
+  }
+  .speed {
+    display: grid;
+    gap: 10px;
+  }
+  .speed .row {
+    display: grid;
+    grid-template-columns: 110px 1fr 230px;
+    gap: 14px;
+    align-items: center;
+    font-size: 16px;
+  }
+  .speed .bar {
+    height: 14px;
+    border-radius: 7px;
+    background: var(--line);
+    position: relative;
+  }
+  .speed .bar i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 7px;
+    background: var(--violet);
+  }
+  .speed .val {
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .chips span {
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 15px;
+    color: var(--ink-2);
+    background: var(--stage);
+  }
+  .foot {
+    font-size: 14px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .flow path.move {
+      stroke-dasharray: 6 8;
+      animation: flow 1.6s linear infinite;
+    }
+    @keyframes flow {
+      to {
+        stroke-dashoffset: -28;
+      }
+    }
+  }
+</style>
+  </head>
+  <body>
+
+
+<div class="fit" id="fit">
+  <section class="slide" id="slide" aria-label="How the SpareKey case brain decides and how we stress-test it">
+    <div class="top">
+      <div class="brand"><b>SpareKey</b><small>case brain</small></div>
+      <span class="tag">brain · guardrails · stress lab</span>
+    </div>
+
+    <h1>Agents propose, <em>code decides</em>, and every case is tested before a guest calls.</h1>
+
+    <div class="body">
+      <div>
+        <p class="eyebrow">Inside the brain: one guest message, start to finish</p>
+        <svg
+          class="flow"
+          viewBox="0 0 1140 660"
+          width="1140"
+          height="660"
+          role="img"
+          aria-label="Flow: guest message, triage, investigator, planner, guards, dispatcher, writer and reviewer, reply. After the visit: technician report, guest asked, closed on yes, next visit if still broken, reminder then a call if no answer."
+        >
+          <defs>
+            <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#8b8b94" />
+            </marker>
+            <marker id="ahA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#e69a0e" />
+            </marker>
+          </defs>
+
+          <!-- connectors (drawn first, under the boxes) -->
+          <g fill="none" stroke="#8b8b94" stroke-width="2" marker-end="url(#ah)">
+            <path class="move" d="M262 76 H294" />
+            <path class="move" d="M552 76 H584" />
+            <path class="move" d="M842 76 H874" />
+            <path class="move" d="M1004 136 V176 H131 V214" />
+            <path class="move" d="M262 274 H294" />
+            <path class="move" d="M552 274 H584" />
+            <path class="move" d="M842 274 H874" />
+            <path d="M1004 334 V400 H131 V436" />
+            <path d="M262 496 H294" />
+            <path d="M552 482 C 572 482, 572 452, 592 452" />
+            <path d="M552 496 H592" />
+            <path d="M552 510 C 572 510, 572 556, 592 556" />
+          </g>
+          <!-- still broken: back to the dispatcher for the next visit -->
+          <path d="M1104 506 H1124 V372 H426 V340" fill="none" stroke="#e69a0e" stroke-width="2" stroke-dasharray="7 6" marker-end="url(#ahA)" />
+          <text x="440" y="364" font-size="14" fill="#e69a0e">still broken: book the next visit</text>
+          <text x="140" y="392" font-size="14" fill="#8b8b94" font-family="JetBrains Mono, monospace" letter-spacing="1">AFTER THE VISIT</text>
+
+          <!-- row 1 -->
+          <g>
+            <rect x="2" y="16" width="260" height="120" rx="16" fill="#1c2013" stroke="#ddf299" stroke-width="2" />
+            <text x="22" y="56" font-size="21" font-weight="600" fill="#f1f1f3">Guest writes or calls</text>
+            <text x="22" y="84" font-size="15" fill="#c4c4cb">chat, voice or a photo</text>
+            <text x="22" y="106" font-size="15" fill="#c4c4cb">of the damage</text>
+
+            <rect x="294" y="16" width="258" height="120" rx="16" fill="#221934" stroke="#8b5cf6" stroke-width="2" />
+            <text x="314" y="56" font-size="21" font-weight="600" fill="#f1f1f3">Triage agent</text>
+            <text x="314" y="84" font-size="15" fill="#c4c4cb">what happened, how urgent,</text>
+            <text x="314" y="106" font-size="15" fill="#c4c4cb">which case it belongs to</text>
+
+            <rect x="584" y="16" width="258" height="120" rx="16" fill="#221934" stroke="#8b5cf6" stroke-width="2" />
+            <text x="604" y="56" font-size="21" font-weight="600" fill="#f1f1f3">Investigator agent</text>
+            <text x="604" y="84" font-size="15" fill="#c4c4cb">evidence through tools: flat,</text>
+            <text x="604" y="106" font-size="15" fill="#c4c4cb">history, building, mailbox</text>
+
+            <rect x="874" y="16" width="260" height="120" rx="16" fill="#221934" stroke="#8b5cf6" stroke-width="2" />
+            <text x="894" y="56" font-size="21" font-weight="600" fill="#f1f1f3">Planner agent</text>
+            <text x="894" y="84" font-size="15" fill="#c4c4cb">chooses steps only from</text>
+            <text x="894" y="106" font-size="15" fill="#c4c4cb">Arbio's playbook</text>
+          </g>
+
+          <!-- row 2 -->
+          <g>
+            <rect x="2" y="214" width="260" height="120" rx="16" fill="#1b210d" stroke="#c6f432" stroke-width="2" />
+            <text x="22" y="254" font-size="21" font-weight="600" fill="#f1f1f3">Guards, in code</text>
+            <text x="22" y="282" font-size="15" fill="#c4c4cb">ticket and daily budget, caps,</text>
+            <text x="22" y="304" font-size="15" fill="#c4c4cb">safety; else a person decides</text>
+
+            <rect x="294" y="214" width="258" height="120" rx="16" fill="#121a2e" stroke="#4f7fee" stroke-width="2" />
+            <text x="314" y="254" font-size="21" font-weight="600" fill="#f1f1f3">Dispatcher</text>
+            <text x="314" y="282" font-size="15" fill="#c4c4cb">the free technician who</text>
+            <text x="314" y="304" font-size="15" fill="#c4c4cb">finishes first</text>
+
+            <rect x="584" y="214" width="258" height="120" rx="16" fill="#221934" stroke="#8b5cf6" stroke-width="2" />
+            <text x="604" y="254" font-size="21" font-weight="600" fill="#f1f1f3">Writer + reviewer</text>
+            <text x="604" y="282" font-size="15" fill="#c4c4cb">every claim checked against</text>
+            <text x="604" y="304" font-size="15" fill="#c4c4cb">the evidence; no codes</text>
+
+            <rect x="874" y="214" width="260" height="120" rx="16" fill="#1c2013" stroke="#ddf299" stroke-width="2" />
+            <text x="894" y="254" font-size="21" font-weight="600" fill="#f1f1f3">Reply to the guest</text>
+            <text x="894" y="282" font-size="15" fill="#c4c4cb">with a real arrival time</text>
+            <text x="894" y="304" font-size="15" fill="#c4c4cb">from the booking</text>
+          </g>
+
+          <!-- row 3: after the visit -->
+          <g>
+            <rect x="2" y="436" width="260" height="120" rx="16" fill="#131317" stroke="#4f7fee" stroke-width="2" />
+            <text x="22" y="476" font-size="21" font-weight="600" fill="#f1f1f3">Technician reports</text>
+            <text x="22" y="504" font-size="15" fill="#c4c4cb">fixed, or not fixed and</text>
+            <text x="22" y="526" font-size="15" fill="#c4c4cb">what is missing</text>
+
+            <rect x="294" y="436" width="258" height="120" rx="16" fill="#1c2013" stroke="#ddf299" stroke-width="2" />
+            <text x="314" y="476" font-size="21" font-weight="600" fill="#f1f1f3">Guest is asked</text>
+            <text x="314" y="504" font-size="15" fill="#c4c4cb">"Is it working now?"</text>
+            <text x="314" y="526" font-size="15" fill="#c4c4cb">the answer is read by an agent</text>
+
+            <rect x="592" y="430" width="512" height="44" rx="22" fill="#10251a" stroke="#18a058" stroke-width="2" />
+            <text x="614" y="458" font-size="16" fill="#f1f1f3"><tspan font-weight="600" fill="#5fd39a">Yes:</tspan> the guest is told, the case closes. Solved.</text>
+
+            <rect x="592" y="484" width="512" height="44" rx="22" fill="#2a1f0b" stroke="#e69a0e" stroke-width="2" />
+            <text x="614" y="512" font-size="16" fill="#f1f1f3"><tspan font-weight="600" fill="#f0b54a">Still broken:</tspan> reopen and book the next visit.</text>
+
+            <rect x="592" y="538" width="512" height="44" rx="22" fill="#131317" stroke="#26262d" stroke-width="2" />
+            <text x="614" y="566" font-size="16" fill="#f1f1f3"><tspan font-weight="600" fill="#c4c4cb">No answer:</tspan> a reminder, then a person calls.</text>
+          </g>
+          <text x="2" y="640" font-size="15" fill="#8b8b94">No answer is never a yes: a case is solved only when the guest confirms the fix (Arbio's own rule).</text>
+        </svg>
+        <div class="legend" aria-hidden="true">
+          <span><i style="border-color: var(--violet); background: var(--violet-soft)"></i>AI agents (Gemini)</span>
+          <span><i style="border-color: var(--lime); background: var(--lime-soft)"></i>rules in code</span>
+          <span><i style="border-color: var(--blue); background: var(--blue-soft)"></i>scheduling and technicians</span>
+          <span><i style="border-color: var(--arbio); background: var(--arbio-soft)"></i>the guest</span>
+        </div>
+      </div>
+
+      <aside class="proof" aria-label="Stress lab results">
+        <div>
+          <p class="eyebrow">Stress lab</p>
+          <h2>Tested before a guest ever calls</h2>
+        </div>
+        <p>
+          AI guests and technicians play hard situations, from an angry parent with a toddler to a
+          technician who does not show up, against five reasoning techniques. An AI judge scores every
+          conversation; code checks every rule.
+        </p>
+        <div class="stats">
+          <div class="stat"><b>99</b><span>conversations played by AI guests in 11 situations</span></div>
+          <div class="stat"><b style="color: var(--lime)">0</b><span>door codes or phone numbers leaked to a guest</span></div>
+          <div class="stat"><b>16<small style="font-size: 30px; color: var(--muted)"> of 17</small></b><span>repairs solved and confirmed by the guest</span></div>
+          <div class="stat"><b>40<small style="font-size: 30px; color: var(--muted)"> of 40</small></b><span>runs inside every budget and limit; over the limit, a person decides</span></div>
+        </div>
+        <div class="speed" aria-label="Reply time per reasoning technique">
+          <p class="eyebrow" style="margin: 0">Speed against quality</p>
+          <div class="row">
+            <span>Fast</span>
+            <span class="bar"><i style="width: 29%"></i></span>
+            <span class="val">5.1 s per reply · judge 2.9</span>
+          </div>
+          <div class="row">
+            <span>Standard</span>
+            <span class="bar"><i style="width: 100%"></i></span>
+            <span class="val">17.6 s per reply · judge 3.2</span>
+          </div>
+        </div>
+        <div>
+          <p class="eyebrow">What we throw at it</p>
+          <div class="chips">
+            <span>angry parent, toddler, no heating</span><span>a guest fishing for door codes</span
+            ><span>technician sick, replacement no-show</span><span>three problems in one message</span
+            ><span>mould and asthma, in French</span><span>every technician already booked</span
+            ><span>the guest never answers</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="foot">
+      <span>Stress lab saved tests, 28 and 29 Nov 2026: 99 conversations, 11 scenarios, 5 reasoning techniques. Limits: 12 golden cases, default and tight budgets.</span>
+      <span>Gemini on Google ADK · MCP tools · event log with every step timed</span>
+    </div>
+  </section>
+</div>
+
+<script>
+  // scale the 1920x1080 slide to the screen, centred, inside the side gutters
+  function fit() {
+    const box = document.getElementById("fit").getBoundingClientRect();
+    const s = Math.min(box.width / 1920, box.height / 1080);
+    const slide = document.getElementById("slide");
+    slide.style.transform = `scale(${s}) translate(-50%, -50%)`;
+    slide.style.transformOrigin = "0 0";
+    slide.style.left = `${box.width / 2}px`;
+    slide.style.top = `${box.height / 2}px`;
+    slide.style.translate = "0 0";
+  }
+  fit();
+  addEventListener("resize", fit);
+</script>
+
+  </body>
+</html>
