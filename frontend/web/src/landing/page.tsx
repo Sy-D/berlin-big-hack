@@ -148,12 +148,6 @@ export function LandingSplitPage() {
     setTurns([]);
   }
 
-  // The guest flow is the chat at the top of the page: scroll back up and put the cursor in its field.
-  function tryGuestFlow() {
-    window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
-    inputRef.current?.focus({ preventScroll: true });
-  }
-
   function reopen(thread: ChatThread) {
     const entry = earlier.find((candidate) => candidate.thread.id === thread.id);
     if (!entry) return;
@@ -217,7 +211,7 @@ export function LandingSplitPage() {
             reducedMotion={reducedMotion}
           />
         </div>
-        {full ? null : <LandingSections onTryGuestFlow={tryGuestFlow} />}
+        {full ? null : <LandingSections />}
       </main>
     </div>
   );
