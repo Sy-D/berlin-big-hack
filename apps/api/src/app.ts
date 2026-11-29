@@ -30,6 +30,7 @@ import {
   type Provider,
 } from "./verify";
 import { upgradeVoice, voiceRoute, type VoiceEnvironment } from "./voice";
+import { MAP_PREFIX, mapProxy } from "./map-proxy";
 const cookie = "__Host-sparekey";
 const options = { secure: true, httpOnly: true, sameSite: "Strict" as const, path: "/" };
 const pin = z.string().regex(/^\d{6}$/);
@@ -59,6 +60,8 @@ interface Config {
   countries: readonly string[];
   voice?: VoiceAdapter;
   screen?: (password: string) => Promise<boolean>;
+  /** The fetch the map proxy uses for OpenFreeMap. Tests pass a stand-in. */
+  mapFetch?: typeof fetch;
 }
 async function input<T extends z.ZodType>(c: Context, validator: T) {
   const value = await c.req.json().catch(() => null);
@@ -382,6 +385,8 @@ export function createApp(config: Config) {
     c.set("vital", { metric: name, value, page: route, release });
     return c.body(null, 204);
   });
+  const map = mapProxy(config.mapFetch);
+  app.get(MAP_PREFIX + "*", (c) => map(new URL(c.req.url).pathname.slice(MAP_PREFIX.length)));
   app.route(
     "/api",
     caseRoutes({

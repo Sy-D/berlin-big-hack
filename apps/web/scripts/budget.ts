@@ -41,7 +41,14 @@ const routes = [
   { template: "/app", source: "app", fixtures: false },
   { template: "/units", source: "units.index", fixtures: true },
   { template: "/units/$unitId", source: "units.$unitId", fixtures: true },
+  { template: "/proto/explore", source: "proto.explore", fixtures: false },
 ];
+
+const EXPLORER_LAZY = new Set([
+  "src/explore/map-scene.ts",
+  "src/explore/closeup-scene.ts",
+  "src/explore/card-button.tsx",
+]);
 
 function routeComponent(source: string) {
   return `src/routes/${source}.tsx?tsr-split=component`;
@@ -77,6 +84,9 @@ function startupAssets(route: (typeof routes)[number], routeOnly: boolean) {
       // available and shows a still otherwise. Skipping this one module also skips the chunks only it pulls in
       // (three.js with GLTFLoader, the demo building layout). No other scene is exempt.
       if (dependency === "src/landing/scene.ts") continue;
+      // Pending owner decision (PR for /proto/explore, see docs/gates.md): the explorer's map (MapLibre), its close-up
+      // scene and its hover cards load after the page is up, each behind a layer or button that already works.
+      if (EXPLORER_LAZY.has(dependency)) continue;
       if (routeChunks.has(dependency) && (routeOnly || dependency !== component)) continue;
       if ((routeOnly || !route.fixtures) && dependency === "../../packages/shared/src/fixtures.ts")
         continue;

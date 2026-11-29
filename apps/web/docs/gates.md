@@ -29,6 +29,28 @@ GLTFLoader, the demo building layout), whose file names carry build hashes. No p
 The neon prototype route (`/proto/landing-prompt-neon`) also loaded a scene and went over budget. The owner kept it out
 of `main`; it stays on its own branch (PR #56).
 
+## Explorer budget exemption (pending owner decision)
+
+`/proto/explore` (`src/explore/`) loads three things after its first paint, each behind a part of the page that
+already works:
+
+- MapLibre (`src/explore/map-scene.ts`) loads the first time the guest zooms out to the map.
+- The close-up scene (`src/explore/closeup-scene.ts`) loads the first time the guest zooms in to a fitting.
+- The hover cards (`src/explore/card-button.tsx`) load behind plain buttons that already select the city, building
+  or unit.
+
+`scripts/budget.ts` skips exactly these three modules (`EXPLORER_LAZY`), by name, not by pattern. The building scene
+is `src/landing/scene.ts`, which the landing decision above already covers. The owner has not yet ruled on this
+exemption; the draft PR asks for that decision.
+
+| Route            | Exemption        | Route JS (Brotli bytes) | Cold JS (Brotli bytes) | Budget |
+| ---------------- | ---------------- | ----------------------- | ---------------------- | ------ |
+| `/proto/explore` | landing scene    | 425,721 / 50,000        | 498,950 / 150,000      | exit 1 |
+| `/proto/explore` | + explorer three | 19,751 / 50,000         | 92,980 / 150,000       | passes |
+
+Measured on 2026-11-29 with `maplibre-gl` 6.18.0. MapLibre alone is about 290 KB gzip, so the map cannot fit the
+startup budget on any route. It can only load after the page is up.
+
 ## React Aria under the CSP
 
 The UI components come from shadcn/ui on React Aria Components. The policy blocks `<style>` elements except one hashed stylesheet (`style-src-elem`) and blocks every `style` attribute in markup (`style-src-attr 'none'`). React's `style` prop and React Aria's `element.style` writes go through the CSSOM, which the policy allows.
