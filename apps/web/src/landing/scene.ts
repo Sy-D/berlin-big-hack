@@ -1,33 +1,40 @@
 import {
   Box3,
   BoxGeometry,
+  Cache,
   Color,
-  DirectionalLight,
   EdgesGeometry,
   Group,
-  HemisphereLight,
   LineBasicMaterial,
   LineSegments,
+  LoadingManager,
   Mesh,
   MeshBasicMaterial,
+  MeshLambertMaterial,
   MeshStandardMaterial,
   OrthographicCamera,
-  PCFShadowMap,
   Raycaster,
   Scene,
   SphereGeometry,
+  SRGBColorSpace,
   Vector2,
   Vector3,
   WebGLRenderer,
   type Object3D,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import type { TemplateId } from "@spare-key/building";
 import { layout } from "./building/building-layout";
 import { type Mark, type MarkStatus, type Part, type PartKind, RISER_UNIT_IDS } from "./parts";
 import type { LitUnit, UnitRole } from "./reply";
 
 // The demo building from the landing-immersive scene, drawn on demand, with parts a guest can click. Plain three.js
 // and GLTFLoader: no workers, no blob URLs, no style attributes. Labels and the cursor change through CSSOM.
+//
+// The "Textured dollhouse" look (PR #40): each template's light is baked into a lightmap and the floors and fabrics
+// carry small tiling textures, so the scene has no lights of its own. The GLBs name their PNGs by relative URI, and
+// the loader fetches them from the model folder, which the CSP (`default-src 'self'`) allows; an image embedded in a
+// GLB would need a blob: URL. See assets3d/README.md, section Textured dollhouse.
 
 const STATUS_COLOR = {
   broken: new Color("#e5484d"),
@@ -42,26 +49,36 @@ const ROLE_GLOW = {
   check: { color: LIT, amount: 0.4 },
 } as const satisfies Record<UnitRole, { color: Color; amount: number }>;
 /** From the model towards the camera: the south-west isometric view of the building presets. */
-const VIEW = new Vector3(-1, 1, 1).normalize();
-const SUN = new Vector3(-1.3, 1.15, 0.6).normalize();
-const CAMERA_DISTANCE = 90;
+export const VIEW = new Vector3(-1, 1, 1).normalize();
+export const MODELS = "/models/textured/";
+export const MODEL_OF = {
+  apartment: "apartment_textured.glb",
+  two_room: "two_room_textured.glb",
+  studio: "studio_textured.glb",
+} as const satisfies Record<TemplateId, string>;
+/** Phones and touch screens get the 1024 px lightmaps: a quarter of the bytes, and the units are small there. */
+const SMALL_SCREEN = "(max-width: 768px), (pointer: coarse)";
+/** The bake stores lighting / 1.5 so bright spots fit in 8 bits, and three.js divides a lightmap by PI. */
+const LIGHT_MAP_INTENSITY = 1.5 * Math.PI;
+export const CAMERA_DISTANCE = 90;
 /** The share of the canvas the framed model may fill. */
-const FILL = 0.9;
+export const FILL = 0.9;
 /** Small fittings get a pick target at least this big (metres), so a finger can hit them on a phone. */
 const MIN_TARGET = 0.9;
-const NODE_OF = {
+export const NODE_OF = {
   riser: "Asset_Riser",
   stopcock: "Asset_Stopcock",
   keyBox: "Asset_KeyBox",
   frontDoor: "Shell_FrontDoor",
 } as const satisfies Record<Exclude<PartKind, "unit">, string>;
 const FITTINGS = ["riser", "stopcock", "keyBox", "frontDoor"] as const;
-const FLOOR_NAMES = [
+export const FLOOR_NAMES = [
   "Floor_Living",
   "Floor_Kitchen",
   "Floor_Hall",
   "Floor_Bathroom",
   "Floor_Bedroom",
+  "Floor_Bedroom2",
 ];
 
 export interface SceneView {
@@ -100,15 +117,68 @@ function required<Value>(value: Value | undefined, name: string): Value {
 
 /** Gives a part its own emissive materials. Clones otherwise share the template's, so one glow would light all units. */
 function ownMaterials(root: Object3D) {
-  const materials: MeshStandardMaterial[] = [];
+  const materials: MeshLambertMaterial[] = [];
   root.traverse((node) => {
-    if (!(node instanceof Mesh) || !(node.material instanceof MeshStandardMaterial)) return;
+    if (!(node instanceof Mesh) || !(node.material instanceof MeshLambertMaterial)) return;
     const material = node.material.clone();
     material.emissiveIntensity = 0;
     node.material = material;
     materials.push(material);
   });
   return materials;
+}
+
+/**
+ * glTF has no lightmap slot, so the bake ships the lightmap in the occlusion slot on the second UV set, and GLTFLoader
+ * reads it as a linear aoMap on channel 1. Lambert, not Standard: a metal with a lightmap and no environment map draws
+ * black. Each pixel is base colour x detail texture x lightmap x 1.5 + emissive, as in the Blender stills.
+ */
+function applyLightMaps(root: Object3D, name: string) {
+  const converted = new Map<MeshStandardMaterial, MeshLambertMaterial>();
+  root.traverse((node) => {
+    if (!(node instanceof Mesh) || !(node.material instanceof MeshStandardMaterial)) return;
+    const source = node.material;
+    let material = converted.get(source);
+    if (!material) {
+      const lightMap = source.aoMap;
+      if (!lightMap) throw new Error(`${name}: the material ${source.name} has no lightmap`);
+      lightMap.colorSpace = SRGBColorSpace;
+      material = new MeshLambertMaterial({
+        name: source.name,
+        color: source.color,
+        map: source.map,
+        lightMap,
+        lightMapIntensity: LIGHT_MAP_INTENSITY,
+        emissive: source.emissive,
+        emissiveIntensity: source.emissiveIntensity,
+        side: source.side,
+      });
+      converted.set(source, material);
+      source.dispose();
+    }
+    node.material = material;
+  });
+}
+
+async function loadTemplates() {
+  // One fetch and one decode per detail texture, although all three models name it.
+  Cache.enabled = true;
+  const manager = new LoadingManager();
+  if (window.matchMedia(SMALL_SCREEN).matches) {
+    manager.setURLModifier((url) => url.replace(/_lightmap\.png$/, "_lightmap_1024.png"));
+  }
+  const loader = new GLTFLoader(manager);
+  const entries = await Promise.all(
+    Object.entries(MODEL_OF).map(async ([templateId, file]) => {
+      const { scene: template } = await loader.loadAsync(`${MODELS}${file}`);
+      for (const camera of template.children.filter((node) => node.name.startsWith("Cam_"))) {
+        camera.removeFromParent();
+      }
+      applyLightMaps(template, file);
+      return [templateId, template] as const;
+    }),
+  );
+  return new Map<string, Group>(entries);
 }
 
 function overlay(depthTest: boolean) {
@@ -119,37 +189,19 @@ export async function createSplitScene(
   canvas: HTMLCanvasElement,
   labels: ReadonlyMap<string, HTMLElement>,
 ): Promise<SplitScene> {
-  const { scene: template } = await new GLTFLoader().loadAsync("/models/apartment.glb");
-  for (const camera of template.children.filter((node) => node.name.startsWith("Cam_"))) {
-    camera.removeFromParent();
-  }
-  template.traverse((node) => {
-    if (!(node instanceof Mesh)) return;
-    node.castShadow = true;
-    node.receiveShadow = true;
-  });
+  const templates = await loadTemplates();
 
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFShadowMap;
 
   const scene = new Scene();
   const centre = new Vector3(...layout.overviewCamera.target);
-  scene.add(new HemisphereLight("#ffffff", "#d6cabb", 2.2));
-  const sun = new DirectionalLight("#fff1dd", 2.5);
-  sun.position.copy(centre).addScaledVector(SUN, 70);
-  sun.target.position.copy(centre);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.04;
-  Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 18, bottom: -18, far: 150 });
-  scene.add(sun, sun.target);
 
   const glows = new Map<string, Glow>();
   /** Pick targets: one box per unit, one per fitting. Hidden materials, so they never draw. */
   const targets: Mesh[] = [];
+  /** The fittings' own meshes. A tap on one wins over the enlarged targets, which overlap where fittings sit close. */
+  const fittingMeshes: Object3D[] = [];
   const partOf = new Map<Object3D, Part>();
   /** One group per unit, so the floors above the unit in focus can step aside. */
   const groups = new Map<string, Group>();
@@ -162,7 +214,7 @@ export async function createSplitScene(
     const group = new Group();
     groups.set(unit.unitId, group);
     scene.add(group);
-    const apartment = template.clone();
+    const apartment = required(templates.get(unit.templateId), `${unit.templateId} model`).clone();
     apartment.position.set(...unit.transform.position);
     apartment.rotation.y = unit.transform.rotationY;
     const onRiser = RISER_UNIT_IDS.includes(unit.unitId);
@@ -223,8 +275,14 @@ export async function createSplitScene(
       const target = new Mesh(box, hidden);
       target.position.copy(centreOf);
       target.scale.copy(extent);
-      partOf.set(target, { kind, unitId: unit.unitId });
+      const part = { kind, unitId: unit.unitId };
+      partOf.set(target, part);
       targets.push(target);
+      node.traverse((child) => {
+        if (!(child instanceof Mesh)) return;
+        partOf.set(child, part);
+        fittingMeshes.push(child);
+      });
 
       // A soft halo that shows through walls, so a small fitting reads from the whole-building view.
       const halo = new Mesh(sphere, overlay(false));
@@ -369,11 +427,16 @@ export async function createSplitScene(
       new Vector2((x / viewport.width) * 2 - 1, 1 - (y / viewport.height) * 2),
       camera,
     );
-    const hits = raycaster.intersectObjects(targets, false);
-    const parts = hits
-      .flatMap((hit) => partOf.get(hit.object) ?? [])
-      .filter((part) => groups.get(part.unitId)?.visible);
     const focus = latest.focusUnitId;
+    const partsHit = (objects: Object3D[]) =>
+      raycaster
+        .intersectObjects(objects, false)
+        .flatMap((hit) => partOf.get(hit.object) ?? [])
+        .filter((part) => groups.get(part.unitId)?.visible);
+    const exact =
+      focus === null ? undefined : partsHit(fittingMeshes).find((part) => part.unitId === focus);
+    if (exact) return exact;
+    const parts = partsHit(targets);
     const fitting = parts.find((part) => part.kind !== "unit" && part.unitId === focus);
     return fitting ?? parts.find((part) => part.kind === "unit") ?? null;
   }
