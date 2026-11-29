@@ -40,6 +40,8 @@ const routes = [
   { template: "/", source: "index", fixtures: false },
   { template: "/units", source: "units.index", fixtures: true },
   { template: "/units/$unitId", source: "units.$unitId", fixtures: true },
+  { template: "/proto/landing-prompt-neon", source: "proto.landing-prompt-neon", fixtures: false },
+  { template: "/proto/landing-split", source: "proto.landing-split", fixtures: false },
 ];
 
 function routeComponent(source: string) {
@@ -72,6 +74,8 @@ function startupAssets(route: (typeof routes)[number], routeOnly: boolean) {
     for (const dependency of chunk.imports) visit(dependency);
     for (const dependency of chunk.dynamicImports) {
       if (dependency === "src/chart.tsx") continue;
+      // The prototype 3D scenes load after the page is up, behind a still or an empty stage.
+      if (/^src\/proto\/.+\/scene\.ts$/.test(dependency)) continue;
       if (routeChunks.has(dependency) && (routeOnly || dependency !== component)) continue;
       if ((routeOnly || !route.fixtures) && dependency === "../../packages/shared/src/fixtures.ts")
         continue;

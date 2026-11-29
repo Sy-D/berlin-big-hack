@@ -1,0 +1,104 @@
+import { expect, type Page, test } from "@playwright/test";
+
+// The built app is served with the production CSP from infra/gcp-vm/host/Caddyfile (scripts/serve.ts).
+function watchConsole(page: Page) {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.text().includes("Content Security Policy")) problems.push(message.text());
+  });
+  page.on("pageerror", (error) => problems.push(error.message));
+  return problems;
+}
+
+for (const viewport of [
+  { width: 1280, height: 720 },
+  { width: 390, height: 844 },
+]) {
+  test(`a riser marked from the list travels with the message at ${viewport.width}x${viewport.height}`, async ({
+    page,
+  }) => {
+    const problems = watchConsole(page);
+    await page.setViewportSize(viewport);
+    await page.goto("/proto/landing-split");
+
+    // The model draws; the list next to it is the keyboard way in.
+    await expect(page.locator("section[data-ready] canvas")).toBeVisible();
+    const riser = page.getByRole("button", { name: "Riser in Unit 4", exact: true });
+    await riser.focus();
+    await page.keyboard.press("Enter");
+    await expect(riser).toHaveAttribute("aria-pressed", "true");
+
+    const composer = page.getByRole("list", { name: "Parts sent with your message" });
+    await expect(composer).toContainText("Riser in Unit 4");
+    await expect(composer).toContainText("Not working");
+
+    await page
+      .getByLabel("Message to Spare Key")
+      .fill("The shower has been cold since this morning");
+    await page.getByRole("button", { name: "Send" }).click();
+
+    // The chip moved from the field into the sent message.
+    const sent = page.getByTestId("sent-message").last();
+    await expect(sent).toContainText("The shower has been cold since this morning");
+    await expect(sent.getByRole("list", { name: "Marked parts" })).toContainText("Riser in Unit 4");
+    await expect(page.getByRole("button", { name: "Remove Riser in Unit 4" })).toHaveCount(0);
+    await expect(riser).toHaveAttribute("aria-pressed", "false");
+
+    const reply = page.getByTestId("reply").last();
+    await expect(reply).toContainText("One ticket for Units 4 and 7");
+    await expect(reply).toContainText("Riser in Unit 4");
+    await expect(reply).toContainText("Lukas Brenner");
+
+    // The field stays docked at the bottom of the chat.
+    const field = await page.locator("form").boundingBox();
+    expect((field?.y ?? 0) + (field?.height ?? 0)).toBeGreaterThan(viewport.height - 40);
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(0);
+    expect(problems).toEqual([]);
+  });
+}
+
+test("a chip removed from the field clears the mark in the list", async ({ page }) => {
+  const problems = watchConsole(page);
+  await page.goto("/proto/landing-split");
+  await page.getByRole("radio", { name: "Needs attention" }).check();
+  const keyBox = page.getByRole("button", { name: "Key box of Unit 4", exact: true });
+  await keyBox.click();
+  await expect(page.getByRole("list", { name: "Parts sent with your message" })).toContainText(
+    "Needs attention",
+  );
+  await page.getByRole("button", { name: "Remove Key box of Unit 4" }).click();
+  await expect(keyBox).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Send" })).toBeDisabled();
+  expect(problems).toEqual([]);
+});
+
+test("another apartment from the picker lists its own parts", async ({ page }) => {
+  await page.goto("/proto/landing-split");
+  await page.getByRole("combobox", { name: "Apartment" }).selectOption("5");
+  await expect(page.getByRole("list", { name: "Parts of Unit 5" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Stopcock in Unit 5" })).toBeVisible();
+  // Unit 5 is not on the shared riser.
+  await expect(page.getByRole("button", { name: "Riser in Unit 5" })).toHaveCount(0);
+});
+
+test("the model takes clicks: the first opens an apartment, the next marks inside it", async ({
+  page,
+}) => {
+  await page.goto("/proto/landing-split");
+  const canvas = page.locator("section[data-ready] canvas");
+  await expect(canvas).toBeVisible();
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error("No canvas");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole("button", { name: "Show the whole building" })).toBeVisible();
+  const picker = page.getByRole("combobox", { name: "Apartment" });
+  const unitId = await picker.inputValue();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole("list", { name: "Parts sent with your message" })).toContainText(
+    `Unit ${unitId}`,
+  );
+});
