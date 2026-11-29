@@ -68,6 +68,44 @@ The CSP allows one inline stylesheet by hash: React Aria's iOS scroll lock, `* {
 
 If a React Aria upgrade changes the injected text, the hash stops matching and the iOS test fails. Recompute the hash from the new text before merging the upgrade.
 
+## Map tiles and the CSP
+
+The zoom explorer (`/proto/explore`) draws a MapLibre map with OpenFreeMap tiles. The owner approved loosening the
+CSP for the map if it needed that. It does not: the Caddyfile policy is unchanged, and `style-src-attr` stays `'none'`.
+
+| What MapLibre needs    | What would have widened the CSP             | What the explorer does instead                                                                                             |
+| ---------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| A web worker           | `worker-src blob:` for the inlined worker   | `setWorkerUrl` with the same-origin `maplibre-gl-worker.mjs`. A same-origin URL starts as `new Worker(url)`, with no blob. |
+| Style, tiles, glyphs   | `connect-src https://tiles.openfreemap.org` | `transformRequest` rewrites every OpenFreeMap URL to `/api/map/`, so `connect-src 'self'` holds.                           |
+| Control icons          | `img-src data:`                             | No built-in controls. The page draws its own zoom buttons and attribution.                                                 |
+| Marker and canvas size | `style-src-attr 'unsafe-inline'`            | Not needed: MapLibre sets these through the CSSOM, which the policy allows.                                                |
+
+`GET /api/map/*` (`apps/api/src/map-proxy.ts`) is the only route that fetches from outside. It accepts one host,
+`tiles.openfreemap.org`, and only the path shapes that the positron style loads. These are the style, the TileJSON,
+dated vector tiles, shaded-relief PNGs, glyph ranges and the sprite. It returns 404 for any other path, including
+`..` and encoded slashes, and never calls the upstream for them. The proxy also:
+
+- percent-decodes each path once and validates it with zod
+- times out after 8 s
+- rejects redirects and bodies over 2 MB
+- caches at most 64 MB in memory, oldest entries first
+- sets its own `Content-Type` and `Cache-Control`, and passes no upstream header on
+
+It rewrites no response body, so no `Host` or forwarded header can steer a URL. `apps/api/src/map-proxy.test.ts`
+covers the allowlist, the cache and the failure paths with an injected `fetch`.
+
+`apps/web/e2e/explore.pw.ts` serves the built app under the Caddyfile CSP with this proxy in front of the real
+OpenFreeMap. It fails on any of these:
+
+- a `securitypolicyviolation` event
+- a console error or a "Content Security Policy" message from the page or from MapLibre's workers
+- a page error
+
+On 2026-11-29 (Chromium, Playwright 1.65.1) the gate was seen to fail. The page proxied the style but let the
+TileJSON, glyphs and sprites go straight to `tiles.openfreemap.org`. The 1280x720 explorer test then exited 1 with
+`connect-src` reports ("Connecting to 'https://tiles.openfreemap.org/backup_planet' violates ... default-src 'self'")
+and MapLibre `AJAXError`s. With the rewrite restored, the test passed.
+
 ## Aikido findings
 
 | Finding | Severity | Affected component | Status | Evidence |
