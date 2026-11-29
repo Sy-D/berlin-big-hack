@@ -5,6 +5,7 @@ These tests build the app without its lifespan, so they need neither the data pa
 
 import hashlib
 import re
+import secrets
 import time
 
 import jwt
@@ -18,7 +19,7 @@ from case_brain.shared.signing import sign
 
 API_TOKEN = "a" * 40
 ADMIN_TOKEN = "v" * 40
-VONAGE_SECRET = "n" * 40
+VONAGE_SECRET = secrets.token_hex(20)
 SELFHOSTED_SECRET = "s" * 40
 SARAH = "rsv-03585cf0370c"
 
@@ -85,7 +86,7 @@ def test_signed_webhooks_are_reachable_without_the_operator_token(monkeypatch):
     claims = {"iat": int(time.time()), "payload_hash": hashlib.sha256(body).hexdigest()}
     vonage = {"authorization": "Bearer " + jwt.encode(claims, VONAGE_SECRET, algorithm="HS256")}
     assert c.post("/api/channels/vonage/event", content=body, headers=vonage).status_code == 204
-    forged = {"authorization": "Bearer " + jwt.encode(claims, "f" * 40, algorithm="HS256")}
+    forged = {"authorization": "Bearer " + jwt.encode(claims, secrets.token_hex(20), algorithm="HS256")}
     assert c.post("/api/channels/vonage/event", content=body, headers=forged).status_code == 403
     ts = str(int(time.time()))
     signed = {"x-sparekey-timestamp": ts, "x-sparekey-signature": sign(SELFHOSTED_SECRET, ts, body)}
