@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import { useId } from "react";
 import type { Ticket } from "./board-api";
+import { listLabels } from "./plain-text";
 
 // The case API stores unit labels and riser membership but no floor plan, so the demo building uses
 // the confirmed illustrative layout from packages/building/README.md: three units per floor in floor
@@ -39,11 +40,6 @@ const top = (floors - 1) * storeyPitch + roomHeight + pad;
 const ground = top + slabThickness;
 const viewBox = `${left - pad} 0 ${width + 2 * pad} ${height + 2 * pad}`;
 const nonScaling = "[vector-effect:non-scaling-stroke]";
-
-function listLabels(values: readonly string[]) {
-  if (values.length <= 1) return values.join("");
-  return `${values.slice(0, -1).join(", ")} and ${values.at(-1)}`;
-}
 
 export function BuildingCutaway({ ticket }: { ticket: Ticket }) {
   const id = useId();

@@ -119,6 +119,16 @@ export const boardQuery = queryOptions({
   retry: (count, error) => !(error instanceof SignedOutError) && count < 2,
 });
 
+const staffSchema = z.object({ staff: z.array(z.object({ id: z.string(), name: z.string() })) });
+export type StaffMember = z.infer<typeof staffSchema>["staff"][number];
+
+/** Staff with an active second factor: the people a ticket can be assigned to. */
+export const staffQuery = queryOptions({
+  queryKey: ["ops", "staff"],
+  queryFn: async () => staffSchema.parse(await getJson("/api/ops/staff")).staff,
+  staleTime: 60_000,
+});
+
 export function decideApproval(id: string, decision: Decision) {
   return postJson(`/api/ops/approvals/${encodeURIComponent(id)}/decision`, { decision });
 }

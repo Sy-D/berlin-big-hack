@@ -2,7 +2,7 @@
 // `/api/*` and `/auth/*` answered by the real API against a dedicated, freshly reset test database.
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdir, open, rm } from "node:fs/promises";
-import { connect, sql } from "@spare-key/db";
+import { connect, eq, schema, sql } from "@spare-key/db";
 import { migrateAuth } from "@spare-key/db/migrate";
 import { z } from "zod";
 import { createApp } from "../../api/src/app";
@@ -15,6 +15,7 @@ import {
   credentialsSchema,
   opsOrigin,
   opsPort,
+  technicianName,
 } from "./ops-e2e";
 import { staticSite } from "./serve";
 
@@ -30,12 +31,18 @@ if (import.meta.main) {
   await migrateAuth(db);
 
   const secret = randomBytes(48).toString("hex");
+  const auth = staffAuth(db, opsOrigin, secret, async () => false);
   const email = `${randomUUID()}@example.test`;
   const password = randomBytes(24).toString("hex");
-  const { totpURI } = await staffAuth(db, opsOrigin, secret, async () => false).seed(
-    email,
-    password,
-  );
+  const { totpURI } = await auth.seed(email, password);
+  // A technician with an active second factor, so tickets can be assigned to someone else. Nobody
+  // signs in as this account, so its password and TOTP secret are discarded.
+  const technicianEmail = `${randomUUID()}@example.test`;
+  await auth.seed(technicianEmail, randomBytes(24).toString("hex"));
+  await db
+    .update(schema.user)
+    .set({ name: technicianName })
+    .where(eq(schema.user.email, technicianEmail));
   const totpSecret = z.string().parse(new URL(totpURI).searchParams.get("secret"));
   const { a, b } = await seedDemo(db, { a: "+4915100000004", b: "+4915100000007" });
 

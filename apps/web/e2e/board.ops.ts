@@ -5,7 +5,7 @@ import { createOTP } from "@better-auth/utils/otp";
 import { expect, test as base } from "@playwright/test";
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { z } from "zod";
-import { credentialsFile, credentialsSchema, opsOrigin } from "../scripts/ops-e2e";
+import { credentialsFile, credentialsSchema, opsOrigin, technicianName } from "../scripts/ops-e2e";
 import { csp } from "../scripts/serve";
 
 /** The value shown for a term in a ticket card's description list, such as Scope or Assignee. */
@@ -118,11 +118,14 @@ test("an operator sees reports arrive live, approves the widening and the scope 
   await report(request, guestA, "No hot water in the shower since this morning");
   const card = operations.getByRole("article");
   await expect(card).toHaveCount(1);
-  await expect(field(card, "Scope")).toHaveText("unit");
+  await expect(field(card, "Scope")).toHaveText("Unit 4");
   await expect(
     card.getByText("Unit 4: No hot water in the shower since this morning"),
   ).toBeVisible();
-  await expect(card.getByText(/^because: /)).toBeVisible();
+  // Reasons are plain text: no playbook step IDs or scope enums reach the operator.
+  await expect(card.getByText(/^because: /)).toHaveText(
+    "because: The playbook chose to open a maintenance ticket.",
+  );
   await expect(field(card, "Owner")).toHaveText("maintenance");
   const building = page.getByRole("img", { name: "Illustrative cutaway of the demo building" });
   await expect(building).toHaveAccessibleDescription(/Unit 4 reported the problem\..*not in scope/);
@@ -131,14 +134,23 @@ test("an operator sees reports arrive live, approves the widening and the scope 
   // Guest B (unit 7) reports the same category. The ticket does not widen on its own: the
   // system proposes it and waits for the operator.
   await report(request, guestB, "The water is cold");
-  const proposal = approvals.getByRole("article", { name: "Widen the ticket to multi_unit" });
+  const proposal = approvals.getByRole("article", {
+    name: "Treat this as one problem in 2 units",
+  });
   await expect(proposal).toBeVisible();
   await expect(proposal.getByText(/^because: /)).toHaveText(
     "because: Two units in the same building reported the same category within 1 minute.",
   );
   await expect(proposal.getByText("The water is cold")).toBeVisible();
-  await expect(field(card, "Scope")).toHaveText("unit");
+  await expect(field(card, "Scope")).toHaveText("Unit 4");
   await checkAccessibility(page);
+
+  // On a narrow screen the pending decision comes before the ticket columns.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const proposalBox = await proposal.boundingBox();
+  const columnBox = await operations.boundingBox();
+  expect(proposalBox?.y).toBeLessThan(columnBox?.y ?? 0);
+  await page.setViewportSize({ width: 1440, height: 1000 });
 
   const decision = page.waitForResponse(
     (result) => result.url().endsWith("/decision") && result.request().method() === "POST",
@@ -146,8 +158,7 @@ test("an operator sees reports arrive live, approves the widening and the scope 
   await proposal.getByRole("button", { name: "Approve" }).click();
   expect((await decision).status()).toBe(200);
   await expect(proposal).toHaveCount(0);
-  await expect(field(card, "Scope")).toHaveText("multi_unit");
-  await expect(field(card, "Units")).toHaveText("4, 7");
+  await expect(field(card, "Scope")).toHaveText("Units 4 and 7");
   await expect(building).toHaveAccessibleDescription(
     "Units 4 and 7 reported the problem. The shared riser serving units 1, 4 and 7 is in scope. Illustrative layout of the demo building, not to scale.",
   );
@@ -155,16 +166,21 @@ test("an operator sees reports arrive live, approves the widening and the scope 
 
   // The decision is stored, not just shown: a reload rebuilds the same board from the API.
   await page.reload();
-  await expect(field(card, "Scope")).toHaveText("multi_unit");
+  await expect(field(card, "Scope")).toHaveText("Units 4 and 7");
   await expect(approvals.getByText("No proposals are waiting for a decision.")).toBeVisible();
 
-  // The operator takes the job: the card moves to the technician column with them as assignee.
-  await card.getByRole("button", { name: "Assign to me" }).click();
+  // The operator hands the job to the technician: the card moves to the technician column and
+  // names them as the assignee.
+  await expect(card.getByRole("button", { name: "Assign to me" })).toBeVisible();
+  await card.getByRole("button", { name: `Assign to ${technicianName}` }).click();
   const technician = page.getByRole("region", { name: /^With technician/ });
   const assigned = technician.getByRole("article");
   await expect(assigned).toHaveCount(1);
-  await expect(field(assigned, "Assignee")).toHaveText("You");
-  await expect(field(assigned, "Scope")).toHaveText("multi_unit");
+  await expect(field(assigned, "Assignee")).toHaveText(technicianName);
+  await expect(field(assigned, "Scope")).toHaveText("Units 4 and 7");
+  await expect(assigned.getByRole("button", { name: `Assign to ${technicianName}` })).toHaveCount(
+    0,
+  );
   await expect(operations.getByRole("article")).toHaveCount(0);
   await checkAccessibility(page);
 });

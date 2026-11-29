@@ -10,12 +10,15 @@ import {
   RequestError,
   sessionQuery,
   SignedOutError,
+  staffQuery,
   waitingOnValues,
   type Approval,
   type Board,
+  type StaffMember,
   type Ticket,
 } from "../ops/board-api";
 import { BuildingCutaway } from "../ops/cutaway";
+import { approvalTitle, plainReason, scopeText } from "../ops/plain-text";
 import { useBoardStream, type StreamState } from "../ops/use-board-stream";
 
 // The sign-in page is built separately; until it lands, the redirect ends on the not-found page.
@@ -122,14 +125,21 @@ type BoardBodyProps = { board: Board; userId: string; onSignedOut: () => void };
 
 function BoardBody({ board, userId, onSignedOut }: BoardBodyProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Without the list the board still works: cards fall back to "Assigned" and "Assign to me".
+  const staff = useQuery(staffQuery).data ?? [];
   const tickets = waitingOnValues.flatMap((key) => board.groups[key]);
   const selected =
     tickets.find((ticket) => ticket.id === selectedId && ticket.seed === "demo") ??
     tickets.find((ticket) => ticket.seed === "demo" && ticket.waitingOn !== "closed");
 
+  // Below lg the approvals come first, so a pending decision is not under four columns. From lg
+  // they sit at the top of the right-hand column, above the building.
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-      <div className="grid content-start gap-4 md:grid-cols-2 2xl:grid-cols-4">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[auto_1fr]">
+      <div className="lg:col-start-2 lg:row-start-1">
+        <Approvals approvals={board.approvals} tickets={tickets} onSignedOut={onSignedOut} />
+      </div>
+      <div className="grid content-start gap-4 md:grid-cols-2 lg:col-start-1 lg:row-span-2 lg:row-start-1 2xl:grid-cols-4">
         {waitingOnValues.map((key) => (
           <Column
             key={key}
@@ -137,48 +147,37 @@ function BoardBody({ board, userId, onSignedOut }: BoardBodyProps) {
             empty={columns[key].empty}
             tickets={board.groups[key]}
             userId={userId}
+            staff={staff}
             selectedId={selected?.id}
             onSelect={setSelectedId}
             onSignedOut={onSignedOut}
           />
         ))}
       </div>
-      <aside className="grid content-start gap-6" aria-label="Decisions and building">
-        <Approvals approvals={board.approvals} tickets={tickets} onSignedOut={onSignedOut} />
-        <section aria-labelledby="building-heading" className="grid gap-3">
-          <h2 id="building-heading" className="font-heading text-lg font-medium">
-            Building
-          </h2>
-          {selected ? (
-            <>
-              <p className="text-sm text-muted-foreground">{selected.title}</p>
-              <BuildingCutaway ticket={selected} />
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Select a demo building ticket to see the affected units.
-            </p>
-          )}
-        </section>
-        {/*
-            SLOT(case-brain): proposals from the Python case brain (PR #50, `brain/`) render here.
-            They are untrusted model output: show them as suggestions that map onto allowed
-            playbook steps and send any decision through `POST /api/ops/approvals/:id/decision`.
-            The board does not call the case brain yet.
-          */}
-        <section
-          aria-labelledby="proposals-heading"
-          data-slot="case-brain-proposals"
-          className="grid gap-2 rounded-lg border border-dashed p-4"
-        >
-          <h2 id="proposals-heading" className="font-heading text-lg font-medium">
-            Case brain proposals
-          </h2>
+      <section
+        aria-labelledby="building-heading"
+        className="grid content-start gap-3 lg:col-start-2 lg:row-start-2"
+      >
+        <h2 id="building-heading" className="font-heading text-lg font-medium">
+          Building
+        </h2>
+        {selected ? (
+          <>
+            <p className="text-sm text-muted-foreground">{selected.title}</p>
+            <BuildingCutaway ticket={selected} />
+          </>
+        ) : (
           <p className="text-sm text-muted-foreground">
-            Not connected yet. Suggested next steps from the case brain will appear here for review.
+            Select a demo building ticket to see the affected units.
           </p>
-        </section>
-      </aside>
+        )}
+      </section>
+      {/*
+        SLOT(case-brain): proposals from the Python case brain (PR #50, `brain/`) go here, as
+        their own section next to Approvals. They are untrusted model output: show them as
+        suggestions that map onto allowed playbook steps and send any decision through
+        `POST /api/ops/approvals/:id/decision`. The board does not call the case brain yet.
+      */}
     </div>
   );
 }
@@ -188,6 +187,7 @@ type ColumnProps = {
   empty: string;
   tickets: Ticket[];
   userId: string;
+  staff: StaffMember[];
   selectedId: string | undefined;
   onSelect: (id: string) => void;
   onSignedOut: () => void;
@@ -220,23 +220,28 @@ const chip = "inline-flex items-center rounded-md border px-1.5 py-0.5 text-xs f
 
 type TicketCardProps = Omit<ColumnProps, "title" | "empty" | "tickets"> & { ticket: Ticket };
 
-function TicketCard({ ticket, userId, selectedId, onSelect, onSignedOut }: TicketCardProps) {
+function TicketCard({ ticket, userId, staff, selectedId, onSelect, onSignedOut }: TicketCardProps) {
   const id = useId();
   const queryClient = useQueryClient();
   const now = useNow();
   const assign = useMutation({
-    mutationFn: () => assignTicket(ticket.id, userId),
+    mutationFn: (assigneeId: string) => assignTicket(ticket.id, assigneeId),
     onSettled: () => queryClient.invalidateQueries({ queryKey: boardQuery.queryKey }),
     onError: (error) => {
       if (error instanceof SignedOutError) onSignedOut();
     },
   });
-  const units = ticket.cases.map(({ unitLabel }) => unitLabel).toSorted();
   const acknowledged = ticket.acknowledgedAt !== null;
   const due = acknowledged ? ticket.resolveDueAt : ticket.ackDueAt;
   const overdue = ticket.status !== "done" && Date.parse(due) < now;
   const assignee =
-    ticket.assigneeId === null ? "Unassigned" : ticket.assigneeId === userId ? "You" : "Assigned";
+    ticket.assigneeId === null
+      ? "Unassigned"
+      : ticket.assigneeId === userId
+        ? "You"
+        : (staff.find((person) => person.id === ticket.assigneeId)?.name ?? "Assigned");
+  const others = staff.filter((person) => person.id !== userId && person.id !== ticket.assigneeId);
+  const open = ticket.status !== "done";
 
   return (
     <article
@@ -269,11 +274,10 @@ function TicketCard({ ticket, userId, selectedId, onSelect, onSignedOut }: Ticke
           <span
             className={cn(
               chip,
-              "font-mono",
               ticket.scope === "multi_unit" && "border-primary/40 bg-primary/10 text-primary",
             )}
           >
-            {ticket.scope}
+            {scopeText(ticket)}
           </span>
         </dd>
         <dt className="text-muted-foreground">Status</dt>
@@ -282,8 +286,6 @@ function TicketCard({ ticket, userId, selectedId, onSelect, onSignedOut }: Ticke
         <dd>{ticket.ownerTeam.replaceAll("_", " ")}</dd>
         <dt className="text-muted-foreground">Assignee</dt>
         <dd>{assignee}</dd>
-        <dt className="text-muted-foreground">{units.length === 1 ? "Unit" : "Units"}</dt>
-        <dd>{units.length === 0 ? "None linked" : units.join(", ")}</dd>
         <dt className="text-muted-foreground">{acknowledged ? "Resolve by" : "Acknowledge by"}</dt>
         <dd className={cn(overdue && "font-medium text-destructive")}>
           <time dateTime={due}>{clock.format(Date.parse(due))}</time>
@@ -292,7 +294,7 @@ function TicketCard({ ticket, userId, selectedId, onSelect, onSignedOut }: Ticke
       </dl>
       {ticket.because && (
         <p className="font-mono text-xs break-words text-muted-foreground">
-          because: {ticket.because}
+          because: {plainReason(ticket.because)}
         </p>
       )}
       {ticket.cases.length > 0 && (
@@ -306,17 +308,28 @@ function TicketCard({ ticket, userId, selectedId, onSelect, onSignedOut }: Ticke
         </ul>
       )}
       <div className="flex flex-wrap gap-2">
-        {/* TODO(staff-directory): the API has no staff directory yet, so only self-assignment. */}
-        {ticket.status !== "done" && ticket.assigneeId !== userId && (
+        {open && ticket.assigneeId !== userId && (
           <Button
             size="sm"
             variant="outline"
             isDisabled={assign.isPending}
-            onPress={() => assign.mutate()}
+            onPress={() => assign.mutate(userId)}
           >
             Assign to me
           </Button>
         )}
+        {open &&
+          others.map((person) => (
+            <Button
+              key={person.id}
+              size="sm"
+              variant="outline"
+              isDisabled={assign.isPending}
+              onPress={() => assign.mutate(person.id)}
+            >
+              Assign to {person.name}
+            </Button>
+          ))}
         {ticket.seed === "demo" && (
           <Button
             size="sm"
@@ -378,7 +391,7 @@ type ApprovalCardProps = {
 
 // TODO(credit-approval): demo beat 6 needs a guest credit approval with a fresh TOTP check. The API
 // has no credit tool and no step-up on decisions yet, so credits cannot be proposed or approved here.
-// `kind: "action"` approvals (such as the heater offer) are shown generically by their step ID.
+// `kind: "action"` approvals (such as the heater offer) are titled from the playbook step label.
 function ApprovalCard({ approval, ticket, onSignedOut }: ApprovalCardProps) {
   const id = useId();
   const queryClient = useQueryClient();
@@ -389,11 +402,7 @@ function ApprovalCard({ approval, ticket, onSignedOut }: ApprovalCardProps) {
       if (error instanceof SignedOutError) onSignedOut();
     },
   });
-  const title =
-    approval.kind === "scope"
-      ? "Widen the ticket to multi_unit"
-      : `Run playbook step ${approval.stepId ?? "(unnamed)"}`;
-  const unitCount = approval.unitIds?.length ?? 0;
+  const title = approvalTitle(approval);
 
   return (
     <article
@@ -405,12 +414,11 @@ function ApprovalCard({ approval, ticket, onSignedOut }: ApprovalCardProps) {
           {title}
         </h3>
         <p className="text-sm text-muted-foreground">
-          {ticket ? `Ticket: ${ticket.title}` : "New ticket"}
-          {unitCount > 0 && ` · ${unitCount} ${unitCount === 1 ? "unit" : "units"}`}
+          {ticket ? `Ticket: ${ticket.title} (${scopeText(ticket)})` : "New ticket"}
         </p>
       </div>
       <p className="font-mono text-xs break-words text-muted-foreground">
-        because: {approval.because}
+        because: {plainReason(approval.because)}
       </p>
       <blockquote className="border-l-2 pl-3 text-sm break-words">
         <span className="text-muted-foreground">Guest report: </span>
