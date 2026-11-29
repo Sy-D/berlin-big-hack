@@ -63,7 +63,7 @@
         padding: var(--sp-2) var(--sp-3);
         border-radius: var(--radius-xl);
         background: var(--white);
-        font: 400 13px/1.4 var(--font-sans);
+        font: 400 var(--fs-body) / 1.4 var(--font-sans);
         text-align: left;
         text-transform: none;
         white-space: normal;
@@ -75,7 +75,7 @@
       .run .small {
         margin-top: 2px;
         font-family: var(--font-mono);
-        font-size: 11px;
+        font-size: var(--fs-label);
         font-variant-numeric: tabular-nums;
       }
       .run.cur,
@@ -92,7 +92,7 @@
         flex-wrap: wrap;
         align-items: center;
         gap: 8px 16px;
-        font-size: 13px;
+        font-size: var(--fs-body);
       }
       .controls label {
         display: inline-flex;
@@ -102,7 +102,7 @@
       }
       #laneLegend {
         color: var(--grey-600);
-        font: 400 11px/1.4 var(--font-mono);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
         font-variant-numeric: tabular-nums;
         text-transform: uppercase;
       }
@@ -137,14 +137,14 @@
         width: 100%;
         min-width: 520px;
         border-collapse: collapse;
-        font-size: 13px;
+        font-size: var(--fs-body);
         color: var(--ink);
       }
       table.dec th {
         padding: 8px 10px 8px 0;
         text-align: left;
         color: var(--grey-600);
-        font: 400 11px/1.3 var(--font-mono);
+        font: 400 var(--fs-label) / 1.3 var(--font-mono);
         text-transform: uppercase;
         white-space: nowrap;
       }
@@ -155,10 +155,10 @@
         border-top: 1px solid var(--grey-200);
       }
       table.dec td:first-child b {
-        font: 400 12px/1.5 var(--font-mono);
+        font: 400 var(--fs-meta) / 1.5 var(--font-mono);
       }
       table.dec td:nth-child(2) {
-        font: 400 11px/1.6 var(--font-mono);
+        font: 400 var(--fs-label) / 1.6 var(--font-mono);
         text-transform: uppercase;
         white-space: nowrap;
       }
@@ -178,7 +178,7 @@
         align-items: center;
       }
       form.rails label {
-        font-size: 13px;
+        font-size: var(--fs-body);
       }
       form.rails input,
       form.rails select {
@@ -186,7 +186,7 @@
         min-height: 36px;
         padding: 4px 10px;
         font-family: var(--font-mono);
-        font-size: 13px;
+        font-size: var(--fs-body);
         font-variant-numeric: tabular-nums;
       }
       form.rails input {
@@ -202,13 +202,13 @@
         grid-column: 1 / -1;
         margin-top: 8px;
         color: var(--grey-600);
-        font: 400 11px/1.4 var(--font-mono);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
         text-transform: uppercase;
       }
       .rails + .controls button {
         min-height: 32px;
         padding: 0 10px;
-        font-size: 12px;
+        font-size: var(--fs-meta);
       }
       form.rails h3:first-child {
         margin-top: 0;
@@ -216,7 +216,7 @@
       #railsMsg,
       #detTitle .small {
         font-family: var(--font-mono);
-        font-size: 11px;
+        font-size: var(--fs-label);
         text-transform: uppercase;
       }
       #detail {

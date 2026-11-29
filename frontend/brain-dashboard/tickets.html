@@ -36,7 +36,7 @@
         background: var(--grey-100);
       }
       .tile .v {
-        font: 400 24px/1 var(--font-mono);
+        font: 400 var(--fs-figure) / 1 var(--font-mono);
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
@@ -54,7 +54,7 @@
           padding: 10px 12px;
         }
         .tile .v {
-          font-size: 18px;
+          font-size: var(--fs-h3);
         }
       }
       /* The script writes labels in lower case; show them in sentence case. */
@@ -112,7 +112,7 @@
         padding: 0 10px;
         border-radius: var(--radius-md);
         background: transparent;
-        font-size: 12px;
+        font-size: var(--fs-meta);
         font-variant-numeric: tabular-nums;
       }
       .filters button[aria-pressed="true"] {
@@ -175,7 +175,7 @@
         border-radius: var(--radius-md);
         background: var(--grey-200);
         color: var(--ink);
-        font: 400 11px/1 var(--font-mono);
+        font: 400 var(--fs-label) / 1 var(--font-mono);
         text-transform: uppercase;
         white-space: nowrap;
       }
@@ -223,7 +223,7 @@
       }
       .sla .small {
         font-family: var(--font-mono);
-        font-size: 11px;
+        font-size: var(--fs-label);
         font-variant-numeric: tabular-nums;
       }
       .sla b {
@@ -232,7 +232,7 @@
       .why {
         min-width: 160px;
         max-width: 240px;
-        font-size: 12px;
+        font-size: var(--fs-meta);
         color: var(--grey-600);
       }
 
@@ -250,14 +250,14 @@
         text-align: left;
         margin-bottom: 4px;
         border-radius: var(--radius-md);
-        font-size: 11px;
+        font-size: var(--fs-label);
       }
       button.mini {
         min-height: 28px;
         padding: 0 6px;
         margin-left: 4px;
         border-radius: var(--radius-md);
-        font-size: 10px;
+        font-size: var(--fs-label);
         vertical-align: middle;
       }
       .gone {
@@ -284,7 +284,7 @@
         display: grid;
         grid-template-columns: 1fr repeat(3, 48px);
         column-gap: 8px;
-        font-size: 13px;
+        font-size: var(--fs-body);
       }
       .team > * {
         padding: 6px 0;
@@ -295,7 +295,7 @@
       .team > b {
         padding-top: 0;
         color: var(--grey-600);
-        font: 400 11px/1.3 var(--font-mono);
+        font: 400 var(--fs-label) / 1.3 var(--font-mono);
         text-transform: uppercase;
       }
       .team > :not(:nth-child(4n + 1)) {
@@ -323,7 +323,7 @@
       .qbtns button {
         min-height: 32px;
         padding: 0 10px;
-        font-size: 12px;
+        font-size: var(--fs-meta);
       }
       #qMsg:empty {
         display: none;
@@ -333,7 +333,7 @@
         grid-template-columns: max-content 1fr;
         gap: 0 12px;
         margin: 0;
-        font-size: 12px;
+        font-size: var(--fs-meta);
       }
       dl.rules dt,
       dl.rules dd {
@@ -342,7 +342,7 @@
       }
       dl.rules dt {
         color: var(--grey-600);
-        font: 400 11px/1.6 var(--font-mono);
+        font: 400 var(--fs-label) / 1.6 var(--font-mono);
         text-transform: uppercase;
       }
       dl.rules dd {

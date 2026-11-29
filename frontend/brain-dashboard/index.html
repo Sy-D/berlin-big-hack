@@ -52,11 +52,13 @@
       .row-main {
         display: grid;
         grid-template-columns: 420px minmax(0, 1fr);
-        grid-template-rows: 720px 800px;
+        grid-template-rows: 720px minmax(800px, auto);
         gap: var(--sp-4);
       }
-      .graphcard {
+      /* The map view sets its own canvas height, so the graph card grows with it instead of scrolling inside. */
+      .row-main > .graphcard {
         grid-column: 1 / -1;
+        overflow: visible;
       }
       .row-low {
         display: grid;
@@ -153,7 +155,7 @@
         padding: 0 10px;
         border-radius: var(--radius-md);
         background: transparent;
-        font-size: 12px;
+        font-size: var(--fs-meta);
       }
       .seg button.sel {
         background: var(--white);
@@ -226,7 +228,7 @@
         align-self: flex-end;
         min-height: 32px;
         padding: 0 8px;
-        font-size: 11px;
+        font-size: var(--fs-label);
         background: var(--grey-100);
       }
 
@@ -252,7 +254,7 @@
       label.blk {
         display: grid;
         gap: 4px;
-        font-size: 12px;
+        font-size: var(--fs-meta);
         color: var(--grey-600);
       }
       label.blk {
@@ -264,7 +266,7 @@
       .composer textarea,
       #gvLabel {
         width: 100%;
-        font-size: 14px;
+        font-size: var(--fs-body);
         color: var(--ink);
       }
       .bturn {
@@ -280,7 +282,7 @@
       }
       .bturn .n {
         color: var(--grey-600);
-        font: 400 12px/40px var(--font-mono);
+        font: 400 var(--fs-meta) / 40px var(--font-mono);
         font-variant-numeric: tabular-nums;
       }
       .bturn .f {
@@ -289,12 +291,12 @@
       }
       .bturn .f > * {
         width: 100%;
-        font-size: 14px;
+        font-size: var(--fs-body);
       }
       .bturn button {
         min-height: 32px;
         padding: 0 10px;
-        font-size: 12px;
+        font-size: var(--fs-meta);
       }
 
       /* Chat */
@@ -373,7 +375,7 @@
         padding: 8px 12px;
         border-radius: 16px;
         white-space: pre-wrap;
-        font-size: 14px;
+        font-size: var(--fs-body);
         line-height: 1.45;
       }
       .msg.guest .bubble {
@@ -397,7 +399,7 @@
       .msg.ops .bubble {
         background: var(--amber-soft);
         border-radius: var(--radius-lg);
-        font-size: 13px;
+        font-size: var(--fs-body);
       }
       .msg .meta {
         display: flex;
@@ -416,7 +418,7 @@
         border-radius: var(--radius-md);
         background: var(--grey-100);
         color: var(--grey-600);
-        font: 400 11px/1.5 var(--font-mono);
+        font: 400 var(--fs-label) / 1.5 var(--font-mono);
         text-align: center;
       }
       .msg.sys.warn {
@@ -446,7 +448,7 @@
         padding: 10px 12px;
         border-radius: var(--radius-lg);
         background: var(--grey-100);
-        font-size: 13px;
+        font-size: var(--fs-body);
       }
       .msg.brief ul,
       .explain ul {
@@ -461,7 +463,7 @@
         border-radius: var(--radius-md);
         background: var(--grey-100);
         color: var(--grey-600);
-        font: 400 10px/1 var(--font-mono);
+        font: 400 var(--fs-label) / 1 var(--font-mono);
         text-transform: uppercase;
         text-decoration: none;
         white-space: nowrap;
@@ -530,7 +532,7 @@
         padding: 6px 12px;
         border-radius: var(--radius-lg);
         background: var(--white);
-        font: 400 13px/1.4 var(--font-sans);
+        font: 400 var(--fs-body) / 1.4 var(--font-sans);
         text-transform: none;
         text-align: left;
         white-space: normal;
@@ -567,7 +569,7 @@
         border-radius: var(--radius-lg);
         background: var(--grey-200);
         color: var(--ink);
-        font: 400 12px/1 var(--font-mono);
+        font: 400 var(--fs-meta) / 1 var(--font-mono);
         text-transform: uppercase;
         cursor: pointer;
       }
@@ -588,7 +590,7 @@
         padding: 10px 12px;
         border-radius: var(--radius-lg);
         background: var(--blue-soft);
-        font-size: 13px;
+        font-size: var(--fs-body);
         text-align: left;
       }
       .seen .warn {
@@ -600,13 +602,13 @@
         padding: 8px 10px;
         border-radius: var(--radius-md);
         background: var(--white);
-        font-size: 13px;
+        font-size: var(--fs-body);
       }
       .checks {
         list-style: none;
         margin: 4px 0;
         padding: 0;
-        font-size: 13px;
+        font-size: var(--fs-body);
       }
       .checks li {
         padding: 1px 0;
@@ -632,7 +634,7 @@
         padding: 0 8px;
         border-radius: var(--radius-md);
         background: var(--white);
-        font: 400 11px/1 var(--font-mono);
+        font: 400 var(--fs-label) / 1 var(--font-mono);
         text-transform: uppercase;
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
@@ -663,7 +665,7 @@
         gap: 4px 8px;
         align-items: center;
         margin-bottom: 8px;
-        font-size: 12px;
+        font-size: var(--fs-meta);
       }
       .legend:empty {
         display: none;
@@ -682,7 +684,7 @@
         padding: 0 8px;
         border-radius: var(--radius-md);
         background: var(--white);
-        font-size: 11px;
+        font-size: var(--fs-label);
         font-variant-numeric: tabular-nums;
       }
       .legend button.fam.off {
@@ -700,7 +702,7 @@
       .player select {
         min-height: 32px;
         padding: 0 10px;
-        font-size: 12px;
+        font-size: var(--fs-meta);
       }
       .player select {
         padding-right: 4px;
@@ -710,7 +712,7 @@
         min-height: 2.6em;
       }
       .player #pNow b {
-        font: 500 12px/1.5 var(--font-mono);
+        font: 500 var(--fs-meta) / 1.5 var(--font-mono);
       }
       .story {
         flex: none;
@@ -722,7 +724,7 @@
         overflow: auto;
         border-radius: var(--radius-xl);
         background: var(--white);
-        font-size: 12px;
+        font-size: var(--fs-meta);
       }
       .story:empty {
         display: none;
@@ -747,7 +749,7 @@
       .story li.turn {
         display: block;
         color: var(--grey-600);
-        font: 400 11px/1.5 var(--font-mono);
+        font: 400 var(--fs-label) / 1.5 var(--font-mono);
         text-transform: uppercase;
         cursor: default;
       }
@@ -779,9 +781,12 @@
       #cy {
         background: var(--white);
       }
+      /* The 3D view sizes its canvas to the card width minus 24px: give the box that same width. */
       #g3dbox {
         position: relative;
         overflow: hidden;
+        width: calc(100% + 2 * var(--card-pad) - 24px);
+        margin-inline: calc((24px - 2 * var(--card-pad)) / 2);
       }
       #g3dbox > * {
         position: absolute;
@@ -802,7 +807,7 @@
       }
       #cases b,
       #versions td b {
-        font: 500 12px/1.5 var(--font-mono);
+        font: 500 var(--fs-meta) / 1.5 var(--font-mono);
       }
       #route {
         display: flex;
@@ -874,13 +879,13 @@
       }
       .ev .seq {
         color: var(--grey-600);
-        font: 400 11px/22px var(--font-mono);
+        font: 400 var(--fs-label) / 22px var(--font-mono);
         font-variant-numeric: tabular-nums;
       }
       .ev .type {
         margin-top: 4px;
         color: var(--grey-600);
-        font: 400 11px/1.4 var(--font-mono);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
         overflow-wrap: anywhere;
       }
       #versions,
@@ -891,14 +896,14 @@
       #evo table {
         width: 100%;
         border-collapse: collapse;
-        font-size: 12px;
+        font-size: var(--fs-meta);
         color: var(--ink);
       }
       #versions th,
       #evo th {
         padding: 6px 8px 6px 0;
         color: var(--grey-600);
-        font: 400 11px/1.3 var(--font-mono);
+        font: 400 var(--fs-label) / 1.3 var(--font-mono);
         text-align: left;
         text-transform: uppercase;
         white-space: nowrap;
@@ -918,7 +923,7 @@
         font-variant-numeric: tabular-nums;
       }
       #versions td .mut {
-        font-size: 11px;
+        font-size: var(--fs-label);
       }
       #versions tr.act td,
       #evo tr.cur td {
@@ -927,7 +932,7 @@
       #versions button {
         min-height: 28px;
         padding: 4px 8px;
-        font-size: 11px;
+        font-size: var(--fs-label);
         line-height: 1.2;
         white-space: normal;
       }
@@ -939,7 +944,7 @@
       }
       #scrubv {
         margin-bottom: 12px;
-        font-size: 13px;
+        font-size: var(--fs-body);
       }
       #gvLabel {
         flex: 1;
@@ -956,7 +961,7 @@
           min-height: 560px;
         }
         .row-main > .graphcard {
-          height: 620px;
+          min-height: 620px;
         }
       }
       /* Phones: the twelve scenarios scroll sideways, so step 02 is one swipe away instead of two screens. */
@@ -975,7 +980,7 @@
           scroll-snap-align: start;
         }
         .row-main > .graphcard {
-          height: 560px;
+          min-height: 560px;
         }
       }
       @media (max-width: 560px) {
@@ -1028,8 +1033,9 @@
       <nav class="navs" id="nav" aria-label="Pages"></nav>
       <div class="bar-end">
         <details class="sysmenu">
-          <summary aria-label="System status">
-            <span class="dot" id="statusDot"></span><span id="statusSum">System</span>
+          <summary>
+            <span class="dot" id="statusDot"></span><span class="sr-only">System status: </span
+            ><span id="statusSum">System</span>
           </summary>
           <div class="sysmenu-pop">
             <span class="label">System status</span>
@@ -3332,6 +3338,16 @@
       renderCases();
       renderStats();
       setInterval(status, 15000);
+      // The status menu closes like any menu: on Escape (focus back on its button) or a click outside it.
+      const sysmenu = document.querySelector(".sysmenu");
+      document.addEventListener("click", (e) => {
+        if (sysmenu.open && !sysmenu.contains(e.target)) sysmenu.open = false;
+      });
+      sysmenu.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape" || !sysmenu.open) return;
+        sysmenu.open = false;
+        sysmenu.querySelector("summary").focus();
+      });
     </script>
   </body>
 </html>

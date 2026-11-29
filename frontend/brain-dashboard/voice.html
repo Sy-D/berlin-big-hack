@@ -65,7 +65,7 @@
       button.talk {
         width: 100%;
         min-height: 56px;
-        font-size: 15px;
+        font-size: var(--fs-h3);
         background: var(--ink);
         color: var(--white);
         touch-action: none;
@@ -137,7 +137,7 @@
         color: var(--ink);
       }
       #cbs b {
-        font: 400 11px/1.4 var(--font-mono);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
         text-transform: uppercase;
         color: var(--grey-600);
       }
@@ -151,7 +151,7 @@
       #cbs button {
         min-height: 32px;
         padding: 0 10px;
-        font-size: 12px;
+        font-size: var(--fs-meta);
       }
       .card:has(#log:empty) {
         display: none;
