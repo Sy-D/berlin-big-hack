@@ -1,0 +1,638 @@
+@import "@fontsource/instrument-serif/latin-400.css";
+
+/* Warm paper and brass, after the key box at a front door. */
+.page {
+  --paper: oklch(0.975 0.007 85);
+  --card: oklch(0.995 0.003 85);
+  --wash: oklch(0.94 0.01 80);
+  --ink: oklch(0.22 0.012 60);
+  --ink-2: oklch(0.46 0.012 60);
+  --line: oklch(0.88 0.01 80);
+  --brass-wash: oklch(0.94 0.04 82);
+  --brass-ink: oklch(0.4 0.08 65);
+  --brass-glow: oklch(0.78 0.13 75);
+  --ok: oklch(0.5 0.11 150);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --serif: "Instrument Serif", Georgia, serif;
+  --lift:
+    0 0 0 1px var(--line), 0 1px 2px oklch(0.2 0.02 60 / 0.05),
+    0 18px 40px -20px oklch(0.25 0.03 60 / 0.28);
+
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+.bar {
+  padding: 20px 24px;
+}
+
+.mark {
+  font-family: var(--serif);
+  font-size: 26px;
+  line-height: 1;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 96px;
+}
+
+.hero {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  padding-top: clamp(40px, 13vh, 150px);
+  text-align: center;
+}
+
+.title {
+  padding-inline: 16px;
+  font-family: var(--serif);
+  font-size: clamp(64px, 8vw, 120px);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.lede {
+  margin-top: 18px;
+  padding-inline: 16px;
+  color: var(--ink-2);
+  font-size: clamp(18px, 0.8vw + 12px, 22px);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+/* Composer */
+
+.form {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 44px;
+}
+
+.fieldWrap {
+  position: relative;
+  width: 660px;
+  max-width: calc(100% - 28px);
+  isolation: isolate;
+  --radius: 100px;
+}
+
+.fieldWrap[data-tall] {
+  --radius: 28px;
+}
+
+.field {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 22px 24px 22px 40px;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--lift);
+  cursor: text;
+  text-align: left;
+  transition: border-radius 260ms var(--ease);
+}
+
+/* Focus: the hairline darkens and the beam starts to travel along it. */
+.fieldWrap:focus-within .field {
+  box-shadow:
+    0 0 0 1px var(--ink-2),
+    0 1px 2px oklch(0.2 0.02 60 / 0.05),
+    0 18px 40px -20px oklch(0.25 0.03 60 / 0.28);
+}
+
+/*
+ * The beam: a short arc of brass light that travels the rim while the composer has focus. A mask
+ * cuts the conic gradient down to a 1.5px ring that lies on the field's hairline; a blurred copy
+ * behind the field gives it bloom. Everything is in this file, so style-src-elem stays untouched.
+ */
+@property --beam-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.beam,
+.beamGlow {
+  position: absolute;
+  z-index: -1;
+  inset: -1.5px;
+  border-radius: calc(var(--radius) + 1.5px);
+  background: conic-gradient(
+    from var(--beam-angle),
+    transparent 0deg 230deg,
+    oklch(0.8 0.12 75 / 0.6) 290deg,
+    oklch(0.97 0.04 85) 336deg,
+    oklch(0.74 0.13 70) 348deg,
+    transparent 360deg
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 400ms ease,
+    border-radius 260ms var(--ease);
+  animation: beam-travel 3.6s linear infinite paused;
+}
+
+.beam {
+  z-index: 1;
+  padding: 1.5px;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+.beamGlow {
+  inset: -6px;
+  border-radius: calc(var(--radius) + 6px);
+  filter: blur(10px);
+}
+
+.fieldWrap:focus-within .beam {
+  opacity: 1;
+  animation-play-state: running;
+}
+
+.fieldWrap:focus-within .beamGlow {
+  opacity: 0.5;
+  animation-play-state: running;
+}
+
+@keyframes beam-travel {
+  to {
+    --beam-angle: 360deg;
+  }
+}
+
+/* The voice glow: brass light under the bottom edge that rises with --level from the mic. */
+.voiceGlow {
+  position: absolute;
+  z-index: -1;
+  right: 12%;
+  bottom: -22px;
+  left: 12%;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, oklch(0.78 0.13 75 / 0.85), transparent);
+  filter: blur(14px);
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(calc(0.7 + var(--level, 0) * 0.45), calc(0.4 + var(--level, 0) * 1.8));
+  transform-origin: 50% 100%;
+  transition: opacity 240ms ease;
+}
+
+.fieldWrap[data-live] .voiceGlow {
+  opacity: calc(0.45 + var(--level, 0) * 0.55);
+}
+
+.textarea {
+  min-width: 0;
+  max-height: 240px;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 20px;
+  line-height: 28px;
+  outline: none;
+  resize: none;
+}
+
+.textarea::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+  margin-block: -8px;
+  margin-inline-end: -10px;
+}
+
+.micButton,
+.sendButton {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  place-items: center;
+  transition:
+    transform 160ms var(--ease),
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.micButton {
+  color: var(--ink-2);
+}
+
+.micButton[aria-pressed="true"] {
+  background: var(--brass-wash);
+  color: var(--brass-ink);
+}
+
+.sendButton {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.sendButton[aria-disabled] {
+  background: var(--wash);
+  color: var(--ink-2);
+  cursor: default;
+}
+
+.voiceStatus {
+  min-height: 20px;
+  margin-top: 12px;
+  padding-inline: 16px;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Suggestions */
+
+.suggestions {
+  display: flex;
+  max-width: 700px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-inline: 14px;
+}
+
+.chip {
+  min-height: 44px;
+  padding-inline: 18px;
+  border-radius: 100px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink-2);
+  font-size: 15px;
+  transition:
+    transform 160ms var(--ease),
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+/* Thread */
+
+.thread {
+  display: flex;
+  width: 660px;
+  max-width: calc(100% - 28px);
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 28px;
+}
+
+.card {
+  padding: 30px;
+  border-radius: 30px;
+  background: var(--card);
+  box-shadow: var(--lift);
+  outline: none;
+  animation: rise 640ms var(--ease) both;
+  scroll-margin-block: 24px;
+}
+
+.cardHead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.role {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.who {
+  color: var(--ink-2);
+}
+
+.time {
+  margin-inline-start: auto;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.reply {
+  font-size: 19px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.because {
+  margin-top: 10px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.term {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.ticketHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.ticketTitle {
+  font-family: var(--serif);
+  font-size: 36px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.units {
+  padding: 4px 12px;
+  border-radius: 100px;
+  background: var(--wash);
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.body {
+  margin-top: 12px;
+  font-size: 16px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.keyBox {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--brass-wash);
+  color: var(--brass-ink);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+.done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.done svg {
+  color: var(--ok);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.choice,
+.choiceQuiet {
+  min-height: 44px;
+  padding-inline: 20px;
+  border-radius: 100px;
+  font-size: 15px;
+  font-weight: 500;
+  transition:
+    transform 160ms var(--ease),
+    background-color 160ms ease;
+}
+
+.choice {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.choiceQuiet {
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+}
+
+.said {
+  display: flex;
+  max-width: 82%;
+  flex-direction: column;
+  align-items: flex-end;
+  align-self: flex-end;
+  gap: 6px;
+  animation: rise 640ms var(--ease) both;
+}
+
+.bubble {
+  padding: 12px 18px;
+  border-radius: 22px 22px 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 16px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.foot {
+  padding: 24px;
+  color: var(--ink-2);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* The wave's band: full window width, a bright curved front with a soft trail below it. */
+.waveLayer {
+  position: fixed;
+  z-index: 10;
+  overflow: hidden;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The ellipse touches the band's sides and top and the mask fades its foot, so no edge of the box shows. */
+.waveFront {
+  position: absolute;
+  top: 0;
+  left: -20vw;
+  width: 140vw;
+  height: 320px;
+  background:
+    radial-gradient(
+      50% 100% at 50% 100%,
+      transparent 80%,
+      oklch(0.85 0.1 78 / 0.4) 88%,
+      oklch(0.97 0.05 85 / 0.95) 92.5%,
+      oklch(0.74 0.13 70 / 0.55) 94.5%,
+      transparent 99%
+    ),
+    radial-gradient(
+      50% 100% at 50% 100%,
+      oklch(0.9 0.07 80 / 0) 30%,
+      oklch(0.9 0.07 80 / 0.3) 84%,
+      transparent 92%
+    );
+  mask-image: linear-gradient(to top, transparent, #000 55%);
+  opacity: 0;
+  transform-origin: 50% 100%;
+  will-change: transform, opacity;
+}
+
+.srOnly {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Press and hover feedback. Hover only where a pointer can hover. */
+
+.micButton:active,
+.sendButton:not([aria-disabled]):active,
+.chip:active,
+.choice:active,
+.choiceQuiet:active {
+  transform: scale(0.95);
+}
+
+.micButton:focus-visible,
+.sendButton:focus-visible,
+.chip:focus-visible,
+.choice:focus-visible,
+.choiceQuiet:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .micButton:hover {
+    background: var(--wash);
+    color: var(--ink);
+  }
+
+  .micButton[aria-pressed="true"]:hover {
+    background: var(--brass-wash);
+  }
+
+  .chip:hover,
+  .choiceQuiet:hover {
+    background: var(--card);
+    color: var(--ink);
+  }
+
+  .choice:hover,
+  .sendButton:not([aria-disabled]):hover {
+    background: oklch(0.32 0.012 60);
+  }
+}
+
+@keyframes rise {
+  from {
+    filter: blur(6px);
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .field {
+    padding-left: 24px;
+  }
+
+  .card {
+    padding: 24px;
+    border-radius: 26px;
+  }
+
+  .ticketTitle {
+    font-size: 30px;
+  }
+}
+
+/* Reduced motion: the wave is skipped, the beam holds still and cards crossfade in place. */
+@media (prefers-reduced-motion: reduce) {
+  .beam,
+  .beamGlow {
+    animation: none;
+  }
+
+  .card,
+  .said {
+    animation: fade 200ms ease both;
+  }
+
+  .field,
+  .beam,
+  .beamGlow,
+  .micButton,
+  .sendButton,
+  .chip,
+  .choice,
+  .choiceQuiet {
+    transition: none;
+  }
+
+  .micButton:active,
+  .sendButton:not([aria-disabled]):active,
+  .chip:active,
+  .choice:active,
+  .choiceQuiet:active {
+    transform: none;
+  }
+}

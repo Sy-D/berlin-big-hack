@@ -1,4 +1,4 @@
-import { createRootRouteWithContext, Link, Outlet } from "@tanstack/react-router";
+import { createRootRouteWithContext, Link, Outlet, useLocation } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
 import { buttonVariants } from "@/components/ui/button-variants";
 
@@ -21,6 +21,15 @@ const navLink = buttonVariants({
 });
 
 function Shell() {
+  // Prototype directions under /proto/ bring their own full-bleed layout and landmarks.
+  const bare = useLocation({ select: (location) => location.pathname.startsWith("/proto/") });
+  if (bare) {
+    return (
+      <div data-renderer={webRenderer}>
+        <Outlet />
+      </div>
+    );
+  }
   return (
     <div className="mx-auto max-w-3xl px-6 pb-16" data-renderer={webRenderer}>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b py-4">

@@ -40,6 +40,7 @@ const routes = [
   { template: "/", source: "index", fixtures: false },
   { template: "/units", source: "units.index", fixtures: true },
   { template: "/units/$unitId", source: "units.$unitId", fixtures: true },
+  { template: "/proto/landing-prompt", source: "proto.landing-prompt", fixtures: false },
 ];
 
 function routeComponent(source: string) {
