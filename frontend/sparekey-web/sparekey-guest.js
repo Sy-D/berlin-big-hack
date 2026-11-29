@@ -1,15 +1,46 @@
 // Guest side of username calls: join with a one-use link, get rung by SpareKey (open app or push notification),
 // and talk live with the case brain. Audio: 16 kHz 16-bit mono PCM over the brain's open media WebSocket.
+import { mountVoiceRing } from "./sparekey-voice-ring.js";
+
 const $ = (id) => document.getElementById(id);
 const RATE = 16000;
 const FRAME = 320; // 20 ms
-const state = { transport: null, call: null, ws: null, ctx: null, mic: null, node: null, playAt: 0, sources: [], ring: null, startedAt: 0, timer: null, holding: false };
+const state = {
+  transport: null,
+  call: null,
+  ws: null,
+  ctx: null,
+  mic: null,
+  node: null,
+  playAt: 0,
+  sources: [],
+  ring: null,
+  startedAt: 0,
+  timer: null,
+  holding: false,
+};
 const SILENCE = new Int16Array(FRAME).buffer;
+
+// The call view's voice ring only reads call state: processing while the call rings or connects, listening
+// while the guest holds to talk, speaking while Poppy's audio is queued, idle otherwise.
+const voiceRing = mountVoiceRing(document.querySelector("#call .voice-ring"), () =>
+  state.holding ? 0.5 + 0.3 * Math.abs(Math.sin(performance.now() / 160)) : 0,
+);
+function ringState() {
+  if ($("call").hidden) return "idle";
+  if (state.holding) return "listening";
+  if (state.sources.length) return "speaking";
+  if (state.ws?.readyState === 1) return "idle";
+  return $("hangup").hidden && $("accept").hidden ? "idle" : "processing";
+}
+setInterval(() => voiceRing.setState(ringState()), 120);
 
 function toast(text) {
   const el = $("toast");
-  el.textContent = text; el.hidden = false;
-  clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 4200);
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => (el.hidden = true), 4200);
 }
 function show(id) {
   for (const s of ["loading", "join", "nolink", "home", "call"]) $(s).hidden = s !== id;
@@ -21,7 +52,10 @@ async function api(path, body, method) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(data.error || `Request failed (${r.status})`), { status: r.status });
+  if (!r.ok)
+    throw Object.assign(new Error(data.error || `Request failed (${r.status})`), {
+      status: r.status,
+    });
   return data;
 }
 
@@ -32,7 +66,8 @@ if (pass) history.replaceState(null, "", location.pathname + location.search);
 async function join(handle) {
   const out = await api("/tenant/join", { pass, handle });
   if (out.needsHandle) {
-    if (out.guestName) $("joinTitle").textContent = `Hi ${out.guestName}, talk to your property team by username.`;
+    if (out.guestName)
+      $("joinTitle").textContent = `Hi ${out.guestName}, talk to your property team by username.`;
     show("join");
     return null;
   }
@@ -43,15 +78,28 @@ $("joinForm").onsubmit = async (e) => {
   e.preventDefault();
   try {
     if (await join($("handle").value.trim())) await boot();
-  } catch (err) { toast(err.message); }
+  } catch (err) {
+    toast(err.message);
+  }
 };
 
 // ---------- signed in ----------
 async function boot() {
   let me;
-  try { me = await api("/tenant/me"); } catch { me = null; }
+  try {
+    me = await api("/tenant/me");
+  } catch {
+    me = null;
+  }
   if (!me?.guest) {
-    if (pass) { try { if (await join("")) return boot(); } catch (err) { toast(err.message); } return; }
+    if (pass) {
+      try {
+        if (await join("")) return boot();
+      } catch (err) {
+        toast(err.message);
+      }
+      return;
+    }
     return show("nolink");
   }
   $("who").hidden = false;
@@ -61,7 +109,8 @@ async function boot() {
   show("home");
   void loadMessages(new URLSearchParams(location.search).get("message"));
   connect();
-  if ("Notification" in window && Notification.permission === "granted") void enablePush(true).catch(() => {});
+  if ("Notification" in window && Notification.permission === "granted")
+    void enablePush(true).catch(() => {});
   const want = new URLSearchParams(location.search).get("call");
   const active = await api("/calls/incoming").catch(() => ({ calls: [] }));
   for (const c of active.calls) if (c.purpose === "brain" && (!want || c.id === want)) onCall(c);
@@ -76,24 +125,35 @@ function connect() {
   t.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.type === "call" && m.call.purpose === "brain") onCall(m.call);
-    else if (m.type === "voice-message") { toast("New voice message from Poppy."); void loadMessages(m.message.id); }
+    else if (m.type === "voice-message") {
+      toast("New voice message from Poppy.");
+      void loadMessages(m.message.id);
+    }
   };
 }
 
 async function enablePush(quiet) {
-  if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("This browser cannot ring when the app is closed.");
-  const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
-  if (permission !== "granted") throw new Error("Allow notifications so Poppy can ring this phone.");
+  if (!("serviceWorker" in navigator) || !("PushManager" in window))
+    throw new Error("This browser cannot ring when the app is closed.");
+  const permission =
+    Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+  if (permission !== "granted")
+    throw new Error("Allow notifications so Poppy can ring this phone.");
   const config = await api("/push/config");
   if (!config.enabled) throw new Error("Call notifications are not configured on this server.");
   await navigator.serviceWorker.register("/sparekey-sw.js", { scope: "/" });
   const reg = await navigator.serviceWorker.ready;
   const b64 = config.publicKey.replace(/-/g, "+").replace(/_/g, "/");
-  const key = Uint8Array.from(atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
+  const key = Uint8Array.from(atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, "=")), (c) =>
+    c.charCodeAt(0),
+  );
   let sub = await reg.pushManager.getSubscription();
   if (sub?.options.applicationServerKey) {
     const old = new Uint8Array(sub.options.applicationServerKey);
-    if (old.length !== key.length || old.some((b, i) => b !== key[i])) { await sub.unsubscribe(); sub = null; }
+    if (old.length !== key.length || old.some((b, i) => b !== key[i])) {
+      await sub.unsubscribe();
+      sub = null;
+    }
   }
   sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
   await api("/push/subscribe", { subscription: sub.toJSON() });
@@ -117,11 +177,25 @@ function onCall(call) {
     $("hangup").hidden = true;
     startRing();
     if (document.hidden && "Notification" in window && Notification.permission === "granted") {
-      navigator.serviceWorker?.ready.then((r) => r.showNotification("Poppy is calling", { body: "Tap to answer.", tag: `sparekey-call-${call.id}`, requireInteraction: true })).catch(() => {});
+      navigator.serviceWorker?.ready
+        .then((r) =>
+          r.showNotification("Poppy is calling", {
+            body: "Tap to answer.",
+            tag: `sparekey-call-${call.id}`,
+            requireInteraction: true,
+          }),
+        )
+        .catch(() => {});
     }
-  } else if (["missed", "declined", "ended", "no_feedback", "completed"].includes(call.status) && !state.ws) {
+  } else if (
+    ["missed", "declined", "ended", "no_feedback", "completed"].includes(call.status) &&
+    !state.ws
+  ) {
     stopRing();
-    if (!$("call").hidden) { $("callState").textContent = call.status === "missed" ? "Missed call" : "Call ended"; setTimeout(() => show("home"), 1500); }
+    if (!$("call").hidden) {
+      $("callState").textContent = call.status === "missed" ? "Missed call" : "Call ended";
+      setTimeout(() => show("home"), 1500);
+    }
   }
 }
 $("accept").onclick = async () => {
@@ -133,12 +207,17 @@ $("accept").onclick = async () => {
     await state.transport.send({ type: "accept", callId: call.id });
     const media = await api(`/tenant/calls/${call.id}/media`);
     await startMedia(media);
-  } catch (err) { endCall(err.message); }
+  } catch (err) {
+    endCall(err.message);
+  }
 };
 $("decline").onclick = async () => {
   stopRing();
-  try { await state.transport.send({ type: "decline", callId: state.call.id }); } catch {}
-  state.call = null; show("home");
+  try {
+    await state.transport.send({ type: "decline", callId: state.call.id });
+  } catch {}
+  state.call = null;
+  show("home");
 };
 
 // ---------- the guest calls SpareKey ----------
@@ -154,7 +233,9 @@ $("callSpareKey").onclick = async () => {
   try {
     await openAudio();
     await startMedia(await api("/tenant/call", {}));
-  } catch (err) { endCall(err.message); }
+  } catch (err) {
+    endCall(err.message);
+  }
 };
 
 // ---------- live audio with the brain ----------
@@ -177,8 +258,12 @@ registerProcessor("tap", Tap);`;
 async function openAudio() {
   state.ctx = new AudioContext({ sampleRate: RATE });
   await state.ctx.resume();
-  state.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
-  await state.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
+  state.mic = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
+  });
+  await state.ctx.audioWorklet.addModule(
+    URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })),
+  );
   state.node = new AudioWorkletNode(state.ctx, "tap");
   state.ctx.createMediaStreamSource(state.mic).connect(state.node);
 }
@@ -189,9 +274,12 @@ function startMedia(media) {
     ws.binaryType = "arraybuffer";
     state.ws = ws;
     ws.onopen = () => {
-      ws.send(JSON.stringify({ type: "start", grant: media.grant, format: media.format || "pcm_16000" }));
+      ws.send(
+        JSON.stringify({ type: "start", grant: media.grant, format: media.format || "pcm_16000" }),
+      );
       // push-to-talk: the mic only counts while the button is held; silence keeps the stream's clock running
-      state.node.port.onmessage = (e) => ws.readyState === 1 && ws.send(state.holding ? e.data : SILENCE);
+      state.node.port.onmessage = (e) =>
+        ws.readyState === 1 && ws.send(state.holding ? e.data : SILENCE);
       $("call").classList.remove("ringing");
       $("callTitle").textContent = "Poppy";
       $("callState").textContent = "Connected · hold the button while you speak";
@@ -231,8 +319,13 @@ function play(buf) {
   src.onended = () => (state.sources = state.sources.filter((s) => s !== src));
 }
 function clearPlayback() {
-  for (const s of state.sources) { try { s.stop(); } catch {} }
-  state.sources = []; state.playAt = 0;
+  for (const s of state.sources) {
+    try {
+      s.stop();
+    } catch {}
+  }
+  state.sources = [];
+  state.playAt = 0;
 }
 function line(role, text) {
   const el = document.createElement("div");
@@ -243,15 +336,22 @@ function line(role, text) {
 }
 function tick() {
   const s = Math.floor((Date.now() - state.startedAt) / 1000);
-  $("timer").textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  $("timer").textContent =
+    `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
 function endCall(message) {
   stopRing();
   const ws = state.ws;
   state.ws = null;
-  if (ws && ws.readyState <= 1) { try { ws.send(JSON.stringify({ type: "stop" })); } catch {} ws.close(); }
-  if (state.call?.id) void state.transport?.send({ type: "end", callId: state.call.id }).catch(() => {});
+  if (ws && ws.readyState <= 1) {
+    try {
+      ws.send(JSON.stringify({ type: "stop" }));
+    } catch {}
+    ws.close();
+  }
+  if (state.call?.id)
+    void state.transport?.send({ type: "end", callId: state.call.id }).catch(() => {});
   state.mic?.getTracks().forEach((t) => t.stop());
   state.ctx?.close().catch(() => {});
   Object.assign(state, { mic: null, ctx: null, node: null, sources: [], playAt: 0, call: null });
@@ -261,7 +361,10 @@ function endCall(message) {
   $("hangup").hidden = $("accept").hidden = $("decline").hidden = true;
   talk(false);
   $("talk").hidden = true;
-  setTimeout(() => { show("home"); void loadMessages(); }, 1800);
+  setTimeout(() => {
+    show("home");
+    void loadMessages();
+  }, 1800);
 }
 
 // ---------- push-to-talk ----------
@@ -273,29 +376,47 @@ function talk(down) {
   if (down) clearPlayback(); // pressing interrupts SpareKey at once
   if (state.ws?.readyState === 1) state.ws.send(JSON.stringify({ type: "talk", down }));
 }
-$("talk").addEventListener("pointerdown", (e) => { e.preventDefault(); $("talk").setPointerCapture(e.pointerId); talk(true); });
-for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) $("talk").addEventListener(ev, () => talk(false));
+$("talk").addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  $("talk").setPointerCapture(e.pointerId);
+  talk(true);
+});
+for (const ev of ["pointerup", "pointercancel", "lostpointercapture"])
+  $("talk").addEventListener(ev, () => talk(false));
 $("talk").addEventListener("contextmenu", (e) => e.preventDefault());
-document.addEventListener("keydown", (e) => { if (e.code === "Space" && !e.repeat && state.ws && !$("talk").hidden) { e.preventDefault(); talk(true); } });
-document.addEventListener("keyup", (e) => { if (e.code === "Space" && state.ws) { e.preventDefault(); talk(false); } });
+document.addEventListener("keydown", (e) => {
+  if (e.code === "Space" && !e.repeat && state.ws && !$("talk").hidden) {
+    e.preventDefault();
+    talk(true);
+  }
+});
+document.addEventListener("keyup", (e) => {
+  if (e.code === "Space" && state.ws) {
+    e.preventDefault();
+    talk(false);
+  }
+});
 
 // ---------- voice messages ----------
 async function loadMessages(highlight) {
   const data = await api("/tenant/messages").catch(() => ({ messages: [] }));
   $("msgCard").hidden = !data.messages.length;
-  $("msgs").replaceChildren(...data.messages.map((m) => {
-    const el = document.createElement("div");
-    el.className = "msg" + (!m.heard || m.id === highlight ? " new" : "");
-    const meta = document.createElement("small");
-    meta.textContent = `${new Date(m.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })} · ${Math.round(m.seconds)} s${m.heard ? "" : " · new"}`;
-    const audio = document.createElement("audio");
-    audio.controls = true; audio.preload = "none";
-    audio.src = `/api/tenant/messages/${encodeURIComponent(m.id)}/audio`;
-    const text = document.createElement("p");
-    text.textContent = m.text;
-    el.append(meta, audio, text);
-    return el;
-  }));
+  $("msgs").replaceChildren(
+    ...data.messages.map((m) => {
+      const el = document.createElement("div");
+      el.className = "msg" + (!m.heard || m.id === highlight ? " new" : "");
+      const meta = document.createElement("small");
+      meta.textContent = `${new Date(m.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })} · ${Math.round(m.seconds)} s${m.heard ? "" : " · new"}`;
+      const audio = document.createElement("audio");
+      audio.controls = true;
+      audio.preload = "none";
+      audio.src = `/api/tenant/messages/${encodeURIComponent(m.id)}/audio`;
+      const text = document.createElement("p");
+      text.textContent = m.text;
+      el.append(meta, audio, text);
+      return el;
+    }),
+  );
 }
 $("hangup").onclick = () => endCall("You hung up.");
 
@@ -307,10 +428,13 @@ function startRing() {
     const ctx = new AudioContext();
     const beep = () => {
       for (const f of [440, 480]) {
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.frequency.value = f; g.gain.value = 0.06;
+        const o = ctx.createOscillator(),
+          g = ctx.createGain();
+        o.frequency.value = f;
+        g.gain.value = 0.06;
         o.connect(g).connect(ctx.destination);
-        o.start(); o.stop(ctx.currentTime + 1.2);
+        o.start();
+        o.stop(ctx.currentTime + 1.2);
       }
     };
     beep();
@@ -324,4 +448,7 @@ function stopRing() {
   state.ring = null;
 }
 
-boot().catch((err) => { toast(err.message); show("nolink"); });
+boot().catch((err) => {
+  toast(err.message);
+  show("nolink");
+});
