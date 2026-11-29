@@ -76,7 +76,7 @@ Keys live in the repository root `.env` (`make env` there creates it). Every key
 | `DASHBOARD_DIR`, `ONTOLOGY_EXPORTS`              | where the dashboard pages and ontology exports are (set in the image)    |
 
 Policies live in YAML and can be changed without code: `src/case_brain/resources/playbook.yaml` (case types, allowed
-and required steps, teams, SLAs), `reasoning.yaml` (model and thinking level per agent and profile), `guardrails.yaml` (run limits, prices, ticket budgets, graph policy; also editable
+and required steps, teams, SLAs), `reasoning.yaml` (model and thinking level per agent and profile), `guardrails.yaml` (run limits, prices, ticket budgets, daily repair budget, jobs and compensation per ticket, graph policy; also editable
 at runtime through `PUT /api/guardrails`), `vendors.yaml` (vendors, windows, prices) and `golden.yaml` (evaluation).
 
 ## How a message is handled

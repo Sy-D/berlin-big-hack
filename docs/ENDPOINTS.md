@@ -207,15 +207,16 @@ Statuses: `open → acknowledged → in_progress → waiting / blocked → done`
 
 ### System (`system.py`, `metrics.py`)
 
-| Method | Path                     | What it does                                                                     |
-| ------ | ------------------------ | -------------------------------------------------------------------------------- |
-| GET    | `/api/status`            | Health and setup: models per agent, reasoning profile, graph, speech, tracing.   |
-| GET    | `/api/reservations`      | Current and upcoming stays from the data pack (no contact data).                 |
-| POST   | `/api/reset`             | Clear the event log and local state (demo reset).                                |
-| GET    | `/api/guardrails`        | Budgets, run limits, janitor and eval settings.                                  |
-| PUT    | `/api/guardrails`        | Change guardrails at runtime (validated).                                        |
-| POST   | `/api/guardrails/reset`  | Restore the defaults.                                                            |
-| GET    | `/api/metrics/inference` | Latency and cost of the last `runs` runs per stage and agent; query `reasoning`. |
+| Method | Path                         | What it does                                                                       |
+| ------ | ---------------------------- | ---------------------------------------------------------------------------------- |
+| GET    | `/api/status`                | Health and setup: models per agent, reasoning profile, graph, speech, tracing.     |
+| GET    | `/api/reservations`          | Current and upcoming stays from the data pack (no contact data).                   |
+| POST   | `/api/reset`                 | Clear the event log and local state (demo reset).                                  |
+| GET    | `/api/guardrails`            | Budgets, run limits, janitor and eval settings.                                    |
+| PUT    | `/api/guardrails`            | Change guardrails at runtime (validated).                                          |
+| POST   | `/api/guardrails/reset`      | Restore the defaults.                                                              |
+| GET    | `/api/guardrails/compliance` | Every guardrail measured over the active version: limit, measured, within or over. |
+| GET    | `/api/metrics/inference`     | Latency and cost of the last `runs` runs per stage and agent; query `reasoning`.   |
 
 ### Pages: the Arbio team portal (`pages.py`)
 
@@ -317,7 +318,8 @@ Guests never give a phone number or email. Routes marked _brain_ need `Authoriza
 
 `GET /api/health`, `GET /api/status` (`{gradium: {enabled}}`). Pages: `/` Poppy app (guests), `/guest` guest call
 app (also `/sparekey-guest.html`), `/worker` Poppy Worker (also `/sparekey-staff.html`), `/operator-login` office
-sign-in, `/sparekey.html` office console (office account only).
+sign-in, `/sparekey.html` office console with the Stress lab tab (office account only). `/stress/index.json` and
+`/stress/<batch>.html`: saved stress tests of the case brain, office account only.
 
 ---
 

@@ -25,6 +25,12 @@ test('a clean server boots and keeps worker polling and CRM history scoped', asy
     assert.equal((await fetch(base+'/')).status,200);
     assert.equal((await fetch(base+'/sparekey.html')).status,401);
     assert.equal((await fetch(base+'/sparekey.html',{headers:auth('office')})).status,200);
+    // saved stress tests (Stress lab tab): office account only, like the console
+    assert.equal((await fetch(base+'/stress/index.json')).status,401);
+    assert.equal((await fetch(base+'/stress/index.json',{headers:auth('worker')})).status,403);
+    const saved = await fetch(base+'/stress/index.json',{headers:auth('office')});
+    assert.equal(saved.status,200);
+    assert.ok((await saved.json()).batches.length > 0);
     const writeCase = (id, owner, worker, status, updated) => query('INSERT INTO sparekey_issues VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .run(id,owner,'BER-204','Guest',null,'Sink leaking','Plumbing',worker,'normal',status,null,null,now,updated);
     await writeCase('current','office','worker','waiting',now);

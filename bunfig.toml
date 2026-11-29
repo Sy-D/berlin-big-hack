@@ -8,3 +8,8 @@ minimumReleaseAge = 259200
 # Run package scripts and their bin shebangs under Bun, so the TypeScript Oxlint plugin
 # never depends on the runner's Node version.
 bun = true
+
+[test]
+# backend/sparekey-api is a separate npm-style project (not a Bun workspace); its node tests
+# need its own dependencies and run with `make test` there.
+pathIgnorePatterns = ["backend/sparekey-api/**"]

@@ -93,6 +93,12 @@ app.get(['/guest', '/sparekey-guest.html'], (_req, res) => res.sendFile(resolve(
 app.get('/sparekey.html', auth.requireUser, auth.requireOffice, (_req, res) => {
   res.sendFile(resolve(root, 'public/sparekey.html'));
 });
+// Saved stress tests of the case brain (Stress lab tab of the office console): office account only, like the console.
+function officeOnly(req, res, next) {
+  if (!env.SPAREKEY_OFFICE_EMAIL || req.user.email !== env.SPAREKEY_OFFICE_EMAIL.trim().toLowerCase()) return res.status(403).send('Office access is limited to the configured account.');
+  next();
+}
+app.use('/stress', auth.requireUser, officeOnly);
 app.use(express.static(resolve(root, 'public'), { index: false }));
 app.use((error, _req, res, _next) => {
   console.error('SpareKey request failed:', error.message);

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import {
   MAX_MARKS,
   type Mark,
@@ -19,8 +19,8 @@ import {
 export const MAX_TEXT = 500;
 
 export const chatRequestSchema = z.object({
-  text: z.string().trim().max(MAX_TEXT),
-  marks: z.array(markSchema).max(MAX_MARKS).readonly(),
+  text: z.string().check(z.trim(), z.maxLength(MAX_TEXT)),
+  marks: z.readonly(z.array(markSchema).check(z.maxLength(MAX_MARKS))),
 });
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
 

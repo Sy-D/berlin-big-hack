@@ -1624,3 +1624,134 @@
     flex: 1;
   }
 }
+
+/* Stress lab tab */
+.st-hero {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.st-kpi {
+  background: #fff;
+  border: 1px solid #ebe6f1;
+  border-radius: 17px;
+  padding: 18px 20px;
+}
+.st-kpi b {
+  display: block;
+  font-size: 30px;
+  letter-spacing: -0.8px;
+  color: #2c2140;
+  line-height: 1.1;
+}
+.st-kpi span {
+  display: block;
+  font-size: 12px;
+  color: #8a7f97;
+  margin-top: 6px;
+}
+.st-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  gap: 16px;
+}
+.st-card {
+  background: #fff;
+  border: 1px solid #ebe6f1;
+  border-radius: 17px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.st-when {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9a8fa8;
+  font-weight: 700;
+}
+.st-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #2c2140;
+  line-height: 1.35;
+  margin: 0;
+}
+.st-title small {
+  display: block;
+  font-weight: 500;
+  color: #8a7f97;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.st-rows {
+  display: grid;
+  gap: 7px;
+}
+.st-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  font-size: 12.5px;
+  color: #433650;
+}
+.st-row .t {
+  font-weight: 700;
+}
+.st-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+.st-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e9e1f1;
+}
+.st-dots i.on {
+  background: #674098;
+}
+.st-time {
+  color: #7a6e88;
+  min-width: 88px;
+  text-align: right;
+}
+.st-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+.st-foot .open {
+  margin-left: auto;
+}
+.st-legend {
+  font-size: 12px;
+  color: #8a7f97;
+  margin: 0 0 12px;
+}
+@media (max-width: 620px) {
+  .st-grid {
+    grid-template-columns: 1fr;
+  }
+  .st-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .st-time {
+    grid-column: 2;
+  }
+}
+#stressViewer {
+  margin-top: 18px;
+}
+#stressFrame {
+  display: block;
+  width: 100%;
+  height: 82vh;
+  border: 0;
+  border-radius: 0 0 17px 17px;
+}
