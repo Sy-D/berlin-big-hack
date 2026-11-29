@@ -371,3 +371,40 @@ test("reports explicit limits for asset counts and links per unit or asset", () 
     );
   }
 });
+
+test("sizes each position to its template and routes shared assets to each template's ports", () => {
+  const input: BuildingInput = {
+    building: { id: "mixed", floors: 2, unitsPerFloor: 3 },
+    units: [
+      { id: "a", floor: 0, position: 0, templateId: "two_room", sharedAssetIds: ["water"] },
+      { id: "b", floor: 0, position: 1, templateId: "studio", sharedAssetIds: ["water"] },
+      { id: "c", floor: 1, position: 1, templateId: "studio", sharedAssetIds: [] },
+    ],
+    sharedAssets: [{ id: "water", kind: "riser", units: ["a", "b"] }],
+  };
+  const scene = buildBuildingScene(input);
+  const [a, b, c] = scene.units;
+
+  // two_room 10.4 m, studio 4.6 m, then an empty position at the hero apartment's 7.9 m.
+  expect(a?.bounds.max[0]).toBeCloseTo(10.2);
+  expect(b?.transform.position[0]).toBeCloseTo(10.4);
+  expect(b?.bounds.max[0]).toBeCloseTo(14.8);
+  expect(c?.transform.position[0]).toBeCloseTo(10.4);
+  expect(scene.bounds.max[0]).toBeCloseTo(22.7);
+  const partyWalls = scene.cutaway.walls.filter(
+    (wall) => wall.side === "party" && wall.floor === 0,
+  );
+  expect(partyWalls.map((wall) => wall.bounds.max[0])).toEqual([10.4, 15]);
+  const riser = scene.sharedAssets[0];
+  expect(riser?.segments[0]?.start[0]).toBeCloseTo(5.6);
+  expect(riser?.branches[0]?.end[0]).toBeCloseTo(10.4 + 0.85);
+
+  const mixedColumn = buildingInputSchema.safeParse({
+    ...input,
+    units: input.units.map((unit) =>
+      unit.id === "c" ? { ...unit, templateId: "apartment" } : unit,
+    ),
+  });
+  expect(mixedColumn.success).toBe(false);
+  expect(mixedColumn.error?.issues[0]?.message).toBe("Units in one position must share a template");
+});
