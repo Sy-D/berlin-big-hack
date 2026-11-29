@@ -152,6 +152,7 @@ Source: `backend/case-brain/src/case_brain/interfaces/http/routers/system.py`
 | PUT    | `/api/guardrails`       | Change guardrails at runtime (validated).                                              |
 | POST   | `/api/guardrails/reset` | Restore the default guardrails.                                                        |
 | GET    | `/api/guardrails/compliance` | Every guardrail measured over the active version: limit, measured, within or over. |
+| GET    | `/stress`, `/api/stress/*` | Stress lab: scenarios against reasoning profiles (catalog, run, stop, status, batches, events, report); saved tests open at `/stress/saved/<id>`. |
 
 ### Voice, channels, call-backs, voice messages
 

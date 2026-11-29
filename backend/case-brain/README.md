@@ -194,3 +194,16 @@ by property code and case reference; mapping those to reservations is still open
 - The request log has one structured line per request without bodies, query strings or personal data.
 - Containers run as non-root with `no-new-privileges`; ports bind to 127.0.0.1; secrets only in `.env`
   (git-ignored). The Arbio data pack must not be committed, and nobody in it may be contacted.
+
+## Stress lab
+
+`/stress` (a tab of the dashboard) plays the scenarios in `resources/stress.yaml` against the reasoning profiles of
+`resources/reasoning.yaml`. Guests and technicians are played by an AI (`agents/simulate.py`), an AI judge scores
+every conversation, and code checks the golden expectations, leaks and drop-outs. Each test runs a fresh brain on its
+own event store in `STRESS_DIR` (default `STATE_DIR/stress`) with its own profile (`config.REASONING_OVERRIDE`), so
+the live brain and its `REASONING` never change. Every run records its costs (`application/stress/costs.py`), its
+timeline and its steps; a batch downloads as one self-contained report. Saved tests committed under
+`frontend/sparekey-web/stress` (`tools/stress/save_tests.py`) are listed with the batches and open at
+`/stress/saved/<id>`. Not here yet: the after-visit stage (the guest confirms the fix), the busy-week workload and an
+enforced daily budget.
+

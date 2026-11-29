@@ -228,6 +228,7 @@ function nav(active) {
     ["/", "Pipeline"],
     ["/trace", "Decision trace"],
     ["/tickets", "Tickets"],
+    ["/stress", "Stress lab"],
     ["/hausmeister", "Hausmeister"],
     ["/voice", "Call lab"],
     ["/guest", "Guest simulator"],

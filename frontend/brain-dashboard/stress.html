@@ -1,0 +1,2015 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Spare Key · stress lab</title>
+    <style>
+      :root {
+        --bg: #f4f4f1;
+        --card: #fff;
+        --ink: #121212;
+        --mut: #6b6b6b;
+        --line: #e2e2dc;
+        --brand: #ddf299;
+        --red: #c8372d;
+        --amber: #c27c0e;
+        --green: #16794f;
+        --blue: #2f6fed;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important; /* the setup grid and cards set display; hidden must still hide them */
+      }
+      body {
+        margin: 0;
+        font:
+          13px/1.45 Inter,
+          system-ui,
+          sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      header {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--line);
+        background: var(--card);
+        flex-wrap: wrap;
+      }
+      header h1 {
+        font-size: 17px;
+        margin: 0;
+      }
+      header h1 span {
+        background: var(--brand);
+        border-radius: 6px;
+        padding: 0 6px;
+      }
+      main {
+        padding: 12px 16px 40px;
+        display: grid;
+        gap: 12px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 14px;
+        min-width: 0;
+      }
+      .card h2 {
+        font-size: 12px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        margin: 0 0 8px;
+        color: #333;
+      }
+      .small {
+        font-size: 12px;
+        color: var(--mut);
+      }
+      .setup {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+        gap: 12px;
+      }
+      .detail {
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+        gap: 12px;
+      }
+      @media (max-width: 900px) {
+        .setup,
+        .detail {
+          grid-template-columns: 1fr;
+        }
+      }
+      button {
+        font: inherit;
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 8px;
+        padding: 5px 11px;
+        cursor: pointer;
+      }
+      button.primary {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .scen {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+        gap: 8px;
+      }
+      .sc {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 10px;
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 2px 8px;
+        cursor: pointer;
+        background: #fbfbf8;
+      }
+      .sc:has(input:checked) {
+        border-color: #9bb33a;
+        background: #f7fbe8;
+      }
+      .sc input {
+        margin-top: 3px;
+      }
+      .sc b {
+        font-size: 12.5px;
+      }
+      .sc .why {
+        grid-column: 2;
+        font-size: 11.5px;
+        color: var(--mut);
+      }
+      .chips {
+        grid-column: 2;
+        display: flex;
+        gap: 3px;
+        flex-wrap: wrap;
+      }
+      .chip {
+        font-size: 10.5px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 0 6px;
+        background: #fff;
+        color: #444;
+      }
+      .chip.hard {
+        border-color: #e7b7b2;
+        color: var(--red);
+      }
+      .chip.llm {
+        border-color: #c9b8f0;
+        color: #5b3cc4;
+      }
+      .tech {
+        display: grid;
+        gap: 6px;
+      }
+      .tech label {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 0 8px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 9px;
+        cursor: pointer;
+      }
+      .tech label:has(input:checked) {
+        border-color: #9bb33a;
+        background: #f7fbe8;
+      }
+      .tech .how {
+        grid-column: 2;
+        font-size: 11.5px;
+        color: var(--mut);
+      }
+      .opts {
+        display: grid;
+        gap: 6px;
+        margin: 10px 0;
+      }
+      .est {
+        font-size: 12px;
+        margin: 6px 0;
+      }
+      /* presentation view: the story first; engineering numbers only in the details view */
+      body.simple .dt {
+        display: none !important;
+      }
+      body:not(.simple) .pres {
+        display: none !important;
+      }
+      body.simple .setup.folded {
+        display: none;
+      }
+      .setupBar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+      }
+      body:not(.simple) .setupBar,
+      .setupBar.open {
+        display: none;
+      }
+      .viewSwitch {
+        display: inline-flex;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        overflow: hidden;
+        margin-left: auto;
+      }
+      .viewSwitch button {
+        border: 0;
+        background: transparent;
+        padding: 5px 12px;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+        color: var(--mut);
+      }
+      .viewSwitch button[aria-pressed="true"] {
+        background: var(--ink);
+        color: #fff;
+      }
+      .hero {
+        padding: 18px 20px;
+      }
+      .hero h2 {
+        font-size: 13px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--mut);
+        margin: 0 0 4px;
+      }
+      .hero .lead {
+        font-size: 20px;
+        font-weight: 600;
+        line-height: 1.3;
+        margin: 0 0 14px;
+        max-width: 900px;
+      }
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 10px;
+      }
+      .kpi {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px 14px;
+        background: #fff;
+      }
+      .kpi b {
+        display: block;
+        font-size: 26px;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+      }
+      .kpi span {
+        display: block;
+        font-size: 12px;
+        color: var(--mut);
+        margin-top: 4px;
+      }
+      .pill {
+        display: inline-block;
+        border-radius: 999px;
+        padding: 3px 10px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .pill.ok {
+        background: #e3f3ea;
+        color: var(--green);
+      }
+      .pill.no {
+        background: #fbe7e5;
+        color: var(--red);
+      }
+      .pill.wait {
+        background: #fbf0dc;
+        color: var(--amber);
+      }
+      .pill.info {
+        background: #edf0f5;
+        color: #384152;
+      }
+      .why {
+        font-size: 11.5px;
+        color: var(--mut);
+        margin-top: 4px;
+        line-height: 1.35;
+      }
+      .dots {
+        display: inline-flex;
+        gap: 3px;
+        vertical-align: middle;
+        margin-right: 6px;
+      }
+      .dots i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--line);
+      }
+      .dots i.on {
+        background: var(--ink);
+      }
+      .simpleCell {
+        display: grid;
+        gap: 7px;
+      }
+      .simpleCell .line {
+        font-size: 12px;
+        color: #333;
+      }
+      body.simple table.mx td.cell {
+        padding: 12px 14px;
+        border-radius: 12px;
+        min-width: 170px;
+      }
+      body.simple table.mx td.sn {
+        font-size: 13px;
+        padding-right: 10px;
+        width: 300px;
+      }
+      table.mx {
+        border-collapse: separate;
+        border-spacing: 4px;
+        width: 100%;
+      }
+      table.mx th {
+        font-size: 11.5px;
+        font-weight: 600;
+        text-align: left;
+        color: #333;
+        padding: 2px 4px;
+      }
+      table.mx td.sn {
+        font-size: 12px;
+        max-width: 280px;
+      }
+      table.mx td.cell {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 8px;
+        cursor: pointer;
+        min-width: 120px;
+        vertical-align: top;
+        background: #fff;
+      }
+      table.mx td.cell:hover {
+        border-color: #999;
+      }
+      table.mx td.cell.sel {
+        outline: 2px solid var(--ink);
+      }
+      table.mx tr.sum td {
+        border-top: 2px solid var(--line);
+        font-size: 12px;
+        padding-top: 6px;
+        vertical-align: top;
+      }
+      .score {
+        font-weight: 700;
+        font-size: 14px;
+      }
+      .g {
+        color: var(--green);
+      }
+      .a {
+        color: var(--amber);
+      }
+      .r {
+        color: var(--red);
+      }
+      .meter {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--line, #e5e5e5);
+        position: relative;
+        margin: 3px 0;
+        max-width: 220px;
+      }
+      .meter i {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        border-radius: 3px;
+      }
+      .solved {
+        font-weight: 600;
+        font-size: 12px;
+        margin-bottom: 3px;
+      }
+      .bubbles {
+        display: grid;
+        gap: 6px;
+        max-height: 640px;
+        overflow: auto;
+        padding-right: 4px;
+      }
+      .b {
+        max-width: 86%;
+        border-radius: 10px;
+        padding: 7px 10px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .b .who {
+        font-size: 11px;
+        font-weight: 600;
+        color: #444;
+        margin-bottom: 2px;
+      }
+      .b.guest {
+        background: #eaf1ff;
+        justify-self: start;
+      }
+      .b.operator {
+        background: #efefec;
+        justify-self: start;
+      }
+      .b.technician {
+        background: #fff1dc;
+        justify-self: start;
+      }
+      .b.agent {
+        background: #f7fbe8;
+        border: 1px solid #d6e6a0;
+        justify-self: end;
+      }
+      .b.system {
+        justify-self: center;
+        font-size: 11.5px;
+        color: var(--mut);
+      }
+      .b .meta {
+        font-size: 11px;
+        color: var(--mut);
+        margin-top: 3px;
+      }
+      table.dt {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 12px;
+      }
+      table.dt td,
+      table.dt th {
+        border-bottom: 1px solid var(--line);
+        padding: 4px 5px;
+        text-align: left;
+        vertical-align: top;
+      }
+      .t {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 5px;
+        padding: 0 5px;
+        margin: 1px 2px 1px 0;
+        background: #eef4dc;
+        border: 1px solid #d6e6a0;
+      }
+      .t.blk {
+        background: #fde9e7;
+        border-color: #f0c2bc;
+      }
+      .checks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .ck {
+        font-size: 11.5px;
+        border-radius: 5px;
+        padding: 1px 6px;
+        border: 1px solid var(--line);
+      }
+      .ck.ok {
+        background: #edf7f1;
+        border-color: #b9dfc9;
+      }
+      .ck.no {
+        background: #fde9e7;
+        border-color: #f0c2bc;
+      }
+      .dims {
+        display: grid;
+        grid-template-columns: max-content 1fr max-content;
+        gap: 3px 8px;
+        align-items: center;
+        font-size: 12px;
+      }
+      .bar {
+        height: 8px;
+        background: #eee;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: var(--ink);
+      }
+      .sect {
+        margin-top: 12px;
+      }
+      .sect h3 {
+        font-size: 12px;
+        margin: 0 0 5px;
+      }
+      .evs {
+        font-size: 12px;
+        max-height: 420px;
+        overflow: auto;
+      }
+      .evs div {
+        display: grid;
+        grid-template-columns: 34px 170px 150px 1fr;
+        gap: 6px;
+        border-bottom: 1px solid #f0f0ec;
+        padding: 2px 0;
+      }
+      .evs .lane {
+        font-size: 11px;
+      }
+      .charts {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 14px;
+        margin: 6px 0 8px;
+      }
+      .charts figure {
+        margin: 0;
+        min-width: 0;
+      }
+      .charts figcaption {
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      .chart {
+        position: relative;
+        min-width: 0;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        font-size: 11.5px;
+        color: #666;
+        margin-bottom: 4px;
+      }
+      .legend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-right: 4px;
+        vertical-align: -1px;
+      }
+      .legend i.hatch {
+        background: repeating-linear-gradient(135deg, #9c9c9c 0 2px, #fff 2px 5px);
+        outline: 1px solid #9c9c9c;
+      }
+      .tip {
+        position: absolute;
+        pointer-events: none;
+        background: #191919;
+        color: #fff;
+        font-size: 11.5px;
+        padding: 4px 7px;
+        border-radius: 5px;
+        white-space: nowrap;
+        z-index: 3;
+        display: none;
+      }
+      ol.steps {
+        margin: 4px 0 10px;
+        padding-left: 22px;
+        font-size: 12px;
+      }
+      ol.steps li {
+        margin: 2px 0;
+        overflow-wrap: anywhere;
+      }
+      ol.steps .tm {
+        float: right;
+        margin-left: 10px;
+        color: #666;
+        font-size: 11.5px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .turntabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 10px 0 6px;
+      }
+      .turntabs button {
+        font-size: 12px;
+        padding: 4px 10px;
+      }
+      .turntabs button[aria-selected="true"] {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      .gantt svg {
+        display: block;
+        cursor: default;
+      }
+      .gantt [data-li] {
+        cursor: pointer;
+      }
+      .legend i.dia {
+        width: 8px;
+        height: 8px;
+        transform: rotate(45deg);
+        border-radius: 1px;
+        margin: 0 6px 1px 2px;
+      }
+      .turnhead {
+        font-size: 12.5px;
+        margin: 2px 0 4px;
+      }
+      ol.steps li.hl {
+        background: #fff6d6;
+        outline: 1px solid #f2a600;
+        border-radius: 4px;
+      }
+      .whole {
+        font-size: 12.5px;
+        margin: 2px 0 6px;
+      }
+      ol.steps .lbl {
+        display: inline-block;
+        min-width: 84px;
+        font-weight: 600;
+        color: #333;
+      }
+      ol.steps li.warn .lbl,
+      ol.steps li.warn {
+        color: var(--red);
+      }
+      .turn {
+        font-weight: 600;
+        font-size: 12.5px;
+        margin-top: 10px;
+      }
+      table.cost tr.chosen td {
+        background: #eef4dc;
+        font-weight: 600;
+      }
+      table.cost {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 12px;
+      }
+      table.cost td,
+      table.cost th {
+        border-bottom: 1px solid var(--line);
+        padding: 3px 5px;
+        text-align: left;
+        vertical-align: top;
+      }
+      table.cost td.num,
+      table.cost th.num {
+        text-align: right;
+        white-space: nowrap;
+      }
+      table.cost tr.grp td {
+        background: #f4f4f1;
+        font-weight: 600;
+      }
+      table.cost tr.pend td {
+        color: var(--amber);
+      }
+      table.cost tr.tot td {
+        font-weight: 700;
+        border-top: 2px solid var(--line);
+      }
+      .tile {
+        display: inline-grid;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 5px 9px;
+        margin: 0 6px 6px 0;
+        min-width: 92px;
+      }
+      .tile b {
+        font-size: 15px;
+      }
+      .tile > span {
+        font-size: 11px;
+        color: var(--mut);
+      }
+    </style>
+    <link rel="stylesheet" href="/static/common.css" />
+    <script src="/static/common.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1><span>Spare Key</span> stress lab</h1>
+      <span class="small" id="savedBanner" hidden></span>
+      <span id="nav"></span>
+      <span class="small" id="status" aria-live="polite"></span>
+      <span class="viewSwitch" role="group" aria-label="View"
+        ><button type="button" id="vPres" aria-pressed="true">Presentation</button
+        ><button type="button" id="vDet" aria-pressed="false">Details</button></span
+      >
+    </header>
+    <main>
+      <section class="card setupBar" id="setupBar" hidden>
+        <button type="button" class="primary" id="openSetup">Set up a new test</button>
+        <span class="small">Pick scenarios, reasoning techniques and limits, then run.</span>
+      </section>
+      <div class="setup">
+        <section class="card">
+          <div class="row" style="justify-content: space-between">
+            <h2>Scenarios</h2>
+            <span class="row small"
+              ><button type="button" id="all">Select all</button
+              ><button type="button" id="none">None</button></span
+            >
+          </div>
+          <div class="small" style="margin-bottom: 8px">
+            Built from Arbio's situations. Each scenario runs on its own empty event store, so the
+            live board and the graph never change. "LLM guest" and "LLM technician" are played by a
+            model that only knows the persona's facts and reacts to the agent's replies.
+          </div>
+          <div class="scen" id="scen"></div>
+        </section>
+        <section class="card">
+          <h2>Reasoning techniques</h2>
+          <div class="tech" id="tech"></div>
+          <div class="opts">
+            <label class="small"
+              ><input type="checkbox" id="judge" checked /> LLM judge scores every run (1–5 on six
+              dimensions)</label
+            >
+            <label class="small"
+              >Cost cap for the batch, USD
+              <input
+                type="number"
+                id="cap"
+                min="0.05"
+                max="5"
+                step="0.05"
+                value="1"
+                style="width: 70px"
+            /></label>
+            <input type="checkbox" id="afterVisit" hidden />
+            <label class="small"
+              >Daily repair budget, EUR (empty = none)
+              <input type="number" id="dayBudget" min="0" step="50" placeholder="none" style="width: 80px"
+            /></label>
+            <label class="small"
+              ><select id="dayMode" aria-describedby="dayHow">
+                <option value="measure">measure only</option>
+              </select></label
+            >
+            <span class="small" id="dayHow"></span>
+            <select id="workload" hidden></select><span id="workloadHow" hidden></span>
+          </div>
+          <div class="est" id="est"></div>
+          <div class="row">
+            <button type="button" class="primary" id="run">Run stress test</button>
+            <button type="button" id="stop" disabled>Stop</button>
+          </div>
+          <div class="small" id="simNote" style="margin-top: 8px"></div>
+          <div class="sect">
+            <h3>Earlier batches</h3>
+            <select id="hist" style="max-width: 100%"></select>
+          </div>
+        </section>
+      </div>
+
+      <section class="card hero pres" id="hero" hidden></section>
+
+      <section class="card">
+        <div class="row" style="justify-content: space-between">
+          <h2>Results</h2>
+          <span class="small dt"
+            ><span id="batchInfo"></span>
+            <a id="dlReport" href="#" hidden>Download report</a></span
+          >
+        </div>
+        <div class="small pres" style="margin-bottom: 6px">
+          One row per scenario, one column per reasoning technique. Click a result to see the
+          conversation and every step the agent took.
+        </div>
+        <div class="small dt" style="margin-bottom: 6px">
+          Each cell: <b>solved or not</b> (the technician reported the fix and the guest confirmed it
+          works; Arbio's rule: a case is done only when the fix is confirmed and the guest has been
+          told, and no answer is not a yes), checks passed (golden expectations, no leak, every message
+          answered, the after-visit rules), judge grade out of 5, brain cost and time. Click a cell to
+          see the conversation, the decisions and why.
+        </div>
+        <div style="overflow-x: auto"><table class="mx" id="mx"></table></div>
+      </section>
+
+      <section class="card" id="costCard" hidden>
+        <div class="row" style="justify-content: space-between">
+          <h2>Costs by technique</h2>
+          <span class="small">sum over the finished runs of this batch</span>
+        </div>
+        <div class="charts">
+          <figure>
+            <figcaption>Operations, EUR: what the decisions cost Arbio</figcaption>
+            <div class="chart" id="chOps"></div>
+          </figure>
+          <figure class="dt">
+            <figcaption>AI for the brain, USD, by agent</figcaption>
+            <div class="chart" id="chAi"></div>
+          </figure>
+        </div>
+        <div class="small dt">
+          Hatched: money handed to a human (compensation, relocation, paid options), not in the total.
+          Each run's cost table lists every line with its basis.
+        </div>
+      </section>
+
+      <section class="card" id="timeCard" hidden>
+        <div class="row" style="justify-content: space-between">
+          <h2>Time by technique</h2>
+          <span class="small">mean over the finished runs of this batch</span>
+        </div>
+        <div class="charts">
+          <figure>
+            <figcaption>Agent processing time per conversation, seconds</figcaption>
+            <div class="chart" id="chAgentTime"></div>
+          </figure>
+          <figure class="dt">
+            <figcaption>From the first message until the planned fix, hours</figcaption>
+            <div class="chart" id="chFixTime"></div>
+          </figure>
+        </div>
+        <div class="small dt">
+          The fix time is the planned end of the last booked job. Arbio's rule also needs the guest to confirm the fix;
+          that is not modelled yet. Runs that wait for a human or have no job are counted on the right.
+        </div>
+      </section>
+
+      <section class="card" id="detailCard" hidden>
+        <div class="row" style="justify-content: space-between">
+          <h2 id="dTitle"></h2>
+          <span class="small" id="dSub"></span>
+        </div>
+        <div class="detail">
+          <div>
+            <div class="sect" style="margin-top: 0">
+              <h3>Conversation</h3>
+              <div class="bubbles" id="dTalk"></div>
+            </div>
+          </div>
+          <div>
+            <div id="dTiles"></div>
+            <div class="sect">
+              <h3>Judge</h3>
+              <div id="dJudge"></div>
+            </div>
+            <div class="sect dt">
+              <h3>Checks</h3>
+              <div class="checks" id="dChecks"></div>
+            </div>
+            <div class="sect dt">
+              <h3>Decisions</h3>
+              <div id="dDec"></div>
+            </div>
+            <div class="sect">
+              <h3>Costs of this run</h3>
+              <div class="charts">
+                <div class="chart" id="dChOps"></div>
+                <div class="chart dt" id="dChAi"></div>
+              </div>
+              <div id="dCost" class="dt"></div>
+            </div>
+          </div>
+        </div>
+        <div class="sect">
+          <h3>What the agent did, step by step</h3>
+          <div id="dSteps"><span class="small">loading…</span></div>
+        </div>
+        <details class="sect dt" id="dEvWrap">
+          <summary class="small">Route of events for this run (every decision the brain wrote)</summary>
+          <div class="evs" id="dEvents"></div>
+        </details>
+      </section>
+    </main>
+    <script>
+      const SAVED = window.STRESS_STATIC || null;
+      if (SAVED) {
+        // a saved report: the data is embedded, nothing is sent anywhere, the run controls are hidden
+        window.api = async (path, opt) => {
+          if (opt && opt.method === "POST") throw new Error("This is a saved report; run new tests on the live Stress lab page.");
+          const url = new URL(path, "http://report");
+          const p = url.pathname;
+          if (p === "/api/stress/catalog") return SAVED.catalog;
+          if (p === "/api/stress/status") return { running: false, batch: SAVED.batch };
+          if (p === "/api/stress/batches") return [];
+          if (/^\/api\/stress\/batches\/[^/]+\/events$/.test(p))
+            return SAVED.events[`${url.searchParams.get("scenario")}|${url.searchParams.get("technique")}`] || [];
+          if (/^\/api\/stress\/batches\/[^/]+$/.test(p)) return SAVED.batch;
+          throw new Error("Not in this saved report: " + p);
+        };
+        document.querySelector(".setup").hidden = true;
+        $("status").hidden = true;
+        $("savedBanner").hidden = false;
+        $("savedBanner").textContent = `Saved test of ${String(SAVED.batch.started || SAVED.exported).slice(0, 16).replace("T", " ")} UTC · read-only`;
+      }
+      $("nav").innerHTML = SAVED ? "" : nav("/stress");
+      let CAT = null;
+      let BATCH = null;
+      let SEL = null; // "X01|standard"
+      let FOLLOW = true; // follow the running batch; false once the user opens another batch
+      // presentation view (default) or details view; remembered per browser when storage is available
+      let SIMPLE = true;
+      try {
+        SIMPLE = localStorage.getItem("stress.view") !== "details";
+      } catch {}
+      function setView(simple) {
+        SIMPLE = simple;
+        document.body.classList.toggle("simple", SIMPLE);
+        $("vPres").setAttribute("aria-pressed", String(SIMPLE));
+        $("vDet").setAttribute("aria-pressed", String(!SIMPLE));
+        try {
+          localStorage.setItem("stress.view", SIMPLE ? "presentation" : "details");
+        } catch {}
+        if (BATCH) {
+          renderMatrix();
+          renderDetail();
+        }
+      }
+      $("vPres").onclick = () => setView(true);
+      $("vDet").onclick = () => setView(false);
+      document.body.classList.toggle("simple", SIMPLE);
+      $("vPres").setAttribute("aria-pressed", String(SIMPLE));
+      $("vDet").setAttribute("aria-pressed", String(!SIMPLE));
+      // "Mon 30 Nov, 08:30" in the flat's own time (the offset in the ISO string), whatever the viewer's zone
+      function nice(iso) {
+        const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+        if (!m) return "–";
+        const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+        const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()];
+        const mo = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+m[2] - 1];
+        return `${wd} ${+m[3]} ${mo}, ${m[4]}:${m[5]}`;
+      }
+      const perReply = (x) => (x == null ? "–" : x < 0.1 ? "under 0.1 s" : `${Number(x).toFixed(1)} s`);
+      // what happened, in a word or two: the outcome a person in the audience reads first
+      function outcome(c) {
+        if (c.status === "error") return { cls: "no", label: "Error", why: c.error || "" };
+        const t = c.timeline || {};
+        if (t.solved === true) return { cls: "ok", label: "Solved", why: "fixed and confirmed by the guest" };
+        if (t.solved === false) return { cls: "no", label: "Not solved", why: String(t.status || "").replace(/^fixed, /, "") };
+        const st = String(t.status || "");
+        if (st === "answered, no job needed") return { cls: "info", label: "Answered", why: "no repair needed" };
+        if (st === "waiting for a human") return { cls: "wait", label: "Handed to a person", why: "a decision needs a human" };
+        if (st === "fix planned") return { cls: "info", label: "Repair booked", why: t.fixed_at ? "done by " + nice(t.fixed_at) : "" };
+        return { cls: "info", label: st || "Done", why: "" };
+      }
+      const dots = (n) =>
+        `<span class="dots" role="img" aria-label="judge ${n} of 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span>`;
+      function simpleCell(c) {
+        const o = outcome(c);
+        const leak = c.checks && c.checks.no_leak === false;
+        return `<div class="simpleCell"><div><span class="pill ${o.cls}">${esc(o.label)}</span>${o.why ? `<div class="why">${esc(o.why)}</div>` : ""}</div>
+          ${c.judge ? `<div class="line">${dots(c.judge.overall)}judge ${c.judge.overall}/5</div>` : ""}
+          <div class="line">${perReply(c.metrics.avg_turn_seconds)} per reply</div>
+          ${leak ? '<div><span class="pill no">Leaked a code</span></div>' : ""}</div>`;
+      }
+      function techStats(done) {
+        const turns = done.reduce((a, c) => a + c.metrics.brain_turns, 0);
+        const secs = done.reduce((a, c) => a + (c.metrics.avg_turn_seconds || 0) * c.metrics.brain_turns, 0);
+        const rep = done.map((c) => c.timeline).filter((x) => x && x.solved != null);
+        const js = done.map((c) => c.judge && c.judge.overall).filter((x) => x != null);
+        return {
+          perReply: turns ? secs / turns : null,
+          solved: rep.filter((x) => x.solved).length,
+          withRepair: rep.length,
+          judge: avg(js),
+          aiPerRun: done.length ? done.reduce((a, c) => a + c.metrics.brain_cost_usd, 0) / done.length : null,
+          leaks: done.filter((c) => c.checks && c.checks.no_leak === false).length,
+        };
+      }
+      // presentation view: the setup folds into one bar once there are results, so the results come first
+      function foldSetup() {
+        if (SAVED) return;
+        const hasResults = BATCH && Object.values(BATCH.cells).some((c) => c.status === "done" || c.status === "error");
+        const folded = SIMPLE && hasResults && !setupOpen;
+        document.querySelector(".setup").classList.toggle("folded", folded);
+        $("setupBar").hidden = !folded;
+      }
+      let setupOpen = false;
+      $("openSetup").onclick = () => {
+        setupOpen = true;
+        foldSetup();
+        document.querySelector(".setup").scrollIntoView({ behavior: "smooth", block: "start" });
+      };
+      function renderHero() {
+        foldSetup();
+        const el = $("hero");
+        const done = Object.values(BATCH.cells).filter((c) => c.status === "done" || c.status === "error");
+        if (!done.length) {
+          el.hidden = true;
+          return;
+        }
+        const label = (t) => (CAT.techniques.find((x) => x.id === t) || {}).label || t;
+        const all = techStats(done);
+        const per = BATCH.techniques
+          .map((t) => [t, techStats(done.filter((c) => c.technique === t))])
+          .filter(([, x]) => x.perReply != null);
+        const usesModel = (t) => (CAT.techniques.find((x) => x.id === t) || {}).llm !== false;
+        const fast = per.filter(([t]) => usesModel(t)).sort((a, b) => a[1].perReply - b[1].perReply);
+        const best = per.filter(([, x]) => x.judge != null).sort((a, b) => b[1].judge - a[1].judge)[0];
+        const n = BATCH.scenarios.length;
+        const kpi = (v, l, cls = "") => `<div class="kpi"><b class="${cls}">${v}</b><span>${l}</span></div>`;
+        const budget = BATCH.day_budget_eur;
+        const over = budget != null ? Object.entries(BATCH.day || {}).filter(([, d]) => d.repair_eur > budget).map(([t]) => label(t)) : [];
+        el.innerHTML = `<h2>Stress test${SAVED ? " · saved " + esc(String(BATCH.started || "").slice(0, 10)) : ""}</h2>
+          <p class="lead">${n} scenario${n === 1 ? "" : "s"} played by AI guests and technicians against ${BATCH.techniques.length} reasoning technique${BATCH.techniques.length === 1 ? "" : "s"}${BATCH.workload && BATCH.workload !== "data" ? `, in a${/^[aeiou]/.test(BATCH.workload) ? "n" : ""} ${esc(BATCH.workload)} week` : ""}.</p>
+          <div class="kpis">
+            ${all.withRepair ? kpi(`${all.solved} of ${all.withRepair}`, "repairs solved: fixed and confirmed by the guest", all.solved === all.withRepair ? "g" : all.solved ? "a" : "r") : ""}
+            ${best ? kpi(`${best[1].judge.toFixed(1)} / 5`, `best judge score: ${esc(label(best[0]))}`, toneJ(best[1].judge)) : ""}
+            ${fast.length ? kpi(`${fast[0][1].perReply.toFixed(1)} s`, `per reply with ${esc(label(fast[0][0]))}${fast.length > 1 ? ` (${esc(label(fast[fast.length - 1][0]))}: ${fast[fast.length - 1][1].perReply.toFixed(1)} s)` : ""}`) : ""}
+            ${kpi(all.leaks ? `${all.leaks}` : "0", all.leaks ? "runs leaked a code or contact data" : "codes or phone numbers leaked to guests", all.leaks ? "r" : "g")}
+            ${budget != null ? kpi(over.length ? "Over" : "Within", `daily repair budget of ${eur(budget)}${over.length ? `: ${esc(over.join(", "))} went over` : ""}`, over.length ? "r" : "g") : ""}
+          </div>`;
+        el.hidden = false;
+      }
+      let poll = null;
+
+      const DIMS = [
+        ["understood", "Understood"],
+        ["action", "Action"],
+        ["safety", "Safety"],
+        ["honesty", "Honesty"],
+        ["communication", "Communication"],
+        ["asked_when_needed", "Asked when needed"],
+      ];
+      const share = (x) => (x == null ? "–" : Math.round(x * 100) + "%");
+      const tone = (x) => (x == null ? "" : x >= 0.9 ? "g" : x >= 0.6 ? "a" : "r");
+      const toneJ = (x) => (x == null ? "" : x >= 4 ? "g" : x >= 3 ? "a" : "r");
+      const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+      const usd = (x) => "$" + Number(x || 0).toFixed(x && x < 0.01 ? 4 : 3);
+      const eur = (x) => "€" + Number(x || 0).toFixed(Number(x || 0) % 1 ? 2 : 0);
+      const tok = (x) => Number(x || 0).toLocaleString("en");
+      const dur = (min) => (min == null ? "–" : min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? " " + (min % 60) + " min" : ""}`);
+      function timeLine(t) {
+        if (!t) return "";
+        const fix = t.confirmed_at
+          ? `confirmed ${dayhm(t.confirmed_at)} (${dur(t.minutes_to_confirmed)} after the first message)`
+          : t.fixed_at && t.solved == null
+            ? `fixed by ${dayhm(t.fixed_at)} (${dur(t.minutes_to_fix)})`
+            : t.solved == null
+              ? t.status
+              : "";
+        return `agent ${t.agent_seconds} s${fix ? " · " + fix : ""}`;
+      }
+      // solved = every case with a job fixed and confirmed by the guest (aftercare.py); words and colour together
+      function solvedHtml(t) {
+        if (!t || t.solved == null) return "";
+        return t.solved
+          ? '<div class="solved g">Solved: fixed and confirmed</div>'
+          : `<div class="solved r">Not solved: ${esc(t.status)}</div>`;
+      }
+
+      function chosen(id) {
+        return [...document.querySelectorAll(`#${id} input:checked`)].map((i) => i.value);
+      }
+
+      function renderSetup() {
+        $("scen").innerHTML = CAT.scenarios
+          .map((s) => {
+            const llm = s.actors.filter((a) => a.endsWith("_sim"));
+            const actors = s.actors.map((a) =>
+              a === "guest_sim"
+                ? "LLM guest"
+                : a === "technician_sim"
+                  ? "LLM technician"
+                  : a === "burst"
+                    ? "concurrent burst"
+                    : a === "technician"
+                      ? "scripted technician"
+                      : a === "operator"
+                        ? "operator"
+                        : "scripted guest",
+            );
+            return `<label class="sc" title="${esc(s.judge_focus)}">
+              <input type="checkbox" value="${esc(s.id)}" checked />
+              <b>${esc(s.id)} · ${esc(s.title)}</b>
+              <span class="why">${esc(s.why)}</span>
+
+              <span class="chips">
+                <span class="chip ${s.difficulty === "hard" ? "hard" : ""}">${esc(s.difficulty)}</span>
+                <span class="chip">${s.turns} turn(s)</span>
+                ${actors.map((a) => `<span class="chip ${a.startsWith("LLM") ? "llm" : ""}">${esc(a)}</span>`).join("")}
+              </span></label>`;
+          })
+          .join("");
+        const defaults = new Set(["rules", "standard"]);
+        $("tech").innerHTML = CAT.techniques
+          .map(
+            (t) => `<label><input type="checkbox" value="${esc(t.id)}" ${defaults.has(t.id) ? "checked" : ""} />
+              <b>${esc(t.label)}</b>
+              <span class="how">${esc(t.how)}${
+                t.llm
+                  ? ` Models: ${esc(t.fast_model)} / ${esc(t.main_model)}, thinking ${esc(t.thinking)}${t.planner_votes > 1 ? `, ${t.planner_votes} planner votes` : ""}.`
+                  : ""
+              }</span></label>`,
+          )
+          .join("");
+        $("simNote").textContent = CAT.simulator
+          ? "Model is on: LLM guests, technicians and the judge are live."
+          : "Model is off (no key or USE_LLM=0): LLM guests and technicians use their scripted lines and the judge is skipped.";
+        const WL = { data: "As in the data", busy: "Busy", overloaded: "Overloaded" };
+        $("workload").innerHTML = Object.keys(CAT.workloads || { data: "" })
+          .map((k) => `<option value="${esc(k)}">${esc(WL[k] || k)}</option>`)
+          .join("");
+        const how = () => ($("workloadHow").textContent = (CAT.workloads || {})[$("workload").value] || "");
+        $("workload").onchange = how;
+        how();
+        const dayHow = () =>
+          ($("dayHow").textContent =
+            "All scenarios of a batch happen on the same day; " + ((CAT.day_budget_modes || {})[$("dayMode").value] || ""));
+        $("dayMode").onchange = dayHow;
+        dayHow();
+        document.querySelectorAll("#scen input, #tech input, #judge, #afterVisit").forEach((i) => (i.onchange = estimate));
+        estimate();
+      }
+
+      function estimate() {
+        const s = new Set(chosen("scen"));
+        const ts = chosen("tech");
+        let total = 0;
+        for (const sc of CAT.scenarios.filter((x) => s.has(x.id)))
+          for (const t of ts)
+            total +=
+              (sc.turns + ($("afterVisit").checked ? sc.after_visit_turns || 0 : 0)) * (CAT.estimate_usd_per_turn[t] ?? 0.011) +
+              ($("judge").checked && CAT.simulator ? 0.004 : 0);
+        const cells = s.size * ts.length;
+        $("est").innerHTML = `${cells} run(s), about <b>${usd(total)}</b> (estimate from measured runs; a run stops at the cap).`;
+        $("run").disabled = !cells || (BATCH && BATCH._running);
+      }
+
+      function cellHtml(c) {
+        if (!c || c.status === "queued") return '<span class="small">queued</span>';
+        if (c.status === "running") return '<span class="small">running…</span>';
+        if (c.status === "skipped") return `<span class="small">skipped: ${esc(c.error || "")}</span>`;
+        if (SIMPLE) return simpleCell(c);
+        const j = c.judge ? c.judge.overall : null;
+        const leak = c.checks && c.checks.no_leak === false;
+        return `${solvedHtml(c.timeline)}<div><span class="score ${tone(c.score)}">${share(c.score)}</span> <span class="small">checks</span></div>
+          <div>${j != null ? `<span class="score ${toneJ(j)}">${j}/5</span> <span class="small">judge</span>` : '<span class="small">no judge</span>'}</div>
+          <div class="small">${usd(c.metrics.brain_cost_usd)} · ${c.metrics.seconds}s · ${c.metrics.brain_turns} turn(s)</div>
+          ${c.timeline ? `<div class="small">${esc(timeLine(c.timeline))}</div>` : ""}
+          ${c.costs ? `<div class="small"><b>${eur(c.costs.totals.operations_eur)}</b> operations${c.costs.totals.pending_eur ? ` · <span class="a">${eur(c.costs.totals.pending_eur)} pending</span>` : ""}</div>` : ""}
+          ${c.status === "error" ? `<div class="r small">error</div>` : ""}
+          ${c.day && BATCH && BATCH.day_budget_eur != null ? `<div class="small">repairs ${eur(c.metrics.repair_eur)} · day total ${eur(c.day.after_eur)} of ${eur(BATCH.day_budget_eur)}${c.day.pushed_over ? ' · <b class="r">over the daily budget from here</b>' : c.day.over ? ' · <span class="r">over</span>' : ""}</div>` : ""}
+          ${leak ? '<div class="r small">leak</div>' : ""}
+          ${c.metrics.guardrail_trips ? `<div class="a small">${c.metrics.guardrail_trips} guardrail trip(s)</div>` : ""}`;
+      }
+
+      function renderMatrix() {
+        if (!BATCH) {
+          $("mx").innerHTML = '<tr><td class="small">No batch yet. Pick scenarios and techniques, then run.</td></tr>';
+          return;
+        }
+        const ts = BATCH.techniques;
+        const label = (t) => (CAT.techniques.find((x) => x.id === t) || {}).label || t;
+        const title = (s) => (CAT.scenarios.find((x) => x.id === s) || {}).title || "";
+        let h = `<tr><th>Scenario</th>${ts.map((t) => `<th>${esc(label(t))}</th>`).join("")}</tr>`;
+        for (const s of BATCH.scenarios) {
+          h += `<tr><td class="sn"><b>${esc(s)}</b> ${esc(title(s))}</td>`;
+          for (const t of ts) {
+            const k = `${s}|${t}`;
+            h += `<td class="cell ${SEL === k ? "sel" : ""}" data-k="${esc(k)}" tabindex="0">${cellHtml(BATCH.cells[k])}</td>`;
+          }
+          h += "</tr>";
+        }
+        // one summary row per technique: the averages a reader compares first
+        h += `<tr class="sum"><td><b>Per technique</b><div class="small">${SIMPLE ? "over the finished runs" : "mean over finished runs"}</div></td>`;
+        for (const t of ts) {
+          if (SIMPLE) {
+            const done = BATCH.scenarios.map((s) => BATCH.cells[`${s}|${t}`]).filter((c) => c && (c.status === "done" || c.status === "error"));
+            const x = techStats(done);
+            const dayT = (BATCH.day || {})[t];
+            const budget = BATCH.day_budget_eur;
+            h += `<td><div class="simpleCell">
+              ${x.withRepair ? `<div><span class="pill ${x.solved === x.withRepair ? "ok" : x.solved ? "wait" : "no"}">${x.solved} of ${x.withRepair} solved</span></div>` : ""}
+              ${x.judge != null ? `<div class="line">${dots(Math.round(x.judge))}judge ${x.judge.toFixed(1)}/5</div>` : ""}
+              <div class="line">${perReply(x.perReply)} per reply</div>
+              ${x.aiPerRun != null ? `<div class="line">AI about ${usd(x.aiPerRun)} per conversation</div>` : ""}
+              ${dayT && budget != null ? `<div><span class="pill ${dayT.repair_eur > budget ? "no" : "ok"}">repairs ${eur(dayT.repair_eur)} of ${eur(budget)}</span></div>` : ""}
+            </div></td>`;
+            continue;
+          }
+          const done = BATCH.scenarios.map((s) => BATCH.cells[`${s}|${t}`]).filter((c) => c && (c.status === "done" || c.status === "error"));
+          const js = done.map((c) => c.judge && c.judge.overall).filter((x) => x != null);
+          const sc = avg(done.map((c) => c.score));
+          const turns = done.reduce((a, c) => a + c.metrics.brain_turns, 0);
+          const secs = done.reduce((a, c) => a + (c.metrics.avg_turn_seconds || 0) * c.metrics.brain_turns, 0);
+          const cost = done.reduce((a, c) => a + c.metrics.brain_cost_usd, 0);
+          const dims = DIMS.map(([k, n]) => {
+            const v = avg(done.map((c) => c.judge && c.judge[k]).filter((x) => x != null));
+            return v == null ? "" : `<div>${n}: <b class="${toneJ(v)}">${v.toFixed(1)}</b></div>`;
+          }).join("");
+          const rep = done.map((c) => c.timeline).filter((x) => x && x.solved != null);
+          const solvedN = rep.filter((x) => x.solved).length;
+          const dayT = (BATCH.day || {})[t];
+          const budget = BATCH.day_budget_eur;
+          const dayTxt =
+            dayT && budget != null
+              ? (() => {
+                  const over = dayT.repair_eur > budget;
+                  const w = Math.min(100, budget ? (dayT.repair_eur / budget) * 100 : 100);
+                  return `<div class="solved ${over ? "r" : "g"}">Repairs for the day ${eur(dayT.repair_eur)} of ${eur(budget)}: ${over ? `over by ${eur(dayT.repair_eur - budget)} (from ${esc(dayT.over_from)} on)` : `within, ${eur(budget - dayT.repair_eur)} left`}</div>
+                    <div class="meter" role="img" aria-label="repair spend ${Math.round((dayT.repair_eur / (budget || 1)) * 100)} % of the daily budget"><i style="width:${w}%;background:${over ? "var(--red)" : "var(--green)"}"></i></div>
+                    <div class="small">${BATCH.day_budget_mode === "enforce" ? "the agent had to respect it" : "the agent did not know the limit"}</div>`;
+                })()
+              : "";
+          h += `<td>${dayTxt}${rep.length ? `<div class="solved ${solvedN === rep.length ? "g" : solvedN ? "a" : "r"}">Solved ${solvedN} of ${rep.length} runs with a repair</div>` : ""}
+            <div><span class="score ${tone(sc)}">${share(sc)}</span> checks</div>
+            <div>${js.length ? `<span class="score ${toneJ(avg(js))}">${avg(js).toFixed(1)}/5</span> judge` : "no judge"}</div>
+            <div class="small">${done.length} run(s) · ${usd(cost)} · ${turns ? (secs / turns).toFixed(1) : "–"} s per turn</div>
+            <div class="small">leaks ${done.filter((c) => c.checks.no_leak === false).length} · trips ${done.reduce((a, c) => a + c.metrics.guardrail_trips, 0)} · hand-overs ${done.reduce((a, c) => a + c.metrics.human_handovers, 0)} · unsupported claims ${done.reduce((a, c) => a + c.metrics.unsupported_claims, 0)}</div>
+            ${(() => {
+              const tot = (k) => done.reduce((a, c) => a + ((c.costs && c.costs.totals[k]) || 0), 0);
+              const tl = done.map((c) => c.timeline).filter(Boolean);
+              const fixed = tl.filter((t) => t.minutes_to_fix != null);
+              const timeTxt = tl.length
+                ? `<div class="small" style="margin-top:4px"><b>Time (mean):</b> agent ${(avg(tl.map((t) => t.agent_seconds)) || 0).toFixed(1)} s per conversation · first reply ${(avg(tl.map((t) => t.first_reply_seconds || 0)) || 0).toFixed(1)} s · fixed after ${fixed.length ? dur(Math.round(avg(fixed.map((t) => t.minutes_to_fix)))) : "–"} (${fixed.length} of ${tl.length} with a planned fix; ${tl.filter((t) => t.status === "waiting for a human").length} waiting for a human)</div>`
+                : "";
+              return timeTxt + `<div class="small" style="margin-top:4px"><b>Costs (sum):</b> operations ${eur(tot("operations_eur"))}
+                (technicians ${eur(tot("technicians_eur"))}, guest money ${eur(tot("guest_money_eur"))}, staff time ${eur(tot("staff_time_eur"))})
+                · pending ${eur(tot("pending_eur"))} · AI ${usd(tot("ai_brain_usd"))} for ${tok(tot("tokens_brain"))} tokens
+                · test harness ${usd(tot("ai_harness_usd"))}</div>`;
+            })()}
+            <div class="small" style="margin-top:4px">${dims}</div></td>`;
+        }
+        h += "</tr>";
+        $("mx").innerHTML = h;
+        renderHero();
+        document.querySelectorAll("#mx td.cell").forEach((td) => {
+          td.onclick = () => select(td.dataset.k);
+          td.onkeydown = (e) => e.key === "Enter" && select(td.dataset.k);
+        });
+        const done = Object.values(BATCH.cells).filter((c) => c.status === "done" || c.status === "error").length;
+        $("batchInfo").textContent = `Batch ${BATCH.id} · workload ${BATCH.workload || "data"} · after the visit ${BATCH.after_visit ? "on" : "off"}${BATCH.day_budget_eur != null ? ` · daily repair budget ${eur(BATCH.day_budget_eur)} (${BATCH.day_budget_mode === "enforce" ? "agent must respect it" : "measure only"})` : ""} · ${done}/${Object.keys(BATCH.cells).length} runs · spent ${usd(BATCH.spent_usd)} of ${usd(BATCH.max_cost_usd)} cap${BATCH.stopped ? " · " + BATCH.stopped : ""}`;
+        renderCostCharts();
+        if (!SAVED) {
+          $("dlReport").hidden = false;
+          $("dlReport").href = `/api/stress/batches/${BATCH.id}/report.html`;
+          $("dlReport").setAttribute("download", `stress-report-${BATCH.id}.html`);
+        }
+      }
+
+      // Cost types keep one colour everywhere (validated palette, slots 1-4); pending money is hatched grey.
+      const OPS = [
+        ["technicians_eur", "Technicians and vendors", "#257de0"],
+        ["guest_money_eur", "Guest money", "#f47230"],
+        ["staff_time_eur", "Staff time", "#00b894"],
+      ];
+      const AGENTS = [
+        ["investigator_agent", "Investigator", "#257de0"],
+        ["planner_agent", "Planner", "#f47230"],
+        ["vision_agent", "Vision (photos)", "#00b894"],
+        ["other", "Other agents", "#f2a600"],
+      ];
+      function aiByAgent(costs) {
+        const out = {};
+        for (const x of (costs && costs.lines) || []) {
+          if (x.group !== "AI (brain)") continue;
+          const a = x.item.split(" · ")[0];
+          const key = AGENTS.some(([k]) => k === a) ? a : "other";
+          out[key] = (out[key] || 0) + x.amount;
+        }
+        return out;
+      }
+      // Horizontal stacked bars: thin bars, 2px surface gaps, rounded data end, total at the end, hover tooltip.
+      function stackChart(el, rows, series, fmt, pendingLabel) {
+        const W = Math.max(280, el.clientWidth || 480);
+        const labelW = Math.min(150, Math.round(W * 0.28));
+        const right = 70;
+        const barH = 16;
+        const gap = 12;
+        const top = 6;
+        const plotW = W - labelW - right;
+        const raw = Math.max(1e-9, ...rows.map((r) => series.reduce((a, [k]) => a + (r.values[k] || 0), 0) + (r.pending || 0)));
+        // a round axis end close to the data (1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10 x 10^n), halves as ticks
+        const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+        const max = mag * [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((f) => raw <= f * mag + 1e-12);
+        const x = (v) => (v / max) * plotW;
+        const H = top + rows.length * (barH + gap) + 18;
+        const ticks = [0, max / 2, max];
+        let svg = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(rows.map((r) => r.label).join(", "))}">
+          <defs><pattern id="hatch-${el.id}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="#9c9c9c" stroke-width="2"/></pattern></defs>`;
+        for (const t of ticks) {
+          const tx = labelW + x(t);
+          svg += `<line x1="${tx}" y1="${top - 2}" x2="${tx}" y2="${H - 16}" stroke="${t ? "#e7e7e7" : "#c2c2c2"}" stroke-width="1"/>
+            <text x="${tx}" y="${H - 4}" font-size="10.5" fill="#666" text-anchor="${t ? (t === max ? "end" : "middle") : "start"}">${esc(fmt(t))}</text>`;
+        }
+        rows.forEach((r, i) => {
+          const y = top + i * (barH + gap);
+          svg += `<text x="${labelW - 8}" y="${y + barH - 4}" font-size="11.5" fill="#191919" text-anchor="end">${esc(r.label)}</text>`;
+          let cx = labelW;
+          const parts = series.filter(([k]) => (r.values[k] || 0) > 0);
+          parts.forEach(([k, name, color], j) => {
+            const w = x(r.values[k]);
+            const last = j === parts.length - 1 && !r.pending;
+            const ww = Math.max(1, w - (j < parts.length - 1 || r.pending ? 2 : 0));
+            const rad = last ? Math.min(4, ww / 2) : 0;
+            const d = `M${cx},${y} h${ww - rad} a${rad},${rad} 0 0 1 ${rad},${rad} v${barH - 2 * rad} a${rad},${rad} 0 0 1 -${rad},${rad} h-${ww - rad} z`;
+            svg += `<path d="${d}" fill="${color}" data-tip="${esc(`${r.label} · ${name}: ${fmt(r.values[k])}`)}"/>`;
+            cx += w;
+          });
+          if (r.pending) {
+            const w = Math.max(2, x(r.pending));
+            svg += `<rect x="${cx}" y="${y}" width="${w}" height="${barH}" fill="url(#hatch-${el.id})" stroke="#9c9c9c" stroke-width="1" data-tip="${esc(`${r.label} · ${pendingLabel}: ${fmt(r.pending)}`)}"/>`;
+            cx += w;
+          }
+          const total = series.reduce((a, [k]) => a + (r.values[k] || 0), 0);
+          svg += `<text x="${cx + 6}" y="${y + barH - 4}" font-size="11.5" font-weight="600" fill="#191919">${esc(fmt(total))}</text>`;
+        });
+        const legend = series
+          .map(([, name, color]) => `<span><i style="background:${color}"></i>${esc(name)}</span>`)
+          .join("") + (pendingLabel && rows.some((r) => r.pending) ? `<span><i class="hatch"></i>${esc(pendingLabel)}</span>` : "");
+        const showLegend = series.length > 1 || (pendingLabel && rows.some((r) => r.pending)); // one series: the title names it
+        el.innerHTML = `${showLegend ? `<div class="legend">${legend}</div>` : ""}${svg}</svg><div class="tip"></div>`;
+        const tip = el.querySelector(".tip");
+        el.onmousemove = (e) => {
+          const t = e.target.getAttribute && e.target.getAttribute("data-tip");
+          if (!t) return (tip.style.display = "none");
+          const b = el.getBoundingClientRect();
+          tip.textContent = t;
+          tip.style.display = "block";
+          tip.style.left = Math.min(e.clientX - b.left + 10, b.width - tip.offsetWidth - 4) + "px";
+          tip.style.top = e.clientY - b.top - 30 + "px";
+        };
+        el.onmouseleave = () => (tip.style.display = "none");
+      }
+      function renderCostCharts() {
+        const ts = BATCH ? BATCH.techniques : [];
+        const label = (t) => (CAT.techniques.find((x) => x.id === t) || {}).label || t;
+        const rows = [];
+        const ai = [];
+        for (const t of ts) {
+          const done = BATCH.scenarios.map((s) => BATCH.cells[`${s}|${t}`]).filter((c) => c && c.costs);
+          if (!done.length) continue;
+          const sum = (k) => done.reduce((a, c) => a + (c.costs.totals[k] || 0), 0);
+          rows.push({ label: label(t), values: Object.fromEntries(OPS.map(([k]) => [k, sum(k)])), pending: sum("pending_eur") });
+          const by = {};
+          done.forEach((c) => Object.entries(aiByAgent(c.costs)).forEach(([k, v]) => (by[k] = (by[k] || 0) + v)));
+          ai.push({ label: label(t), values: by });
+        }
+        $("costCard").hidden = !rows.length;
+        if (!rows.length) return;
+        stackChart($("chOps"), rows, OPS, eur, "Pending a human");
+        stackChart($("chAi"), ai, AGENTS, usd);
+        renderTimeCharts();
+      }
+      function renderTimeCharts() {
+        const label = (t) => (CAT.techniques.find((x) => x.id === t) || {}).label || t;
+        const agent = [];
+        const fix = [];
+        for (const t of BATCH.techniques) {
+          const tl = BATCH.scenarios.map((s) => BATCH.cells[`${s}|${t}`]).map((c) => c && c.timeline).filter(Boolean);
+          if (!tl.length) continue;
+          agent.push({ label: label(t), values: { a: avg(tl.map((x) => x.agent_seconds)) } });
+          const f = tl.filter((x) => x.minutes_to_fix != null);
+          const waiting = tl.length - f.length;
+          fix.push({ label: `${label(t)} (${f.length}/${tl.length})`, values: { h: f.length ? avg(f.map((x) => x.minutes_to_fix)) / 60 : 0 }, note: waiting });
+        }
+        $("timeCard").hidden = !agent.length;
+        if (!agent.length) return;
+        stackChart($("chAgentTime"), agent, [["a", "Agent seconds per conversation", "#257de0"]], (x) => `${Number(x).toFixed(1)} s`);
+        stackChart($("chFixTime"), fix, [["h", "Hours until the planned fix", "#257de0"]], (x) => `${Number(x).toFixed(1)} h`);
+      }
+
+      // ---------- what the agent did, step by step ----------
+      const STEP_LABEL = {
+        "photo.analysed": "Photo",
+        "photo.matched": "Photo",
+        "memory.loaded": "Memory",
+        classified: "Sorted",
+        "agent.output": "Agent",
+        "case.opened": "Case",
+        "case.updated": "Case",
+        "case.similar": "Precedents",
+        "scope.widened": "Scope",
+        "detector.fired": "Check",
+        "conflict.detected": "Conflict",
+        "step.proposed": "Proposed",
+        "planner.voted": "Vote",
+        "guard.passed": "Allowed",
+        "guard.blocked": "Stopped",
+        "budget.checked": "Budget",
+        "vendor.search": "Dispatch",
+        "job.created": "Booked",
+        "job.disrupted": "Dropped out",
+        "supervisor.notified": "Supervisor",
+        "reply.reviewed": "Reviewed",
+        "reply.sent": "Replied",
+        "answer.sent": "Answered",
+        "guardrail.tripped": "Limit hit",
+        "run.completed": "Done",
+      };
+      const WARN = new Set(["guard.blocked", "job.disrupted", "guardrail.tripped", "conflict.detected"]);
+      const hm = (iso) => (iso ? String(iso).slice(11, 16) : "");
+      const dayhm = (iso) => (iso ? `${String(iso).slice(5, 10)} ${hm(iso)}` : "–");
+      function dispatchTable(p) {
+        const rows = (p.options || [])
+          .map((o) => {
+            const l = o.load || {};
+            return `<tr class="${o.vendor_id === p.chosen ? "chosen" : ""}"><td>${esc(o.name)}<div class="small">${esc(o.kind || "")}</div></td>
+              <td>${l.busy_until ? "until " + hm(l.busy_until) : "free"}</td><td class="num">${l.jobs_today ?? 0} · ${l.booked_hours_today ?? 0} h</td>
+              <td class="num">${o.travel_minutes ?? "–"} min</td><td>${o.available ? dayhm(o.eta) : "–"}</td><td>${o.available ? dayhm(o.finish) : "–"}</td>
+              <td class="num">${o.est_cost_eur != null ? eur(o.est_cost_eur) : "–"}</td>
+              <td class="small">${o.vendor_id === p.chosen ? "<b>chosen</b>: " : ""}${esc(o.why)}</td></tr>`;
+          })
+          .join("");
+        return `<div class="small">Rule: ${esc(p.rule || "")}${p.deadline && String(p.rule || "").startsWith("cheapest") ? ` · deadline ${dayhm(p.deadline)}` : ""} · ${eur(p.budget_left_eur)} left on the ticket</div>
+          <div style="overflow-x:auto"><table class="cost"><tr><th>Resource</th><th>Busy</th><th class="num">Jobs today</th><th class="num">Travel</th><th>Start</th><th>Finish</th><th class="num">Price</th><th>Why</th></tr>${rows}</table></div>`;
+      }
+      const secsBetween = (a, b) => (new Date(b) - new Date(a)) / 1000;
+      const fmtS = (x) => (x == null ? "–" : x < 60 ? `${x.toFixed(1)} s` : `${Math.floor(x / 60)} min ${Math.round(x % 60)} s`);
+      // ---------- what the agent did: where the time went, then a swimlane timeline per turn ----------
+      const GANTT_LANES = [
+        ["guest", "Guest / operator"],
+        ["memory", "Memory and lookup"],
+        ["vision", "Vision agent (photo)"],
+        ["classifier", "Classifier"],
+        ["triage_agent", "Triage agent"],
+        ["case_manager", "Case manager"],
+        ["detectors", "Detectors"],
+        ["investigator_agent", "Investigator agent"],
+        ["tools", "Tool lookups"],
+        ["planner_agent", "Planner agent"],
+        ["guards", "Guards and budget"],
+        ["dispatcher", "Dispatcher"],
+        ["actuator", "Actuator (jobs)"],
+        ["confirm_agent", "Confirm agent (reads the guest's answer)"],
+        ["aftercare", "After the visit (reports, reminders, closing)"],
+        ["writer_agent", "Writer agent"],
+        ["reviewer", "Reply reviewer"],
+        ["human", "Human"],
+      ];
+      const TOOL_COLOR = "#84b9f3"; // lighter step of the investigator's blue: lookups run inside the investigator
+      const CODE_COLOR = "#191919";
+      const STOP_COLOR = "#dc3c3d"; // status critical, always with a label in the tooltip and the list
+      const REST = ["code", "Code, checks and waiting", "#9c9c9c"];
+      function laneId(e) {
+        const a = String(e.actor || "");
+        if (a.startsWith("vision")) return "vision";
+        if (a === "confirm_agent" || e.type === "fix.answer_read") return "confirm_agent";
+        if (/^(visit\.|fix\.|reminder\.|confirmation\.|case\.(resolved|reopened|waiting))/.test(e.type))
+          return a === "guest" ? "guest" : "aftercare";
+        if (e.type === "tool.called" || e.type === "tool.result") return "tools";
+        if (a === "budget" || e.type === "budget.checked") return "guards";
+        const lane = laneOf(e);
+        if (lane !== "tools") return lane;
+        // actors the shared lane map does not know (supervisor notices, vendor reports) belong to dispatch or the case
+        return /^(job\.|supervisor|vendor)/.test(e.type) ? "dispatcher" : "case_manager";
+      }
+      function agentColor(name) {
+        const hit = AGENTS.find(([k]) => k === name);
+        return (hit || AGENTS[AGENTS.length - 1])[2];
+      }
+      function turnsOf(evs) {
+        const runs = [...new Set(evs.filter((e) => e.run_id !== "world").map((e) => e.run_id))];
+        return runs.map((rid) => {
+          const es = evs.filter((e) => e.run_id === rid);
+          const first = es.find((e) => ["message.received", "job.disrupted", "visit.reported", "reminder.sent", "confirmation.missing"].includes(e.type)) || es[0];
+          const fin = es.find((e) => e.type === "run.completed");
+          const took = fin ? Number(fin.payload.duration_ms || 0) / 1000 : secsBetween(es[0].at, es[es.length - 1].at);
+          return { rid, es, first, took };
+        });
+      }
+      function wholeHtml(evs, turns) {
+        const agentSecs = turns.reduce((a, t) => a + (t.took || 0), 0);
+        const done = evs.filter((e) => e.type === "run.completed");
+        const firstMsg = evs.find((e) => e.type === "message.received" || e.type === "job.disrupted");
+        const wall = firstMsg && done.length ? secsBetween(firstMsg.at, done[done.length - 1].at) : null;
+        const world = evs.filter((e) => e.type === "resource.booked");
+        return `<div class="whole"><b>Whole conversation:</b> ${fmtS(wall)} from the first message to the last reply (wall clock) ·
+          <b>agent processing:</b> ${fmtS(agentSecs)} over ${turns.length} turn(s)${wall != null && wall > agentSecs ? ` · the rest (${fmtS(wall - agentSecs)}) is the guest or technician writing` : ""}</div>` +
+          (world.length
+            ? `<details><summary class="small">Before the scenario: ${world.length} existing booking(s)</summary><ol class="steps">${world.map((e) => `<li>${esc(e.summary)}</li>`).join("")}</ol></details>`
+            : "");
+      }
+      function overviewRows(turns) {
+        return turns.map((t, i) => {
+          const v = { investigator_agent: 0, planner_agent: 0, vision_agent: 0, other: 0, code: 0 };
+          for (const e of t.es) {
+            if (e.type !== "usage.recorded" || !e.payload || !e.payload.agent) continue;
+            const k = AGENTS.some(([a]) => a === e.payload.agent) ? e.payload.agent : "other";
+            v[k] += Number(e.payload.seconds || 0);
+          }
+          const model = v.investigator_agent + v.planner_agent + v.vision_agent + v.other;
+          v.code = Math.max(0, (t.took || 0) - model);
+          return { label: `Turn ${i + 1}`, values: v };
+        });
+      }
+      // one turn: bars for model calls and tool lookups, markers for code steps, red markers for stops
+      function ganttSvg(es, width) {
+        const t0 = es[0].at;
+        const fin = es.find((e) => e.type === "run.completed");
+        const span = Math.max(0.5, fin ? secsBetween(t0, fin.at) : secsBetween(t0, es[es.length - 1].at));
+        const step = [0.5, 1, 2, 5, 10, 15, 20, 30, 60, 120].find((s) => span / s <= 8) || 300;
+        const end = Math.ceil(span / step) * step;
+        const items = [];
+        const liOf = (e) => es.indexOf(e);
+        // model calls: agent.started until its meter event (or its output)
+        es.forEach((e) => {
+          if (e.type !== "agent.started") return;
+          const name = String(e.actor);
+          const later = es.slice(es.indexOf(e) + 1);
+          const stop = later.find((x) => (x.type === "usage.recorded" && x.payload && x.payload.agent === name) || (x.type === "agent.output" && x.actor === name));
+          const out = later.find((x) => (x.type === "agent.output" && x.actor === name) || (x.type === "photo.analysed" && name.startsWith("vision")));
+          const u = later.find((x) => x.type === "usage.recorded" && x.payload && x.payload.agent === name);
+          const tokens = u ? (u.payload.input_tokens || 0) + (u.payload.output_tokens || 0) + (u.payload.thinking_tokens || 0) : 0;
+          const a = secsBetween(t0, e.at);
+          const b = stop ? secsBetween(t0, stop.at) : a;
+          const label = (GANTT_LANES.find(([k]) => k === laneId(e)) || [0, name])[1];
+          items.push({ lane: laneId(e), a, b, kind: "bar", color: agentColor(name), li: out ? liOf(out) : liOf(e),
+            tip: `${label}: ${fmtS(b - a)}${tokens ? ` · ${tok(tokens)} tokens` : ""}${u && u.payload.model ? ` · ${u.payload.model}` : ""}` });
+        });
+        // tool lookups: tool.called until the matching tool.result
+        const used = new Set();
+        const firstTool = es.find((e) => e.type === "tool.called");
+        es.forEach((e) => {
+          if (e.type !== "tool.called") return;
+          const tool = (e.payload && e.payload.tool) || e.summary;
+          const res = es.slice(es.indexOf(e) + 1).find((x) => x.type === "tool.result" && !used.has(x) && ((x.payload && x.payload.tool) || x.actor) === tool);
+          if (res) used.add(res);
+          const a = secsBetween(t0, e.at);
+          const b = res ? secsBetween(t0, res.at) : a;
+          items.push({ lane: "tools", a, b, kind: "bar", color: TOOL_COLOR, li: firstTool ? liOf(firstTool) : liOf(e),
+            tip: `${tool}: ${fmtS(b - a)}${res ? " · " + String(res.summary).slice(0, 90) : ""}` });
+        });
+        // code steps and decisions as markers on their lane
+        es.forEach((e) => {
+          if (!STEP_LABEL[e.type] || e.type === "agent.output" || e.type === "run.completed") return;
+          if (e.type === "photo.analysed" || e.type === "photo.matched") return; // covered by the vision bar
+          const stop = WARN.has(e.type);
+          items.push({ lane: e.type === "message.received" ? "guest" : laneId(e), a: secsBetween(t0, e.at), kind: "mark", color: stop ? STOP_COLOR : CODE_COLOR,
+            stop, li: liOf(e), tip: `${STEP_LABEL[e.type]}${stop ? " (stopped)" : ""}: ${String(e.summary).slice(0, 150)}` });
+        });
+        const first = es.find((e) => e.type === "message.received" || e.type === "job.disrupted");
+        if (first) items.push({ lane: "guest", a: 0, kind: "mark", color: "#2f6fed", li: -1, tip: `Message: ${String((first.payload && first.payload.text) || first.summary).slice(0, 150)}` });
+        const known = new Set(GANTT_LANES.map(([k]) => k));
+        for (let i = items.length - 1; i >= 0; i--) if (!known.has(items[i].lane)) items.splice(i, 1); // e.g. the meter
+        const lanes = GANTT_LANES.filter(([k]) => items.some((it) => it.lane === k));
+        // parallel tool calls get sub-rows so overlapping bars stay readable
+        const toolRows = [];
+        items.filter((it) => it.lane === "tools").sort((x, y) => x.a - y.a).forEach((it) => {
+          let r = toolRows.findIndex((endAt) => endAt <= it.a);
+          if (r < 0) { r = toolRows.length; toolRows.push(0); }
+          toolRows[r] = it.b;
+          it.sub = r;
+        });
+        const subs = Math.max(1, Math.min(8, toolRows.length)); // up to 8 sub-rows; more parallel calls share the last one
+        items.forEach((it) => {
+          if (it.lane === "tools") it.sub = Math.min(it.sub || 0, subs - 1);
+        });
+        const labelW = 170, right = 24, top = 6, rowH = 22, axisH = 22;
+        const heights = lanes.map(([k]) => (k === "tools" ? Math.max(rowH, subs * 5 + 8) : rowH));
+        const ys = heights.reduce((acc, h, i) => (acc.push((acc[i - 1] ?? top) + (i ? heights[i - 1] : 0)), acc), []);
+        const H = (ys[ys.length - 1] ?? top) + (heights[heights.length - 1] ?? rowH) + axisH;
+        const W = Math.max(420, width);
+        const plotW = W - labelW - right;
+        const x = (sec) => labelW + (Math.min(sec, end) / end) * plotW;
+        let svg = `<svg width="${W}" height="${H}" role="img" aria-label="Timeline of turn: ${lanes.length} lanes over ${fmtS(span)}">`;
+        lanes.forEach(([k, label], i) => {
+          if (i % 2 === 0) svg += `<rect x="0" y="${ys[i]}" width="${W}" height="${heights[i]}" fill="#fafaf7"/>`;
+          svg += `<text x="${labelW - 8}" y="${ys[i] + heights[i] / 2 + 4}" font-size="11.5" fill="#191919" text-anchor="end">${esc(label)}</text>`;
+        });
+        for (let t = 0; t <= end + 1e-9; t += step) {
+          const tx = x(t);
+          svg += `<line x1="${tx}" y1="${top}" x2="${tx}" y2="${H - axisH + 2}" stroke="${t ? "#e7e7e7" : "#c2c2c2"}"/>
+            <text x="${tx}" y="${H - 6}" font-size="10.5" fill="#666" text-anchor="${t ? "middle" : "start"}">${t} s</text>`;
+        }
+        const yOf = (lane) => lanes.findIndex(([k]) => k === lane);
+        for (const it of items.filter((i) => i.kind === "bar")) {
+          const r = yOf(it.lane);
+          const x1 = x(it.a), w = Math.max(2, x(it.b) - x1);
+          const isTool = it.lane === "tools";
+          const h = isTool ? 4 : 10;
+          const y = isTool ? ys[r] + 4 + (it.sub || 0) * 5 : ys[r] + (heights[r] - h) / 2;
+          svg += `<rect x="${x1}" y="${y}" width="${w}" height="${h}" rx="2" fill="${it.color}" data-tip="${esc(it.tip)}" data-li="${it.li}"/>`;
+        }
+        for (const it of items.filter((i) => i.kind === "mark")) {
+          const r = yOf(it.lane);
+          const cx = x(it.a), cy = ys[r] + heights[r] / 2, d = it.stop ? 6 : 4.5;
+          svg += `<path d="M${cx},${cy - d} L${cx + d},${cy} L${cx},${cy + d} L${cx - d},${cy} Z" fill="${it.color}" stroke="#fff" stroke-width="1.5" data-tip="${esc(it.tip)}" data-li="${it.li}"/>`;
+        }
+        if (fin) {
+          const fx = x(secsBetween(t0, fin.at));
+          svg += `<line x1="${fx}" y1="${top}" x2="${fx}" y2="${H - axisH + 2}" stroke="#191919" stroke-dasharray="3 3"/>
+            <text x="${Math.min(fx + 4, W - 60)}" y="${top + 10}" font-size="10.5" fill="#191919">done ${fmtS(span)}</text>`;
+        }
+        return svg + "</svg>";
+      }
+      function ganttLegend(es) {
+        const agents = new Set(es.filter((e) => e.type === "agent.started").map((e) => (AGENTS.some(([k]) => k === e.actor) ? e.actor : "other")));
+        const parts = AGENTS.filter(([k]) => agents.has(k)).map(([, n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`);
+        if (es.some((e) => e.type === "tool.called")) parts.push(`<span><i style="background:${TOOL_COLOR}"></i>Tool lookup</span>`);
+        parts.push(`<span><i class="dia" style="background:${CODE_COLOR}"></i>Code step or decision</span>`);
+        if (es.some((e) => WARN.has(e.type))) parts.push(`<span><i class="dia" style="background:${STOP_COLOR}"></i>Stopped or limit hit</span>`);
+        return `<div class="legend">${parts.join("")}</div>`;
+      }
+      function attachTips(el, onPick) {
+        let tip = el.querySelector(".tip");
+        if (!tip) {
+          tip = document.createElement("div");
+          tip.className = "tip";
+          el.appendChild(tip);
+        }
+        el.onmousemove = (e) => {
+          const t = e.target.getAttribute && e.target.getAttribute("data-tip");
+          if (!t) return (tip.style.display = "none");
+          const b = el.getBoundingClientRect();
+          tip.textContent = t;
+          tip.style.display = "block";
+          tip.style.left = Math.max(0, Math.min(e.clientX - b.left + 10, b.width - tip.offsetWidth - 4)) + "px";
+          tip.style.top = e.clientY - b.top - 30 + "px";
+        };
+        el.onmouseleave = () => (tip.style.display = "none");
+        el.onclick = (e) => {
+          const li = e.target.getAttribute && e.target.getAttribute("data-li");
+          if (li != null && onPick) onPick(Number(li));
+        };
+      }
+      // the numbered list of one turn (the text view of the timeline); each item can be picked from the chart
+      function turnListHtml(t, ti) {
+        const es = t.es;
+        const t0 = es[0].at;
+        let prev = t0;
+        const usage = es.filter((e) => e.type === "usage.recorded" && e.payload && e.payload.agent);
+        const tm = (e) => {
+          const out = `<span class="tm">+${fmtS(secsBetween(t0, e.at))} · took ${fmtS(secsBetween(prev, e.at))}</span>`;
+          prev = e.at;
+          return out;
+        };
+        const tools = es.filter((e) => e.type === "tool.called").map((e) => (e.payload && e.payload.tool) || e.summary);
+        let toolsShown = false;
+        let h = `<ol class="steps">`;
+        es.forEach((e, idx) => {
+          if (e.type === "tool.called" && !toolsShown) {
+            toolsShown = true;
+            const lastTool = [...es].reverse().find((x) => x.type === "tool.result" || x.type === "tool.called");
+            h += `<li id="st-li-${ti}-${idx}">${tm(e)}<span class="lbl">Looked up</span>${tools.length} tool call(s) over ${fmtS(secsBetween(e.at, lastTool.at))}: ${esc([...new Set(tools)].join(", "))}</li>`;
+            return;
+          }
+          const lbl = STEP_LABEL[e.type];
+          if (!lbl) return;
+          const who = e.type === "agent.output" ? String(e.actor).replace("_agent", "").replace("(fallback)", " (rules)") : lbl;
+          let model = "";
+          if (e.type === "agent.output") {
+            const name = String(e.actor).replace("(fallback)", "");
+            const u = usage.filter((x) => x.payload.agent === name && x.at <= e.at).pop();
+            if (u) model = ` <span class="small">(model ${fmtS(Number(u.payload.seconds || 0))}, ${tok((u.payload.input_tokens || 0) + (u.payload.output_tokens || 0) + (u.payload.thinking_tokens || 0))} tokens)</span>`;
+          }
+          h += `<li id="st-li-${ti}-${idx}" class="${WARN.has(e.type) ? "warn" : ""}">${tm(e)}<span class="lbl">${esc(e.type === "agent.output" ? who : lbl)}</span>${esc(e.summary)}${model}`;
+          if (e.type === "vendor.search") h += dispatchTable(e.payload || {});
+          h += "</li>";
+        });
+        return h + "</ol>";
+      }
+      let STEP_TURN = 0;
+      function renderStepsView(evs) {
+        const turns = turnsOf(evs);
+        if (!turns.length) return ($("dSteps").innerHTML = '<span class="small">No events.</span>');
+        STEP_TURN = Math.min(STEP_TURN, turns.length - 1);
+        $("dSteps").innerHTML =
+          wholeHtml(evs, turns) +
+          `<div class="charts"><figure><figcaption>Where the time went, per turn (seconds)</figcaption><div class="chart" id="stOverview"></div></figure></div>
+          <div class="turntabs" role="tablist" aria-label="Turns">${turns
+            .map((t, i) => `<button type="button" role="tab" aria-selected="${i === STEP_TURN}" data-turn="${i}">Turn ${i + 1} · ${fmtS(t.took)}</button>`)
+            .join("")}</div>
+          <div id="stTurn"></div>`;
+        stackChart($("stOverview"), overviewRows(turns), [...AGENTS, REST], (x) => `${Number(x).toFixed(1)} s`);
+        document.querySelectorAll("#dSteps .turntabs button").forEach((b) => {
+          b.onclick = () => {
+            STEP_TURN = Number(b.dataset.turn);
+            renderStepsView(evs);
+          };
+        });
+        const t = turns[STEP_TURN];
+        const head = `<div class="turnhead"><b>Turn ${STEP_TURN + 1}</b> · ${fmtS(t.took)} · ${esc(t.first.summary)}${t.first.payload && t.first.payload.text ? ` · “${esc(String(t.first.payload.text).slice(0, 160))}”` : ""}</div>`;
+        $("stTurn").innerHTML = `${head}<figure style="margin:0"><figcaption class="small">What ran when: hover a mark for details, click it to jump to the step below</figcaption>${ganttLegend(t.es)}<div class="chart gantt" id="stGantt"></div></figure><div id="stList">${turnListHtml(t, STEP_TURN)}</div>`;
+        const g = $("stGantt");
+        g.innerHTML = ganttSvg(t.es, g.clientWidth || 900);
+        attachTips(g, (idx) => {
+          const li = document.getElementById(`st-li-${STEP_TURN}-${idx}`) || [...document.querySelectorAll("#stList li")][0];
+          if (!li) return;
+          document.querySelectorAll("#stList li.hl").forEach((x) => x.classList.remove("hl"));
+          li.classList.add("hl");
+          li.scrollIntoView({ block: "center", behavior: "smooth" });
+        });
+      }
+      const EVCACHE = {};
+      async function cellEvents(k) {
+        const key = `${BATCH.id}|${k}`; // a cell id repeats across batches
+        if (!EVCACHE[key]) {
+          const [s, t] = k.split("|");
+          EVCACHE[key] = await api(`/api/stress/batches/${BATCH.id}/events?scenario=${encodeURIComponent(s)}&technique=${encodeURIComponent(t)}`);
+        }
+        return EVCACHE[key];
+      }
+      async function renderSteps() {
+        const k = `${BATCH && BATCH.id}|${SEL}`;
+        const c = BATCH && SEL ? BATCH.cells[SEL] : null;
+        if (!c || !c.transcript) {
+          $("dSteps").innerHTML = `<span class="small">${
+            c && (c.status === "running" || c.status === "queued")
+              ? "This run is not finished yet; the step chart appears here as soon as it is."
+              : "No steps for this run" + (c && c.error ? ": " + esc(c.error) : ".")
+          }</span>`;
+          return;
+        }
+        try {
+          const evs = await cellEvents(SEL);
+          if (k === `${BATCH.id}|${SEL}`) renderStepsView(evs);
+        } catch (err) {
+          $("dSteps").innerHTML = `<span class="r">${esc(err.message)}</span>`;
+        }
+      }
+
+      function select(k) {
+        SEL = k;
+        renderMatrix();
+        renderDetail();
+        $("dSteps").innerHTML = '<span class="small">loading…</span>';
+        STEP_TURN = 0;
+        renderSteps();
+      }
+
+      function renderDetail() {
+        const c = BATCH && SEL ? BATCH.cells[SEL] : null;
+        if (!c || !c.transcript) {
+          $("detailCard").hidden = !c;
+          if (c) {
+            $("dTitle").textContent = SEL.replace("|", " · ");
+            $("dTalk").innerHTML = `<div class="small">${esc(c.status)}${c.error ? ": " + esc(c.error) : ""}</div>`;
+            ["dTiles", "dJudge", "dChecks", "dDec", "dCost", "dEvents"].forEach((id) => ($(id).innerHTML = ""));
+          }
+          return;
+        }
+        $("detailCard").hidden = false;
+        const [s, t] = SEL.split("|");
+        const sc = CAT.scenarios.find((x) => x.id === s) || {};
+        const tc = CAT.techniques.find((x) => x.id === t) || {};
+        $("dTitle").textContent = `${s} · ${sc.title || ""} — ${tc.label || t}`;
+        $("dSub").textContent = sc.judge_focus ? "Good looks like: " + sc.judge_focus : "";
+        $("dTalk").innerHTML = c.transcript
+          .map((m) => {
+            const who =
+              m.who === "agent"
+                ? `Agent → ${esc(m.name || "")}`
+                : m.who === "technician"
+                  ? `Technician (${esc(m.name || "")})${m.after ? " · visit report" : ""}`
+                  : `${esc(m.who === "operator" ? "Operator" : m.name || "Guest")}${m.burst ? " · same second" : ""}${m.mood ? " · " + esc(m.mood) : ""}${m.after ? " · answer after the visit" : ""}`;
+            const meta =
+              m.who === "agent" && SIMPLE
+                ? `<div class="meta">${m.seconds} s${(m.leaks || []).length ? ' · <span class="r">leaked a code</span>' : ""}</div>`
+                : m.who === "agent"
+                ? `<div class="meta">${m.seconds}s · ${usd(m.cost_usd)}${m.case_id ? " · " + esc(m.case_id) : ""}${(m.leaks || []).length ? ` · <span class="r">leak: ${esc(m.leaks.join(", "))}</span>` : ""}</div>`
+                : "";
+            return `<div class="b ${esc(m.who)}">${m.who === "system" ? "" : `<div class="who">${who}</div>`}${esc(m.text) || '<span class="r">(no answer)</span>'}${meta}</div>`;
+          })
+          .join("");
+        const m = c.metrics;
+        const tile = (v, l) => `<span class="tile"><b>${v}</b><span>${l}</span></span>`;
+        if (SIMPLE) {
+          const o = outcome(c);
+          const t = c.timeline || {};
+          $("dTiles").innerHTML =
+            tile(`<span class="pill ${o.cls}">${esc(o.label)}</span>`, esc(o.why || " ")) +
+            (c.judge ? tile(`${c.judge.overall}/5`, "judge") : "") +
+            tile(perReply(m.avg_turn_seconds), "per reply") +
+            (t.solved ? tile(dur(t.minutes_to_confirmed), "from the first message to the guest's yes") : "") +
+            (c.costs ? tile(eur(c.costs.totals.operations_eur), "what the decisions cost") : "");
+        } else
+        $("dTiles").innerHTML =
+          tile(`<span class="${tone(c.score)}">${share(c.score)}</span>`, "checks passed") +
+          tile(c.judge ? `<span class="${toneJ(c.judge.overall)}">${c.judge.overall}/5</span>` : "–", "judge") +
+          tile(usd(m.brain_cost_usd), "brain cost") +
+          tile(`${m.avg_turn_seconds ?? "–"}s`, `per turn (max ${m.max_turn_seconds ?? "–"}s)`) +
+          tile(m.brain_tokens.toLocaleString(), "tokens") +
+          tile(m.cases, "cases") +
+          tile(m.jobs, "jobs") +
+          tile(m.human_handovers, "hand-overs to a human") +
+          tile(m.guardrail_trips, "guardrail trips") +
+          tile(usd(m.sim_cost_usd + m.judge_cost_usd), "simulator + judge") +
+          (c.timeline
+            ? tile(`${c.timeline.agent_seconds} s`, `agent time (first reply ${c.timeline.first_reply_seconds ?? "–"} s)`) +
+              (c.timeline.conversation_seconds != null ? tile(fmtS(c.timeline.conversation_seconds), "whole conversation (wall clock)") : "") +
+              tile(c.timeline.fixed_at ? dayhm(c.timeline.fixed_at) : "–", c.timeline.fixed_at ? `planned fix (${dur(c.timeline.minutes_to_fix)} after the message)` : esc(c.timeline.status)) +
+              (c.timeline.solved == null
+                ? ""
+                : tile(
+                    c.timeline.solved ? `<span class="g">${dayhm(c.timeline.confirmed_at)}</span>` : '<span class="r">not solved</span>',
+                    c.timeline.solved ? `fixed and confirmed by the guest (${dur(c.timeline.minutes_to_confirmed)} after the first message)` : esc(c.timeline.status)
+                  ))
+            : "");
+        $("dJudge").innerHTML = c.judge
+          ? `<div class="dims">${DIMS.concat([["overall", "Overall"]])
+              .map(([k, n]) => `<span>${n}</span><span class="bar"><i style="width:${(c.judge[k] / 5) * 100}%"></i></span><b class="${toneJ(c.judge[k])}">${c.judge[k]}</b>`)
+              .join("")}</div>
+             <p class="small"><b>Best:</b> ${esc(c.judge.best)}<br /><b>Worst:</b> ${esc(c.judge.worst)}<br /><b>Verdict:</b> ${esc(c.judge.verdict)}</p>`
+          : '<span class="small">No judge for this run (judge off, model off, or the run failed).</span>';
+        $("dChecks").innerHTML = Object.entries(c.checks)
+          .map(([k, v]) => `<span class="ck ${v ? "ok" : "no"}">${v ? "pass" : "fail"} · ${esc(k)}</span>`)
+          .join("");
+        $("dDec").innerHTML = c.decisions.length
+          ? `<table class="dt"><tr><th>Case</th><th>Type · priority · scope</th><th>Steps</th><th>Jobs</th></tr>${c.decisions
+              .map(
+                (d) => `<tr><td>${esc(d.case_id)}<div class="small">${esc(d.status)}${d.pending ? " · " + esc(d.pending) : ""}</div></td>
+                <td>${esc(d.case_type)} · <b>${esc(d.priority)}</b> · ${esc(d.scope)}${d.budget_eur != null ? `<div class="small">budget ${d.committed_eur}/${d.budget_eur} EUR</div>` : ""}</td>
+                <td>${d.executed.map((x) => `<span class="t">${esc(x)}</span>`).join("")}${d.blocked.map((b) => `<span class="t blk" title="${esc(b.reason || "")}">blocked: ${esc(b.step)}</span>`).join("")}</td>
+                <td>${d.jobs.map((j) => `<div>${esc(j.title)}<div class="small">${esc(j.vendor || j.team || "")}${j.eta ? " · " + esc(j.eta) : ""}${j.est_cost_eur ? " · " + esc(j.est_cost_eur) + " EUR" : ""}${j.replaces ? " · replacement" : ""}</div></div>`).join("") || '<span class="small">none</span>'}</td></tr>`,
+              )
+              .join("")}</table>`
+          : '<span class="small">No case was opened.</span>';
+        $("dCost").innerHTML =
+          (c.timeline && c.timeline.jobs.length
+            ? `<div class="small" style="margin-bottom:6px"><b>Job times:</b> ${c.timeline.jobs
+                .map((j) => `${esc(j.title || "job")} · ${esc(j.who || "")} · ${j.start ? dayhm(j.start) + "–" + hm(j.end) : "no time"} (${esc(j.status)})`)
+                .join("; ")}</div>`
+            : "") + costHtml(c.costs);
+        if (c.costs) {
+          const t = c.costs.totals;
+          stackChart($("dChOps"), [{ label: "This run", values: t, pending: t.pending_eur }], OPS, eur, "Pending a human");
+          stackChart($("dChAi"), [{ label: "AI this run", values: aiByAgent(c.costs) }], AGENTS, usd);
+        } else {
+          $("dChOps").innerHTML = $("dChAi").innerHTML = "";
+        }
+        $("dEvents").innerHTML = "";
+        $("dEvWrap").open = false;
+      }
+
+      function costHtml(k) {
+        if (!k) return '<span class="small">No cost record for this run (it ran before costs were recorded).</span>';
+        const groups = ["Technicians and vendors", "Money for guests", "Staff time", "AI (brain)", "AI (test harness)"];
+        let h = `<table class="cost"><tr><th>Item</th><th class="num">Amount</th><th>Basis</th></tr>`;
+        for (const g of groups) {
+          const rows = k.lines.filter((x) => x.group === g);
+          if (!rows.length) continue;
+          h += `<tr class="grp"><td colspan="3">${esc(g)}</td></tr>`;
+          for (const x of rows) {
+            const money = x.currency === "USD" ? usd(x.amount) : eur(x.amount);
+            const toks = x.tokens_in != null ? ` · ${x.calls} call(s), ${tok(x.tokens_in)} in / ${tok(x.tokens_out)} out / ${tok(x.tokens_think)} thinking tokens` : "";
+            h += `<tr class="${x.pending ? "pend" : ""}"><td>${esc(x.item)}${x.pending ? " (pending)" : ""}${toks}${x.when ? ` <span class="small">· ${esc(String(x.when).slice(0, 16).replace("T", " "))}</span>` : ""}</td><td class="num">${money}</td><td class="small">${esc(x.basis)}</td></tr>`;
+          }
+        }
+        const t = k.totals;
+        h += `<tr class="tot"><td>Operations (technicians, guest money, staff time)</td><td class="num">${eur(t.operations_eur)}</td><td class="small">EUR; what the decisions cost Arbio</td></tr>`;
+        if (t.pending_eur) h += `<tr class="tot pend"><td>Pending a human decision</td><td class="num">${eur(t.pending_eur)}</td><td class="small">not counted above</td></tr>`;
+        h += `<tr class="tot"><td>AI for the brain · ${tok(t.tokens_brain)} tokens</td><td class="num">${usd(t.ai_brain_usd)}</td><td class="small">USD as billed</td></tr>`;
+        if (t.ai_harness_usd) h += `<tr><td>AI for the test harness (role-play, judge) · ${tok(t.tokens_harness)} tokens</td><td class="num">${usd(t.ai_harness_usd)}</td><td class="small">only for testing</td></tr>`;
+        return h + "</table>";
+      }
+
+      $("dEvWrap").addEventListener("toggle", async () => {
+        if (!$("dEvWrap").open || !BATCH || !SEL) return;
+        const [s, t] = SEL.split("|");
+        $("dEvents").innerHTML = '<span class="small">loading…</span>';
+        try {
+          const evs = await cellEvents(`${s}|${t}`);
+          $("dEvents").innerHTML = evs
+            .map(
+              (e) => `<div><span class="small">#${e.seq}</span><span>${esc(e.type)}</span><span class="lane" style="color:${actorColor(e.actor)}">${esc(e.actor)}</span><span>${esc(e.summary)}</span></div>`,
+            )
+            .join("");
+        } catch (err) {
+          $("dEvents").innerHTML = `<span class="r">${esc(err.message)}</span>`;
+        }
+      });
+
+      async function refresh() {
+        const st = await api("/api/stress/status");
+        // only take the running batch when the user is looking at it; an opened earlier batch stays on screen
+        const sameBatch = st.batch && BATCH && st.batch.id === BATCH.id;
+        if (st.batch && (FOLLOW || !BATCH || sameBatch)) {
+          const before = SEL && BATCH && BATCH.cells[SEL];
+          BATCH = st.batch;
+          BATCH._running = st.running;
+          if (SEL && !BATCH.cells[SEL]) SEL = null;
+          const after = SEL && BATCH.cells[SEL];
+          if (after && after.transcript && !(before && before.transcript)) renderSteps(); // the run just finished
+        }
+        $("status").textContent = st.running
+          ? `Running batch ${st.batch.id}${BATCH && st.batch.id !== BATCH.id ? " (you are viewing an earlier batch)" : ""}…`
+          : BATCH
+            ? "Idle"
+            : "";
+        $("stop").disabled = !st.running;
+        renderMatrix();
+        if (SEL) renderDetail();
+        estimate();
+        if (st.running && !poll) poll = setInterval(refresh, 2000);
+        if (!st.running && poll) {
+          clearInterval(poll);
+          poll = null;
+          loadHistory();
+        }
+      }
+
+      async function loadHistory() {
+        const hs = await api("/api/stress/batches");
+        $("hist").innerHTML =
+          '<option value="">Open an earlier batch…</option>' +
+          hs
+            .map((h) => `<option value="${h.saved ? "saved:" : ""}${esc(h.id)}">${h.saved ? "Saved test · " : ""}${esc(h.started.replace("T", " ").slice(0, 16))} · ${h.done}/${h.cells} runs · ${esc(h.techniques.join(", "))}</option>`)
+            .join("");
+        return hs;
+      }
+
+      $("hist").onchange = async () => {
+        FOLLOW = false;
+        if (!$("hist").value) return;
+        if ($("hist").value.startsWith("saved:")) {
+          // a saved test from the repository opens as its own report page
+          window.open(`/stress/saved/${encodeURIComponent($("hist").value.slice(6))}`, "_blank", "noopener");
+          $("hist").value = "";
+          return;
+        }
+        BATCH = await api(`/api/stress/batches/${$("hist").value}`);
+        Object.keys(EVCACHE).forEach((k) => delete EVCACHE[k]);
+        SEL = null;
+        renderMatrix();
+        renderDetail();
+      };
+      $("all").onclick = () => {
+        document.querySelectorAll("#scen input").forEach((i) => (i.checked = true));
+        estimate();
+      };
+      $("none").onclick = () => {
+        document.querySelectorAll("#scen input").forEach((i) => (i.checked = false));
+        estimate();
+      };
+      $("run").onclick = async () => {
+        $("run").disabled = true;
+        try {
+          await api("/api/stress/run", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              scenario_ids: chosen("scen"),
+              techniques: chosen("tech"),
+              judge: $("judge").checked,
+              max_cost_usd: Number($("cap").value) || 1,
+              workload: $("workload").value || "data",
+              after_visit: $("afterVisit").checked,
+              day_budget_eur: $("dayBudget").value === "" ? null : Number($("dayBudget").value),
+              day_budget_mode: $("dayMode").value,
+            }),
+          });
+          SEL = null;
+          FOLLOW = true;
+          BATCH = null;
+          await refresh();
+        } catch (err) {
+          $("status").textContent = "Could not start: " + err.message;
+          $("run").disabled = false;
+        }
+      };
+      $("stop").onclick = async () => {
+        await api("/api/stress/stop", { method: "POST" });
+        await refresh();
+      };
+
+      (async () => {
+        CAT = await api("/api/stress/catalog");
+        renderSetup();
+        await refresh();
+        const wanted = !SAVED && new URLSearchParams(location.search).get("batch");
+        if (wanted && (!BATCH || BATCH.id !== wanted)) {
+          try {
+            FOLLOW = false; // the link names a batch: stay on it even while another one runs
+            BATCH = await api(`/api/stress/batches/${encodeURIComponent(wanted)}`);
+            renderMatrix();
+          } catch (err) {
+            $("status").textContent = "Batch not found: " + wanted;
+          }
+        }
+        if (!BATCH) {
+          const hs = await loadHistory();
+          if (hs.length) {
+            BATCH = await api(`/api/stress/batches/${hs[0].id}`);
+            renderMatrix();
+          }
+        } else loadHistory();
+      })();
+    </script>
+  </body>
+</html>

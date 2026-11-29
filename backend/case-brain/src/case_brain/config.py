@@ -1,6 +1,7 @@
 """Settings read once from the environment. Secrets never get logged."""
 
 import os
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,6 +15,12 @@ def _web_app_url(value: str) -> str:
     if not url.startswith(("http://", "https://")) or any(c in url for c in "?#\\ "):
         raise ValueError("WEB_APP_URL must be an http(s) URL without query or fragment")
     return url
+
+
+# The stress lab runs each test with its own reasoning profile without touching the live brain: a run sets this
+# for its own asyncio task (models.profile() and Settings.use_llm read it); None means REASONING from the env.
+REASONING_OVERRIDE: ContextVar[str | None] = ContextVar("reasoning_override", default=None)
+REPO_ROOT = Path(__file__).resolve().parents[4]
 
 
 def _flag(name: str, default: str) -> bool:
@@ -53,7 +60,13 @@ class Settings:
 
     @property
     def use_llm(self) -> bool:
-        return bool(self.gemini_api_key) and _flag("USE_LLM", "1") and self.reasoning != "rules"
+        active = REASONING_OVERRIDE.get() or self.reasoning
+        return bool(self.gemini_api_key) and _flag("USE_LLM", "1") and active != "rules"
+
+    @property
+    def stress_dir(self) -> Path:
+        """Where the stress lab keeps its batches (STRESS_DIR, else STATE_DIR/stress)."""
+        return Path(os.environ.get("STRESS_DIR") or self.state_dir / "stress")
 
 
 def load_settings() -> Settings:

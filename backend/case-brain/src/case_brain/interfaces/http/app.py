@@ -35,6 +35,7 @@ from case_brain.interfaces.http.routers import (
     pages,
     photos,
     scenarios,
+    stress,
     system,
     versions,
     voice,
@@ -107,6 +108,7 @@ def create_app() -> FastAPI:
         voice,
         hausmeister,
         intake,
+        stress,
         pages,
     ):
         app.include_router(module.router)

@@ -6,13 +6,17 @@ AGENT_MODELS overrides single agents. Read once at start; change the environment
 
 from functools import cache
 
-from case_brain.config import SETTINGS
+from case_brain.config import REASONING_OVERRIDE, SETTINGS
 from case_brain.domain.reasoning import AGENTS, Profile, default_profile, parse_overrides, profiles, resolve
 
 
-@cache
 def profile() -> Profile:
-    name = SETTINGS.reasoning or default_profile()
+    """The active profile: the stress lab's per-run choice (REASONING_OVERRIDE), else REASONING, else the default."""
+    return _named(REASONING_OVERRIDE.get() or SETTINGS.reasoning or default_profile())
+
+
+@cache
+def _named(name: str) -> Profile:
     known = profiles()
     if name not in known:
         raise ValueError(f"REASONING={name!r} is not a profile; known: {', '.join(known)}")

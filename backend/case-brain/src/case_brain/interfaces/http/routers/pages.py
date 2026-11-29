@@ -1,6 +1,7 @@
 """HTML pages served by the brain."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+from fastapi import Path as Path_
 from fastapi.responses import FileResponse, RedirectResponse
 
 from case_brain.config import SETTINGS
@@ -12,6 +13,23 @@ router = APIRouter()
 @router.get("/")
 def index() -> FileResponse:
     return FileResponse(STATIC / "index.html")
+
+
+@router.get("/stress")
+def stress_page() -> FileResponse:
+    """Stress lab: scenarios against reasoning profiles, with AI guests, technicians and a judge."""
+    return FileResponse(STATIC / "stress.html")
+
+
+@router.get("/stress/saved/{batch_id}")
+def stress_saved(batch_id: str = Path_(pattern=r"^\d{8}-\d{6}-[0-9a-f]{4}$")) -> FileResponse:
+    """A saved stress test from the repository: one self-contained report page, read-only."""
+    from case_brain.application.stress.lab import SAVED
+
+    path = SAVED / f"{batch_id}.html"
+    if not path.exists():
+        raise HTTPException(404, "saved test not found")
+    return FileResponse(path, media_type="text/html")
 
 
 @router.get("/trace")
