@@ -1,0 +1,322 @@
+/* The prompt input and the mic, ported from deindeutschland's SearchInput. Colour and shadow tokens come from the
+   page (--ink, --surface, --shadow-2, --beam-a, --voice-ring and the rest); the landing page defines them. */
+
+/* A subtle CSS-only beam around the field; the listening microphone turns it into a slow pulse. */
+.beamFrame {
+  position: relative;
+  padding: 2px;
+  border-radius: 100px;
+  overflow: hidden;
+  box-shadow: var(--shadow-2);
+  transition:
+    border-radius 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.beamFrame:focus-within {
+  box-shadow: var(--shadow-2-hover);
+}
+
+/* Keyboard focus in the field gets a visible ring, not just a deeper shadow. */
+.beamFrame:has(.textarea:focus-visible) {
+  box-shadow:
+    0 0 0 3px rgba(37, 99, 235, 0.28),
+    var(--shadow-2-hover);
+}
+
+.beamFrame[data-tall] {
+  border-radius: 30px;
+}
+
+.beamFrame::before {
+  content: "";
+  position: absolute;
+  inset: -140%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 250deg,
+    var(--beam-a) 305deg,
+    var(--beam-b) 340deg,
+    transparent 360deg
+  );
+  animation: beamSpin 5.5s linear infinite;
+  pointer-events: none;
+}
+
+.beamFrame[data-voice-live] {
+  animation: voicePulse 1.6s var(--ease) infinite;
+}
+
+@keyframes beamSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes voicePulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 3px var(--voice-ring),
+      var(--shadow-2);
+  }
+  50% {
+    box-shadow:
+      0 0 0 9px var(--voice-ring),
+      var(--shadow-2);
+  }
+}
+
+.search {
+  --line: 28px;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 22px 24px 22px 40px;
+  border: 1px solid transparent;
+  border-radius: 100px;
+  background: var(--surface);
+  transition: border-radius 180ms ease;
+}
+
+.search[data-tall] {
+  border-radius: 28px;
+  align-items: flex-end;
+}
+
+.field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: block;
+  margin-right: 10px;
+  font-size: 20px;
+}
+
+/* Examples swap in the empty field: the one leaving rises and blurs out, the next comes up from below. */
+.examples {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  text-align: left;
+}
+
+.examples span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  color: var(--ink-faint);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  translate: 0 calc(-50% + 14px);
+  filter: blur(6px);
+  transition:
+    opacity 480ms var(--ease),
+    translate 480ms var(--ease),
+    filter 480ms var(--ease);
+}
+
+.examples [data-state="active"] {
+  opacity: 1;
+  translate: 0 -50%;
+  filter: none;
+}
+
+.examples [data-state="out"] {
+  translate: 0 calc(-50% - 14px);
+}
+
+/* Typed text hides the example at once. */
+.field:has(.textarea:not(:placeholder-shown)) .examples {
+  display: none;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.textarea {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 48px;
+  max-height: min(244px, 40svh);
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  line-height: var(--line);
+  text-align: left;
+  resize: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  scrollbar-width: none;
+  outline: none;
+}
+
+.textarea::-webkit-scrollbar {
+  display: none;
+}
+
+.textarea::placeholder {
+  color: var(--ink-faint);
+}
+
+.textarea:placeholder-shown {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mic,
+.searchClear,
+.send {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+}
+
+.mic {
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  color: #3c4a5e;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 160ms ease-out;
+}
+
+.mic[data-state="listening"] {
+  background: var(--accent);
+  color: #ffffff;
+  animation: micPulse 1.2s ease-in-out infinite;
+}
+
+.mic[aria-disabled="true"] {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+@keyframes micPulse {
+  50% {
+    box-shadow: 0 0 0 6px var(--voice-ring);
+  }
+}
+
+.searchClear {
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  color: var(--ink-muted);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 160ms ease-out;
+}
+
+.mic:not([aria-disabled="true"]):active,
+.searchClear:active {
+  transform: scale(0.95);
+}
+
+.send {
+  width: 48px;
+  height: 48px;
+  background: var(--blue);
+  color: #ffffff;
+  transition:
+    background-color 150ms ease,
+    transform 420ms var(--spring);
+}
+
+.send:active {
+  transform: scale(0.95);
+  transition-duration: 150ms, 110ms;
+  transition-timing-function: ease, ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .send:hover {
+    background: var(--blue-hover);
+  }
+
+  .searchClear:hover,
+  .mic:not([aria-disabled="true"], [data-state="listening"]):hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+}
+
+@media (max-width: 760px) {
+  .search {
+    --line: 24px;
+    gap: 4px;
+    padding: 12px 12px 12px 22px;
+  }
+
+  .search[data-tall] {
+    border-radius: 24px;
+  }
+
+  .beamFrame[data-tall] {
+    border-radius: 26px;
+  }
+
+  .field {
+    font-size: 16px;
+    margin-right: 4px;
+  }
+
+  .textarea {
+    min-height: 44px;
+    max-height: min(212px, 40svh);
+  }
+
+  .send {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beamFrame,
+  .beamFrame::before,
+  .beamFrame[data-voice-live],
+  .mic[data-state="listening"] {
+    animation: none;
+  }
+
+  .beamFrame,
+  .search,
+  .send,
+  .mic,
+  .searchClear,
+  .examples span {
+    transition: none;
+  }
+}
