@@ -55,8 +55,8 @@ export function Chat({
   const logRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const chatting = turns.length > 0;
-  // With parts marked, the empty field keeps an example on screen, so the marks can go out with it.
-  const rotating = !chatting || marks.length > 0;
+  // Examples swap in the empty field only before the chat starts and while nothing is marked.
+  const rotating = !chatting && marks.length === 0;
   const exampleIndex = useExampleIndex(EXAMPLES.length, rotating && draft === "");
 
   useLayoutEffect(() => {
@@ -158,7 +158,10 @@ export function Chat({
           onSubmit={onSend}
           examples={EXAMPLES}
           exampleIndex={exampleIndex}
-          placeholder={rotating ? undefined : "Add a detail"}
+          placeholder={
+            rotating ? undefined : marks.length > 0 ? "Add a detail (optional)" : "Add a detail"
+          }
+          allowEmptySubmit={marks.length > 0}
         />
       </div>
     </section>

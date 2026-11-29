@@ -279,7 +279,7 @@ export function BuildingStage({ children, reported, chatting }: BuildingStagePro
               </>
             )}
           </div>
-          <a className={styles.appLink} href="/">
+          <a className={styles.appLink} href="/app">
             Open the app
           </a>
         </Panel>

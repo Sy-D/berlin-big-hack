@@ -74,8 +74,10 @@ function startupAssets(route: (typeof routes)[number], routeOnly: boolean) {
     for (const dependency of chunk.imports) visit(dependency);
     for (const dependency of chunk.dynamicImports) {
       if (dependency === "src/chart.tsx") continue;
-      // The prototype 3D scenes load after the page is up, behind a still or an empty stage.
-      if (/^src\/proto\/.+\/scene\.ts$/.test(dependency)) continue;
+      // Owner decision (PR #59, see docs/gates.md): the landing page loads its 3D scene at once when WebGL 2 is
+      // available and shows a still otherwise. Skipping this one module also skips the chunks only it pulls in
+      // (three.js with GLTFLoader, the demo building layout). No other scene is exempt.
+      if (dependency === "src/proto/landing-split/scene.ts") continue;
       if (routeChunks.has(dependency) && (routeOnly || dependency !== component)) continue;
       if ((routeOnly || !route.fixtures) && dependency === "../../packages/shared/src/fixtures.ts")
         continue;

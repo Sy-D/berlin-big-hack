@@ -1,12 +1,23 @@
 import { z } from "zod";
-import { type Mark, markSchema, type Part, partLabel, RISER_UNIT_IDS, unitList } from "./parts";
+import {
+  MAX_MARKS,
+  type Mark,
+  markSchema,
+  type Part,
+  partLabel,
+  RISER_UNIT_IDS,
+  unitList,
+} from "./parts";
 
 // Demo triage for the split view. The guest's words and the parts they marked arrive as one request; Spare Key groups
 // the marks into tickets from fixed playbooks. Names, times and the earlier report are demo data.
 
+/** The field's limit; dictation and code paths that skip `maxLength` are cut to it before sending. */
+export const MAX_TEXT = 500;
+
 export const chatRequestSchema = z.object({
-  text: z.string().trim().max(500),
-  marks: z.array(markSchema).max(24).readonly(),
+  text: z.string().trim().max(MAX_TEXT),
+  marks: z.array(markSchema).max(MAX_MARKS).readonly(),
 });
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
 
@@ -23,12 +34,14 @@ export const EARLIER_REPORT = { unitId: "7", minutesAgo: 40 } as const;
 
 type Topic = "hotWater" | "access" | "wifi" | "heating" | "leak" | "unknown";
 
+// The first topic with a matching word wins. Hot water comes last: "cold" and "shower" also turn up in heating and
+// leak reports ("The radiator is cold", "The shower is leaking").
 const TOPIC_WORDS: readonly (readonly [Topic, readonly string[]])[] = [
-  ["hotWater", ["hot water", "shower", "cold", "boiler", "riser", "warm"]],
   ["access", ["key", "door", "lock", "code", "entry", "get in"]],
   ["wifi", ["wi-fi", "wifi", "internet", "router"]],
   ["heating", ["heating", "radiator", "heater", "freezing"]],
   ["leak", ["leak", "drip", "sink", "flood", "water on the floor"]],
+  ["hotWater", ["hot water", "shower", "cold", "boiler", "riser", "warm"]],
 ];
 
 /** Where a report that marks nothing most likely points in the demo building. */
@@ -128,7 +141,7 @@ function riserTicket(marks: readonly Mark[]): Ticket {
   const unitIds = unique([...markedUnits, EARLIER_REPORT.unitId]);
   const summary = joinsEarlier
     ? `${labels(marks)} ${marks.length === 1 ? "sits" : "sit"} on the hot-water line that also serves Unit ${EARLIER_REPORT.unitId}, where the guest reported a cold shower ${EARLIER_REPORT.minutesAgo} minutes ago. Both reports go on one ticket.`
-    : `${labels(marks)} sit on one hot-water line, so the reports share one ticket.`;
+    : `${labels(marks)} ${marks.length === 1 ? "sits" : "sit"} on one hot-water line, so the reports share one ticket.`;
   return {
     id: "riser",
     title: `One ticket for ${unitList(unitIds)}`,

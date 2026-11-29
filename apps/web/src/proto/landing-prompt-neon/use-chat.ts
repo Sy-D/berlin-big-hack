@@ -33,10 +33,6 @@ export interface Chat {
   remove(id: number): void;
 }
 
-// Zod's object parser probes `new Function` once; the production CSP (no 'unsafe-eval') reports that probe as a
-// violation even though zod catches it. Jitless parsing skips the probe.
-z.config({ jitless: true });
-
 // The stored list is parsed at the boundary: anything that is not a thread list counts as no history.
 const storedThreads = z.array(
   z.object({

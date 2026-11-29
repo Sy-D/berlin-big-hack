@@ -2,6 +2,9 @@ import { Mic as MicIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import styles from "./landing.module.css";
 
+/** The field's maxLength (prompt-input.tsx). */
+const MAX_FIELD_LENGTH = 500;
+
 // Ported from deindeutschland src/components/Mic.tsx, with the plain Web Speech API instead of Chrome's on-device
 // gating, and a disabled button with a reason where the browser cannot transcribe.
 interface SpeechRecognitionEvents {
@@ -95,7 +98,8 @@ export function Mic({ value, onText, onListeningChange }: MicProps) {
       const heard = Array.from(event.results, (result) => result[0]?.transcript ?? "")
         .join("")
         .trim();
-      onText(base && heard ? `${base} ${heard}` : base || heard);
+      // Dictation skips the field's maxLength, so the text is cut to it here.
+      onText((base && heard ? `${base} ${heard}` : base || heard).slice(0, MAX_FIELD_LENGTH));
     });
     recognition.addEventListener("end", () => finish("ready"));
     recognition.addEventListener("error", (event) => {

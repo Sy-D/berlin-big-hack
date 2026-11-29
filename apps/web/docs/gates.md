@@ -14,6 +14,23 @@ With `'unsafe-inline'` temporarily added to both `script-src` and `style-src`, `
 
 The follow-up run also confirmed that the environment check rejected the private canary, the inline stylesheet tripped the CSP fixture, and removing the overview image alt attribute triggered axe's `image-alt` rule. Each control exited 1. Temporary single-quoted `rel='preload'` links to oversized assets caused `bun run budget` to exit 1 for both types. The script preload raised the overview cold JavaScript to 232,377 Brotli bytes, and the style preload raised its first-view CSS to 170,834 Brotli bytes.
 
+## Landing scene budget exemption
+
+Owner decision on PR #59 (2026-11-29): the landing page at `/` loads its 3D scene at once when WebGL 2 is available
+and shows a still otherwise. The building is the point of the page, so it does not wait for a tap. `scripts/budget.ts`
+skips exactly one module, `src/proto/landing-split/scene.ts`. Skipping it also skips the chunks only it pulls in
+(three.js with GLTFLoader, the demo building layout), whose file names carry build hashes. No pattern exempts other
+scene files.
+
+| Route                        | Exemption                | Route JS (Brotli bytes) | Cold JS (Brotli bytes) | Budget |
+| ---------------------------- | ------------------------ | ----------------------- | ---------------------- | ------ |
+| `/`                          | none                     | 161,659 / 50,000        | 235,443 / 150,000      | exit 1 |
+| `/`                          | landing scene            | 33,466 / 50,000         | 107,250 / 150,000      | passes |
+| `/proto/landing-prompt-neon` | landing scene (no other) | 170,628 / 50,000        | 244,412 / 150,000      | exit 1 |
+
+The neon prototype route loads its own scene (`src/proto/landing-prompt-neon/building/scene.ts`) and is over budget
+until the owner decides whether to exempt that path too or keep the route out of `main`.
+
 ## React Aria under the CSP
 
 The UI components come from shadcn/ui on React Aria Components. The policy blocks `<style>` elements except one hashed stylesheet (`style-src-elem`) and blocks every `style` attribute in markup (`style-src-attr 'none'`). React's `style` prop and React Aria's `element.style` writes go through the CSSOM, which the policy allows.

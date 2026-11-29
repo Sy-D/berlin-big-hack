@@ -1,16 +1,44 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test as base } from "@playwright/test";
 import { csp } from "../scripts/serve";
 
+declare global {
+  interface Window {
+    reportCspViolation?: (directive: string) => void;
+  }
+}
+
 // The built app is served with the production CSP from infra/gcp-vm/host/Caddyfile (scripts/serve.ts).
-function watchConsole(page: Page) {
+async function watchConsole(page: Page) {
   const problems: string[] = [];
   page.on("console", (message) => {
     if (message.text().includes("Content Security Policy")) problems.push(message.text());
   });
   page.on("pageerror", (error) => problems.push(error.message));
+  // A violation the page catches (zod's `new Function` probe) logs no CSP text, so the page reports every one itself,
+  // as in scaffold.pw.ts.
+  await page.exposeBinding("reportCspViolation", (_source, directive: string) => {
+    problems.push(`CSP violation: ${directive}`);
+  });
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (event) => {
+      window.reportCspViolation?.(event.violatedDirective);
+    });
+  });
   return problems;
 }
+
+// Every test fails on a CSP message, a CSP violation or a page error.
+const test = base.extend<{ cleanConsole: void }>({
+  cleanConsole: [
+    async ({ page }, use) => {
+      const problems = await watchConsole(page);
+      await use();
+      expect(problems).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
 
 for (const viewport of [
   { width: 1280, height: 720 },
@@ -19,7 +47,6 @@ for (const viewport of [
   test(`a riser marked from the list travels with the message at ${viewport.width}x${viewport.height}`, async ({
     page,
   }) => {
-    const problems = watchConsole(page);
     await page.setViewportSize(viewport);
     await page.goto("/");
 
@@ -61,12 +88,10 @@ for (const viewport of [
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow).toBe(0);
-    expect(problems).toEqual([]);
   });
 }
 
 test("a chip removed from the field clears the mark in the list", async ({ page }) => {
-  const problems = watchConsole(page);
   await page.goto("/");
   await page.getByRole("radio", { name: "Needs attention" }).check();
   const keyBox = page.getByRole("button", { name: "Key box of Unit 4", exact: true });
@@ -77,7 +102,6 @@ test("a chip removed from the field clears the mark in the list", async ({ page 
   await page.getByRole("button", { name: "Remove Key box of Unit 4" }).click();
   await expect(keyBox).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("list", { name: "Parts sent with your message" })).toHaveCount(0);
-  expect(problems).toEqual([]);
 });
 
 test("the landing page is served at / with the production CSP, and the prototype address forwards there", async ({
@@ -124,7 +148,6 @@ for (const [text, ticket] of [
   ["Something smells odd in here", "A host checks in"],
 ] as const) {
   test(`a message with nothing marked still gets a ticket: ${ticket}`, async ({ page }) => {
-    const problems = watchConsole(page);
     await page.goto("/");
     await page.getByLabel("Describe the apartment problem").fill(text);
     await page.getByRole("button", { name: "Send problem" }).click();
@@ -132,14 +155,12 @@ for (const [text, ticket] of [
     await expect(reply).toContainText(ticket);
     await expect(reply).toContainText("mark the part in the building");
     await expect(reply).not.toContainText("Show me where it is first");
-    expect(problems).toEqual([]);
   });
 }
 
 test("an example pill is triaged from its words; the chat closes into earlier reports and opens again", async ({
   page,
 }) => {
-  const problems = watchConsole(page);
   await page.goto("/");
   await page.getByRole("button", { name: "No hot water in the shower" }).click();
   await expect(page.getByTestId("thinking")).toBeVisible();
@@ -155,9 +176,12 @@ test("an example pill is triaged from its words; the chat closes into earlier re
   await page.getByRole("button", { name: "Close the chat" }).click();
   await expect(page.getByTestId("reply")).toHaveCount(0);
   // The earlier chat is listed with its time under the pills.
-  await page.getByRole("button", { name: /^No hot water in the shower \d{2}:\d{2}$/ }).click();
+  const earlier = page.getByRole("button", { name: /^No hot water in the shower \d{2}:\d{2}$/ });
+  await earlier.click();
   await expect(page.getByTestId("reply")).toBeVisible();
-  expect(problems).toEqual([]);
+  // Closing the reopened chat replaces its entry in the list instead of adding a second one.
+  await page.getByRole("button", { name: "Close the chat" }).click();
+  await expect(earlier).toHaveCount(1);
 });
 
 test("another apartment from the picker lists its own parts", async ({ page }) => {
@@ -185,4 +209,45 @@ test("the model takes clicks: the first opens an apartment, the next marks insid
   await expect(page.getByRole("list", { name: "Parts sent with your message" })).toContainText(
     `Unit ${unitId}`,
   );
+});
+
+test("marks go out with an empty field, by Enter and by Send", async ({ page }) => {
+  await page.goto("/");
+  const picker = page.getByRole("combobox", { name: "Apartment" });
+  const field = page.getByLabel("Describe the apartment problem");
+  await picker.selectOption("5");
+  await page.getByRole("button", { name: "Unit 5", exact: true }).click();
+  await expect(field).toHaveAttribute("placeholder", "Add a detail (optional)");
+  await field.press("Enter");
+  await expect(page.getByTestId("reply").last()).toContainText("A closer look at Unit 5");
+
+  await page.getByRole("button", { name: "Unit 5", exact: true }).click();
+  await page.getByRole("button", { name: "Send problem" }).click();
+  await expect(page.getByTestId("reply")).toHaveCount(2);
+  await expect(page.getByTestId("reply").last()).toContainText("A closer look at Unit 5");
+  const sent = page.getByTestId("sent-message").last();
+  await expect(sent.locator("p")).toHaveCount(0);
+  await expect(sent.getByRole("list", { name: "Marked parts" })).toContainText("Unit 5");
+});
+
+test("every part marked at once is sent and answered", async ({ page }) => {
+  await page.goto("/");
+  const picker = page.getByRole("combobox", { name: "Apartment" });
+  let marked = 0;
+  for (const unitId of ["1", "2", "3", "4", "5", "6", "7", "8", "9"]) {
+    await picker.selectOption(unitId);
+    const toggles = page.getByRole("list", { name: `Parts of Unit ${unitId}` }).getByRole("button");
+    for (const toggle of await toggles.all()) {
+      await toggle.click();
+      marked += 1;
+    }
+  }
+  await expect(
+    page.getByRole("list", { name: "Parts sent with your message" }).getByRole("listitem"),
+  ).toHaveCount(marked);
+  await page.getByRole("button", { name: "Send problem" }).click();
+  await expect(page.getByTestId("reply")).toContainText(
+    "tickets for Units 1, 2, 3, 4, 5, 6, 7, 8 and 9",
+  );
+  await expect(page.getByRole("list", { name: "Parts sent with your message" })).toHaveCount(0);
 });

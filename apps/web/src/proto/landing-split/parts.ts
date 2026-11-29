@@ -61,6 +61,9 @@ export function partsOfUnit(unitId: string): Part[] {
   );
 }
 
+/** Every part a guest can mark, so a message never carries more marks than the building has parts. */
+export const MAX_MARKS = UNIT_IDS.flatMap((unitId) => partsOfUnit(unitId)).length;
+
 /** "Unit 4", "Units 4 and 7", "Units 1, 4 and 7". */
 export function unitList(unitIds: readonly string[]) {
   const sorted = unitIds.toSorted((a, b) => Number(a) - Number(b));

@@ -27,7 +27,7 @@ the glows switch without easing. Without WebGL 2 a still stands in and the list 
 | `page.tsx`        | The marks, the chat turns and the lit units. Taps on the model go through here.              |
 | `model-panel.tsx` | Canvas, unit labels, apartment picker, mark status and the list of toggle buttons.           |
 | `scene.ts`        | The three.js scene, loaded as its own chunk: pick targets, glows, halos, camera per unit.    |
-| `chat.tsx`        | A plain chat: log, field with removable chips, thinking orb, ticket cards.                   |
+| `chat.tsx`        | The chat: removable chips over the owner's prompt input, example pills, ticket cards.        |
 | `parts.ts`        | The parts a guest can mark, their names ("Riser in Unit 4") and the request schema (zod).    |
 | `reply.ts`        | Demo triage: marks to tickets from fixed playbooks. Covered by `reply.test.ts` (`bun test`). |
 
@@ -35,8 +35,14 @@ The building layout and the demo building come read-only from `../landing-prompt
 owner's ported pieces from `../landing-prompt-neon/`: `PromptInput` with speech to text and swapping examples,
 `useExampleIndex`, `ChatTools` (close and full screen), `ChatHistory` and the card styles in `chat.module.css`.
 `useChat` and `ChatLog` stay unused: they carry text-only reports and the neon triage plans, and this page sends marks
-with every message. Ended chats stay in the earlier-reports list for the page view.
+with every message. With parts marked, the field sends even when it is empty (`allowEmptySubmit`), and its
+placeholder reads "Add a detail (optional)". A message carries at most one mark per markable part and 500 characters;
+dictated text is cut to that length, and a request that still fails the schema keeps the draft and the chips. Ended
+chats stay in the earlier-reports list for the page view, once each.
 
 Everything follows the production CSP (`infra/gcp-vm/host/Caddyfile`): no inline styles and no blob or data URLs.
 Labels and the cursor move through CSSOM. `e2e/landing-split.pw.ts` serves the built app with that CSP, marks the riser
-from the list, sends a message, triages text-only messages, runs axe, and fails on any CSP message or page error.
+from the list, sends a message, triages text-only messages, runs axe, and fails on any CSP console message, any
+`securitypolicyviolation` event or page error. Zod runs jitless (`src/zod-config.ts`, imported first in `main.tsx`), so
+its `new Function` probe never reaches the CSP. The budget exempts this page's scene module by name; see
+`apps/web/docs/gates.md`.

@@ -36,6 +36,8 @@ interface PromptInputProps {
   readonly exampleIndex: number;
   /** A static placeholder instead of the examples (in the chat). */
   readonly placeholder?: string | undefined;
+  /** Enter and Send submit an empty field as "", for pages that send more than text (marked parts). */
+  readonly allowEmptySubmit?: boolean | undefined;
 }
 
 export function PromptInput({
@@ -46,6 +48,7 @@ export function PromptInput({
   examples,
   exampleIndex: index,
   placeholder,
+  allowEmptySubmit = false,
 }: PromptInputProps) {
   const field = inputRef;
   const [tall, setTall] = useState(false);
@@ -71,7 +74,7 @@ export function PromptInput({
       return;
     }
     event.preventDefault();
-    if (value.trim()) {
+    if (value.trim() || allowEmptySubmit) {
       event.currentTarget.form?.requestSubmit();
     }
   }
@@ -80,7 +83,7 @@ export function PromptInput({
     event.preventDefault();
     // Sending the empty field sends the example on screen, as deindeutschland does.
     const text = value.trim() || (rotating ? (examples[index] ?? "") : "");
-    if (text) {
+    if (text || allowEmptySubmit) {
       onSubmit(text);
     }
   }

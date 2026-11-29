@@ -2,12 +2,27 @@ import { expect, type Page, test } from "@playwright/test";
 import { csp } from "../scripts/serve";
 
 // The built app is served with the production CSP from infra/gcp-vm/host/Caddyfile (scripts/serve.ts).
-function collectCspMessages(page: Page): string[] {
+declare global {
+  interface Window {
+    reportCspViolation?: (directive: string) => void;
+  }
+}
+
+async function collectCspMessages(page: Page): Promise<string[]> {
   const messages: string[] = [];
   page.on("console", (message) => {
     if (message.text().includes("Content Security Policy")) {
       messages.push(message.text());
     }
+  });
+  // A violation the page catches (zod's `new Function` probe) logs no CSP text, so the page reports every one itself.
+  await page.exposeBinding("reportCspViolation", (_source, directive: string) => {
+    messages.push(`CSP violation: ${directive}`);
+  });
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (event) => {
+      window.reportCspViolation?.(event.violatedDirective);
+    });
   });
   return messages;
 }
@@ -83,7 +98,7 @@ test("the hero's apartment fades out on scroll; with reduced motion it cuts at o
 test("a report turns the search into a chat: orb, then the triage card, under the production CSP", async ({
   page,
 }) => {
-  const cspMessages = collectCspMessages(page);
+  const cspMessages = await collectCspMessages(page);
   await page.goto("/proto/landing-prompt-neon");
   const heading = page.getByRole("heading", { level: 1 });
 
@@ -152,7 +167,7 @@ test("a report turns the search into a chat: orb, then the triage card, under th
 test("the building story: 3D scene loads, the key-box demo counts down, the guest confirms", async ({
   page,
 }) => {
-  const cspMessages = collectCspMessages(page);
+  const cspMessages = await collectCspMessages(page);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/proto/landing-prompt-neon");
@@ -182,7 +197,7 @@ test("the building story: 3D scene loads, the key-box demo counts down, the gues
   await page.getByRole("button", { name: "Ask again" }).click();
   await page.getByRole("button", { name: "Yes", exact: true }).click();
   await expect(page.getByText("Fixed and confirmed")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Open the app" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "Open the app" })).toHaveAttribute("href", "/app");
 
   expect(errors).toEqual([]);
   expect(cspMessages).toEqual([]);
@@ -200,7 +215,7 @@ test("phones get stills instead of the 3D scene", async ({ page }) => {
 test("the mic is disabled with a reason when the browser has no speech recognition", async ({
   page,
 }) => {
-  const cspMessages = collectCspMessages(page);
+  const cspMessages = await collectCspMessages(page);
   await page.addInitScript(() => {
     Reflect.deleteProperty(window, "SpeechRecognition");
     Reflect.deleteProperty(window, "webkitSpeechRecognition");

@@ -4,7 +4,7 @@ import type { ChatThread } from "../landing-prompt-neon/use-chat";
 import { Chat, type Turn } from "./chat";
 import { ModelPanel } from "./model-panel";
 import { type Mark, type MarkStatus, type Part, partKey, partLabel, toggleMark } from "./parts";
-import { type ChatRequest, planReply, type Reply } from "./reply";
+import { type ChatRequest, chatRequestSchema, MAX_TEXT, planReply, type Reply } from "./reply";
 import styles from "./landing.module.css";
 
 // A short pause so the guest sees Spare Key working before the tickets land.
@@ -83,7 +83,11 @@ export function LandingSplitPage() {
   }
 
   function send(text: string) {
-    const request = { text: text.trim(), marks };
+    // Dictated text skips the field's maxLength, so it is cut here. A request that still fails the schema keeps the
+    // draft and the chips, so nothing the guest wrote or marked is lost.
+    const parsed = chatRequestSchema.safeParse({ text: text.trim().slice(0, MAX_TEXT), marks });
+    if (!parsed.success) return;
+    const request = parsed.data;
     const id = nextId.current++;
     clearTimeout(timer.current);
     // A message sent while the last one is still being read answers that one at once.
@@ -136,8 +140,9 @@ export function LandingSplitPage() {
     if (!entry) return;
     clearTimeout(timer.current);
     setTurns(
-      entry.requests.map((request) => ({
-        id: nextId.current++,
+      // The first turn keeps the thread's id, so closing the reopened chat replaces its entry in the list.
+      entry.requests.map((request, index) => ({
+        id: index === 0 ? entry.thread.id : nextId.current++,
         request,
         reply: planReply(request),
       })),

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { partLabel, partsOfUnit, toggleMark, unitList } from "./parts";
+import { MAX_MARKS, partLabel, partsOfUnit, toggleMark, UNIT_IDS, unitList } from "./parts";
 import { planReply } from "./reply";
 
 test("unit lists read as plain English", () => {
@@ -104,4 +104,32 @@ test("marks for units outside the building are rejected at the boundary", () => 
   expect(() =>
     planReply({ text: "", marks: [{ part: { kind: "unit", unitId: "12" }, status: "broken" }] }),
   ).toThrow();
+});
+
+test("every markable part marked at once still gets a reply", () => {
+  const marks = UNIT_IDS.flatMap((unitId) =>
+    partsOfUnit(unitId).map((part) => ({ part, status: "broken" as const })),
+  );
+  expect(marks).toHaveLength(MAX_MARKS);
+  const reply = planReply({ text: "", marks });
+  expect(reply.litUnitIds).toEqual(UNIT_IDS);
+});
+
+test("leaks and cold radiators are not read as a hot-water fault", () => {
+  expect(planReply({ text: "The shower is leaking", marks: [] }).tickets[0]?.title).toBe(
+    "Plumbing in Unit 6",
+  );
+  expect(planReply({ text: "The radiator is cold", marks: [] }).tickets[0]?.title).toBe(
+    "Heating in Unit 8",
+  );
+});
+
+test("one riser mark in Unit 7 reads as one part", () => {
+  const reply = planReply({
+    text: "",
+    marks: [{ part: { kind: "riser", unitId: "7" }, status: "broken" }],
+  });
+  expect(reply.tickets[0]?.summary).toBe(
+    "Riser in Unit 7 sits on one hot-water line, so the reports share one ticket.",
+  );
 });
