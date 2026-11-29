@@ -38,6 +38,9 @@ import type { LitUnit, UnitRole } from "./reply";
 
 export type GlowStatus = MarkStatus | "in_progress" | "done";
 
+/** The unit other pages show in close-up: on the top floor, so no floor above has to step aside. */
+export const closeUpUnitId = demoLayout.units.at(-1)?.unitId ?? null;
+
 export interface SceneMark {
   readonly part: Part;
   readonly status: GlowStatus;

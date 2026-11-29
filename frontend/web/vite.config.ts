@@ -37,9 +37,9 @@ const renderer = z.enum(["redact", "react-dom"]).default("redact").parse(process
 
 // Public variables come from the repository's root .env (see .env.example), like the API's.
 const envDir = "../..";
-// The Poppy staff app (backend/sparekey-api) on its own origin; the landing "Log in" link opens its login. Unset or
-// empty hides the link. HTTPS, or HTTP on localhost for development; a bad value fails the build.
-const poppyUrl = z
+// External staff links (Poppy and the case-brain dashboard) on their own origins. HTTPS, or HTTP on localhost for
+// development; a bad value fails the build.
+const publicOriginUrl = z
   .union([
     z.literal(""),
     z.url({ protocol: /^https$/ }),
@@ -47,42 +47,48 @@ const poppyUrl = z
   ])
   .optional();
 
-const config = {
-  envDir,
-  envPrefix: "VITE_PUBLIC_",
-  define: { webRenderer: JSON.stringify(renderer) },
-  resolve: { tsconfigPaths: true },
-  plugins: [
-    stripSonnerStyleInjection(),
-    tanstackRouter({
-      target: "react",
-      autoCodeSplitting: true,
-      quoteStyle: "double",
-      semicolons: true,
-    }),
-    tailwindcss(),
-    react(),
-    babel({ presets: [reactCompilerPreset()] }),
-    renderer === "redact" && redact(),
-  ],
-  server: {
-    proxy: {
-      ...Object.fromEntries(
-        apiRoutes.map((route) => [
-          route,
-          { target: apiTarget, ws: true, headers: apiOrigin ? { origin: apiOrigin } : {} },
-        ]),
-      ),
-      "/brain": {
-        target: brainTarget,
-        rewrite: (path: string) => path.replace(/^\/brain/, ""),
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, envDir, "VITE_PUBLIC_");
+  publicOriginUrl.parse(env.VITE_PUBLIC_POPPY_URL);
+  publicOriginUrl.parse(env.VITE_PUBLIC_BRAIN_DASHBOARD_URL);
+  const resolvedApiOrigin = apiOrigin ?? loadEnv(mode, envDir, "").AUTH_ORIGIN;
+
+  return {
+    envDir,
+    envPrefix: "VITE_PUBLIC_",
+    define: { webRenderer: JSON.stringify(renderer) },
+    resolve: { tsconfigPaths: true },
+    plugins: [
+      stripSonnerStyleInjection(),
+      tanstackRouter({
+        target: "react",
+        autoCodeSplitting: true,
+        quoteStyle: "double",
+        semicolons: true,
+      }),
+      tailwindcss(),
+      react(),
+      babel({ presets: [reactCompilerPreset()] }),
+      renderer === "redact" && redact(),
+    ],
+    server: {
+      proxy: {
+        ...Object.fromEntries(
+          apiRoutes.map((route) => [
+            route,
+            {
+              target: apiTarget,
+              ws: true,
+              headers: resolvedApiOrigin ? { origin: resolvedApiOrigin } : {},
+            },
+          ]),
+        ),
+        "/brain": {
+          target: brainTarget,
+          rewrite: (path: string) => path.replace(/^\/brain/, ""),
+        },
       },
     },
-  },
-  build: { manifest: true },
-} satisfies UserConfig;
-
-export default defineConfig(({ mode }) => {
-  poppyUrl.parse(loadEnv(mode, envDir, "VITE_PUBLIC_").VITE_PUBLIC_POPPY_URL);
-  return config;
+    build: { manifest: true },
+  } satisfies UserConfig;
 });

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { staffAuth } from "@/auth/api";
 import { CaretakerRightPanel, type RightPanelTab } from "@/caretaker/tickets-panel";
 import type { ChatThread } from "@/components/chat/chat-panel";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { depth, explore, type ExploreEvent, initialState } from "@/explore/levels";
 import { buildingOf } from "@/explore/places";
 import { Chat, type Turn } from "./chat";
@@ -47,8 +49,15 @@ function litBy(turns: readonly Turn[]): Lit {
 
 /** Split view: the building on one side, the chat or caretaker tickets on the other. */
 export function LandingSplitPage() {
-  const search = useSearch({ from: "/" });
-  const navigate = useNavigate({ from: "/" });
+  const search = useSearch({ from: "/ops" });
+  const navigate = useNavigate({ from: "/ops" });
+  const [loggingOut, setLoggingOut] = useState(false);
+  const poppyOrigin = (import.meta.env.VITE_PUBLIC_POPPY_URL || "http://localhost:3100").replace(
+    /\/+$/,
+    "",
+  );
+  const poppyStaffUrl = `${poppyOrigin}/sparekey-staff.html`;
+  const dashboardUrl = import.meta.env.VITE_PUBLIC_BRAIN_DASHBOARD_URL || "http://localhost:8000/";
   const panel: RightPanelTab = search.panel ?? "chat";
   const setPanel = useCallback(
     (next: RightPanelTab) => {
@@ -196,7 +205,26 @@ export function LandingSplitPage() {
         <Link className={styles.barLink} to="/proto/explore">
           Explore
         </Link>
-        <div className={styles.account} data-slot="account" />
+        <a className={styles.barLink} href={poppyStaffUrl}>
+          Poppy
+        </a>
+        <a className={styles.barLink} href={dashboardUrl}>
+          Dashboard
+        </a>
+        <div className={styles.account} data-slot="account">
+          <button
+            type="button"
+            disabled={loggingOut}
+            className={buttonVariants({ variant: "outline", size: "lg" })}
+            onClick={async () => {
+              setLoggingOut(true);
+              await staffAuth.logout();
+              void navigate({ to: "/", replace: true });
+            }}
+          >
+            {loggingOut ? "Logging out…" : "Log out"}
+          </button>
+        </div>
       </header>
       <main>
         <div className={styles.split}>

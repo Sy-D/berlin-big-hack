@@ -1,6 +1,9 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { staffAuth } from "@/auth/api";
+import { safeRedirect } from "@/auth/redirect";
+import { SignInDialog } from "@/auth/sign-in-dialog";
 import { ChatHistory, ChatTools } from "@/components/chat/chat-panel";
 import { PromptInput, useExampleIndex } from "@/components/chat/prompt-input";
 import { RollingNumber } from "@/components/motion/rolling-number";
@@ -32,6 +35,8 @@ const FACTS: readonly Fact[] = [
  * answers stack above the field. Scrolling on fades the apartment out and continues into the building story.
  */
 export function GuestPage() {
+  const search = useSearch({ from: "/" });
+  const navigate = useNavigate({ from: "/" });
   const chat = useChat();
   const [draft, setDraft] = useState("");
   const [full, setFull] = useState(false);
@@ -113,6 +118,21 @@ export function GuestPage() {
         <Link to="/" className={styles.brand}>
           SpareKey
         </Link>
+        <div className={styles.account}>
+          <SignInDialog
+            auth={staffAuth}
+            defaultOpen={Boolean(search.login)}
+            onOpenChange={(open) => {
+              if (!open && search.login) {
+                void navigate({ to: "/", search: {}, replace: true });
+              }
+            }}
+            onDone={() => {
+              const target = safeRedirect(search.redirect, window.location.origin);
+              void navigate({ href: target, replace: true });
+            }}
+          />
+        </div>
       </header>
 
       <main>
