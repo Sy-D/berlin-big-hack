@@ -5,8 +5,25 @@ import styles from "./landing.module.css";
 
 // Ported from deindeutschland src/components/SearchInput.tsx: a pill with a one-row textarea that grows with its text,
 // a mic, a quiet clear button and a round send button. While the field is empty, example reports swap inside it.
+
 const SWAP_MS = 3400;
 
+/** The clock for the swapping examples: runs while `active`, with the tab in front, and not for reduced motion. */
+export function useExampleIndex(count: number, active: boolean) {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    if (!active || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    const timer = setInterval(() => {
+      if (!document.hidden) {
+        setIndex((current) => (current + 1) % count);
+      }
+    }, SWAP_MS);
+    return () => clearInterval(timer);
+  }, [active, count]);
+  return index;
+}
 interface PromptInputProps {
   /** The textarea, so the page can focus it. */
   readonly inputRef: React.RefObject<HTMLTextAreaElement | null>;
@@ -15,6 +32,8 @@ interface PromptInputProps {
   readonly onSubmit: (text: string) => void;
   /** Examples that swap in the empty field; the one on screen is sent when the empty field is submitted. */
   readonly examples: readonly string[];
+  /** The example on screen (the page runs the clock, so the pills can follow it). */
+  readonly exampleIndex: number;
   /** A static placeholder instead of the examples (in the chat). */
   readonly placeholder?: string | undefined;
 }
@@ -25,25 +44,13 @@ export function PromptInput({
   onChange,
   onSubmit,
   examples,
+  exampleIndex: index,
   placeholder,
 }: PromptInputProps) {
   const field = inputRef;
   const [tall, setTall] = useState(false);
   const [listening, setListening] = useState(false);
-  const [index, setIndex] = useState(0);
   const rotating = placeholder === undefined;
-
-  useEffect(() => {
-    if (!rotating || value || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      return;
-    }
-    const timer = setInterval(() => {
-      if (!document.hidden) {
-        setIndex((current) => (current + 1) % examples.length);
-      }
-    }, SWAP_MS);
-    return () => clearInterval(timer);
-  }, [rotating, value, examples.length]);
 
   // The height is measured on every change: grow to fit the text, up to the max height in CSS, then scroll inside.
   useLayoutEffect(() => {

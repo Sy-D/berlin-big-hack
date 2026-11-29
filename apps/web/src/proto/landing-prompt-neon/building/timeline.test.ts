@@ -39,9 +39,9 @@ test("the story: both units and the riser light, then the stopcock close-up, the
   expect(sceneState(3)).toMatchObject({ unit4: 1, unit7: 1, gap: 0, clear: 0, fault: 0, xray: 1 });
 });
 
-test("the building sits low and centred behind the hero, then moves right beside the panels", () => {
-  expect(sceneAnchor(0).x).toBe(0);
-  expect(sceneAnchor(0).y).toBeGreaterThan(0);
-  expect(sceneAnchor(1).x).toBeGreaterThan(0.2);
-  expect(sceneAnchor(3)).toEqual(sceneAnchor(1));
+test("the building starts in the hero's slot, then moves right beside the panels", () => {
+  const slot = { x: 0, y: 0.05 };
+  expect(sceneAnchor(0, slot)).toEqual(slot);
+  expect(sceneAnchor(1, slot).x).toBeGreaterThan(0.2);
+  expect(sceneAnchor(3, slot)).toEqual(sceneAnchor(1, slot));
 });

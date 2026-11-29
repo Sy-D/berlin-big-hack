@@ -22,7 +22,7 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { highlighted, layout } from "./building-layout";
 import { demoTicket } from "./demo-building";
-import { STOREY_GAP, sceneAnchor, sceneState, type SceneState } from "./timeline";
+import { STOREY_GAP, sceneAnchor, sceneState, type Point, type SceneState } from "./timeline";
 
 // The three.js scene from the landing-immersive prototype (plain three.js and GLTFLoader: no workers, no blob URLs,
 // no style attributes; labels move through CSSOM). It draws only when asked to.
@@ -59,8 +59,16 @@ export interface SceneExtras {
   readonly daylight: number;
 }
 
+/** The hero's slot for the building, as fractions of the viewport: its centre from the middle, and its size. */
+export interface HeroFrame {
+  readonly centre: Point;
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface BuildingScene {
   render(position: number, extras: SceneExtras): void;
+  setHeroFrame(frame: HeroFrame): void;
   resize(): void;
   dispose(): void;
 }
@@ -239,6 +247,7 @@ export async function createBuildingScene(
 
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 300);
   let shots: Shot[] = [];
+  let heroFrame: HeroFrame = { centre: { x: 0, y: 0.1 }, width: 0.6, height: 0.4 };
   let viewport = { width: 1, height: 1 };
 
   function resize() {
@@ -257,8 +266,14 @@ export async function createBuildingScene(
     );
     const lifted = new Vector3(0, focus.floor * STOREY_GAP, 0);
     shots = [
-      // Behind the hero: the whole building, a little smaller, under the field.
-      { target: centre, height: overview * 1.2 },
+      // In the hero: the whole building, fitted into the slot between the copy and the field.
+      {
+        target: centre,
+        height: Math.max(
+          layout.overviewCamera.frameHeight / (heroFrame.height * 0.92),
+          layout.overviewCamera.frameWidth / (aspect * heroFrame.width * 0.92),
+        ),
+      },
       // Two reports: the storeys part and the riser lights.
       { target: apart, height: apartHeight },
       // The bathroom of unit 4: riser and stopcock.
@@ -323,7 +338,7 @@ export async function createBuildingScene(
     const target = start.target.clone().lerp(end.target, travel);
     const height = start.height * (end.height / start.height) ** travel;
     const width = (height * viewport.width) / viewport.height;
-    const anchor = sceneAnchor(position);
+    const anchor = sceneAnchor(position, heroFrame.centre);
     camera.left = -width / 2 - anchor.x * width;
     camera.right = width / 2 - anchor.x * width;
     camera.top = height / 2 + anchor.y * height;
@@ -358,6 +373,10 @@ export async function createBuildingScene(
   return {
     render,
     resize,
+    setHeroFrame(frame) {
+      heroFrame = frame;
+      resize();
+    },
     dispose() {
       renderer.dispose();
       renderer.forceContextLoss();

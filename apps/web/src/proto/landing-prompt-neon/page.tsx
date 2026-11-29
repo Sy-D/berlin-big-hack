@@ -1,71 +1,59 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ThinkingOrb } from "thinking-orbs";
-import { BuildingStage } from "./building/building-stage";
-import { PromptInput } from "./prompt-input";
-import {
-  FIELD_EXAMPLES,
-  matchResolutionPlan,
-  type ResolutionPlan,
-  SUGGESTION_PROMPTS,
-} from "./scenarios";
+import { flushSync } from "react-dom";
+import { BuildingSlot, BuildingStage } from "./building/building-stage";
+import { ChatHistory, ChatLog, ChatTools } from "./chat-panel";
+import { PromptInput, useExampleIndex } from "./prompt-input";
+import { FIELD_EXAMPLES } from "./scenarios";
 import { SubmitWave, type SubmitWaveHandle } from "./submit-wave";
+import { useChat, type ChatThread } from "./use-chat";
 import styles from "./landing.module.css";
 
-// A short, realistic pause so the guest sees Spare Key reading the report before the triage card lands.
-const THINKING_MS = 1300;
+/** Where the field sits on the first screen: under the building, or docked at the bottom from the start. */
+type FieldLayout = "under" | "docked";
 
-interface Turn {
-  readonly id: number;
-  readonly prompt: string;
-  /** Null while Spare Key is still reading the report. */
-  readonly plan: ResolutionPlan | null;
-}
-
+const FULL_PAGE_CLASS = "spare-key-chat-full";
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+function initialLayout(): FieldLayout {
+  return new URLSearchParams(window.location.search).get("field") === "docked" ? "docked" : "under";
+}
+
 /**
- * The search turns into a chat, as deindeutschland's HeroChat does: on the first report the bar moves to the bottom of
- * the hero and the answers stack above it, older ones fading out under the subtitle.
+ * The hero: the question, the building, the field. A report turns the search into a chat, as deindeutschland's
+ * HeroChat does: the title steps aside, the bar sits at the bottom and the answers stack above it.
  */
 export function LandingPromptNeonPage() {
+  const chat = useChat();
   const [draft, setDraft] = useState("");
-  const [turns, setTurns] = useState<readonly Turn[]>([]);
-  const chatting = turns.length > 0;
+  const [layout, setLayout] = useState<FieldLayout>(initialLayout);
+  const [full, setFull] = useState(false);
+  const exampleIndex = useExampleIndex(FIELD_EXAMPLES.length, !chat.chatting && draft === "");
 
   const waveRef = useRef<SubmitWaveHandle | null>(null);
   const heroRef = useRef<HTMLElement | null>(null);
-  const copyRef = useRef<HTMLDivElement | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
   const logRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
-  const thinkingTimer = useRef(0);
-  const nextId = useRef(1);
   const barFrom = useRef<DOMRect | null>(null);
 
-  useEffect(() => () => clearTimeout(thinkingTimer.current), []);
-
-  // The log sits between the subtitle and the bar: measured, so it fits every screen. CSSOM only (the CSP forbids
-  // style attributes).
+  // The log ends above the bar: measured, so it fits every screen. CSSOM only (the CSP forbids style attributes).
   useLayoutEffect(() => {
     const hero = heroRef.current;
-    const copy = copyRef.current;
     const bar = barRef.current;
-    if (!chatting || !hero || !copy || !bar) {
+    if (!chat.chatting || !hero || !bar) {
       return;
     }
     const measure = () => {
-      hero.style.setProperty("--log-top", `${copy.offsetTop + copy.offsetHeight - 24}px`);
       hero.style.setProperty("--log-bottom", `${hero.clientHeight - bar.offsetTop + 12}px`);
     };
     measure();
     const observer = new ResizeObserver(measure);
-    for (const node of [hero, copy, bar]) {
-      observer.observe(node);
-    }
+    observer.observe(hero);
+    observer.observe(bar);
     return () => observer.disconnect();
-  }, [chatting]);
+  }, [chat.chatting, full]);
 
-  // The bar travels between the centre and the bottom: measure, switch layout, play the difference (FLIP).
+  // The bar travels between its places: measure, switch layout, play the difference (FLIP).
   useLayoutEffect(() => {
     const bar = barRef.current;
     const start = barFrom.current;
@@ -74,6 +62,9 @@ export function LandingPromptNeonPage() {
       return;
     }
     const end = bar.getBoundingClientRect();
+    if (Math.abs(start.top - end.top) < 2 && Math.abs(start.left - end.left) < 2) {
+      return;
+    }
     bar.animate(
       [
         { transform: `translate(${start.left - end.left}px, ${start.top - end.top}px)` },
@@ -81,20 +72,44 @@ export function LandingPromptNeonPage() {
       ],
       { duration: 560, easing: "cubic-bezier(.32,.72,0,1)" },
     );
-  }, [chatting]);
+  }, [chat.chatting, layout]);
 
   // A new report scrolls the log to its end; an answer is read from its question, never from the end of the card.
   useLayoutEffect(() => {
     const box = logRef.current;
-    const last = turns.at(-1);
+    const last = chat.turns.at(-1);
     if (!box || !last) {
       return;
     }
-    const behavior = reduced() ? "auto" : "smooth";
     const question = box.querySelector<HTMLElement>(`[data-turn="${last.id}"]`);
     const top = last.plan && question ? Math.max(0, question.offsetTop - 72) : box.scrollHeight;
-    box.scrollTo({ top, behavior });
-  }, [turns]);
+    box.scrollTo({ top, behavior: reduced() ? "auto" : "smooth" });
+  }, [chat.turns]);
+
+  // Escape leaves full screen first, then closes the chat.
+  useEffect(() => {
+    if (!chat.chatting) {
+      return;
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) {
+        return;
+      }
+      if (full) {
+        toggleFull();
+      } else {
+        closeChat();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  useEffect(() => () => document.documentElement.classList.remove(FULL_PAGE_CLASS), []);
+
+  function rememberBar() {
+    barFrom.current = barRef.current?.getBoundingClientRect() ?? null;
+  }
 
   function playWave() {
     const bar = barRef.current;
@@ -105,64 +120,117 @@ export function LandingPromptNeonPage() {
     waveRef.current?.play({ left: rect.left, bottom: rect.bottom, width: rect.width });
   }
 
-  function submitProblem(text: string) {
-    const prompt = text.trim();
-    if (!prompt) {
+  function send(text: string) {
+    if (!text.trim()) {
       return;
     }
     playWave();
-    if (!chatting) {
-      barFrom.current = barRef.current?.getBoundingClientRect() ?? null;
+    if (!chat.chatting) {
+      rememberBar();
     }
-    clearTimeout(thinkingTimer.current);
-    const id = nextId.current++;
-    // A report sent while the last one is still being read answers that one at once.
-    setTurns((current) => [
-      ...current.map((turn) =>
-        turn.plan ? turn : { ...turn, plan: matchResolutionPlan(turn.prompt) },
-      ),
-      { id, prompt, plan: null },
-    ]);
+    chat.send(text);
     setDraft("");
-    thinkingTimer.current = window.setTimeout(() => {
-      setTurns((current) =>
-        current.map((turn) =>
-          turn.id === id ? { ...turn, plan: matchResolutionPlan(turn.prompt) } : turn,
-        ),
-      );
-    }, THINKING_MS);
   }
 
-  function handleReset() {
-    clearTimeout(thinkingTimer.current);
-    barFrom.current = barRef.current?.getBoundingClientRect() ?? null;
-    setTurns([]);
-    setDraft("");
-    inputRef.current?.focus({ preventScroll: true });
+  function setFullScreen(next: boolean) {
+    const flip = () => {
+      flushSync(() => setFull(next));
+      document.documentElement.classList.toggle(FULL_PAGE_CLASS, next);
+    };
+    if (reduced() || !document.startViewTransition) {
+      flip();
+    } else {
+      document.startViewTransition(flip);
+    }
   }
 
-  const lastId = turns.at(-1)?.id;
+  function toggleFull() {
+    setFullScreen(!full);
+  }
+
+  function closeChat() {
+    if (full) {
+      setFullScreen(false);
+    }
+    rememberBar();
+    chat.close();
+    setDraft("");
+    requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+  }
+
+  function reopen(thread: ChatThread) {
+    rememberBar();
+    chat.reopen(thread);
+  }
+
+  function chooseLayout(next: FieldLayout) {
+    if (next === layout) {
+      return;
+    }
+    rememberBar();
+    setLayout(next);
+    const url = new URL(window.location.href);
+    if (next === "docked") {
+      url.searchParams.set("field", "docked");
+    } else {
+      url.searchParams.delete("field");
+    }
+    window.history.replaceState(window.history.state, "", url);
+  }
+
+  function followInBuilding(event: React.MouseEvent<HTMLAnchorElement>) {
+    const target = document.getElementById("building");
+    if (!target) {
+      return;
+    }
+    event.preventDefault();
+    if (full) {
+      setFullScreen(false);
+    }
+    target.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" });
+  }
+
   return (
     <div className={styles.page}>
       <SubmitWave ref={waveRef} />
 
       <header className={styles.topBar}>
-        <span className={styles.brandName}>Spare Key</span>
-        <span className={styles.brandContext}>Berlin short-stay operations</span>
+        <div className={styles.brand}>
+          <span className={styles.brandName}>Spare Key</span>
+          <span className={styles.brandContext}>Berlin short-stay operations</span>
+        </div>
+        <div className={styles.layoutSwitch} role="group" aria-label="Field position">
+          <button
+            type="button"
+            aria-pressed={layout === "under"}
+            onClick={() => chooseLayout("under")}
+          >
+            Under the building
+          </button>
+          <button
+            type="button"
+            aria-pressed={layout === "docked"}
+            onClick={() => chooseLayout("docked")}
+          >
+            Docked
+          </button>
+        </div>
       </header>
 
       <main>
         <BuildingStage
-          reported={turns.some((turn) => turn.plan?.inBuilding === true)}
-          chatting={chatting}
+          reported={chat.turns.some((turn) => turn.plan?.inBuilding === true)}
+          chatting={chat.chatting}
         >
           <section
             ref={heroRef}
             className={styles.hero}
             aria-labelledby="hero-heading"
-            data-chatting={chatting || undefined}
+            data-layout={layout}
+            data-chatting={chat.chatting || undefined}
+            data-full={full || undefined}
           >
-            <div ref={copyRef} className={styles.heroCopy}>
+            <div className={styles.heroCopy}>
               <h1 id="hero-heading" className={styles.heading}>
                 Hi, what needs fixing in your apartment?
               </h1>
@@ -172,30 +240,23 @@ export function LandingPromptNeonPage() {
               </p>
             </div>
 
-            {chatting ? (
-              <div ref={logRef} className={styles.chatLog} aria-live="polite">
-                <div className={styles.chatLogInner}>
-                  {turns.map((turn) => (
-                    <div key={turn.id} className={styles.chatTurn}>
-                      <p className={styles.chatUser} data-turn={turn.id}>
-                        {turn.prompt}
-                      </p>
-                      {turn.plan ? (
-                        <TriageCard
-                          plan={turn.plan}
-                          latest={turn.id === lastId}
-                          onReset={handleReset}
-                        />
-                      ) : (
-                        <p className={styles.thinking} role="status" data-testid="thinking">
-                          <ThinkingOrb state="working" size={20} theme="light" aria-hidden="true" />
-                          <span>Reading your report…</span>
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
+            <BuildingSlot />
+
+            {chat.chatting ? (
+              <>
+                <ChatTools
+                  full={full}
+                  onClose={closeChat}
+                  onToggleFull={toggleFull}
+                  className={styles.chatTools}
+                />
+                <ChatLog
+                  turns={chat.turns}
+                  logRef={logRef}
+                  className={styles.chatLog}
+                  onFollowBuilding={followInBuilding}
+                />
+              </>
             ) : null}
 
             <div ref={barRef} className={styles.heroSearch}>
@@ -203,100 +264,34 @@ export function LandingPromptNeonPage() {
                 inputRef={inputRef}
                 value={draft}
                 onChange={setDraft}
-                onSubmit={submitProblem}
+                onSubmit={send}
                 examples={FIELD_EXAMPLES}
-                placeholder={chatting ? "Add a detail or a new problem" : undefined}
+                exampleIndex={exampleIndex}
+                placeholder={chat.chatting ? "Add a detail or a new problem" : undefined}
               />
             </div>
 
-            {chatting ? null : (
+            {chat.chatting ? null : (
               <div className={styles.heroBelow}>
                 <div className={styles.suggest} role="group" aria-label="Example guest reports">
-                  {SUGGESTION_PROMPTS.map((prompt) => (
+                  {FIELD_EXAMPLES.map((prompt, index) => (
                     <button
                       key={prompt}
                       type="button"
                       className={styles.chip}
-                      onClick={() => submitProblem(prompt)}
+                      data-active={(draft === "" && index === exampleIndex) || undefined}
+                      onClick={() => send(prompt)}
                     >
                       {prompt}
                     </button>
                   ))}
                 </div>
+                <ChatHistory threads={chat.threads} onOpen={reopen} onRemove={chat.remove} />
               </div>
             )}
           </section>
         </BuildingStage>
       </main>
     </div>
-  );
-}
-
-function followInBuilding(event: React.MouseEvent<HTMLAnchorElement>) {
-  const target = document.getElementById("building");
-  if (!target) {
-    return;
-  }
-  event.preventDefault();
-  target.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" });
-}
-
-interface TriageCardProps {
-  readonly plan: ResolutionPlan;
-  readonly latest: boolean;
-  readonly onReset: () => void;
-}
-
-function TriageCard({ plan, latest, onReset }: TriageCardProps) {
-  return (
-    <section
-      className={styles.chatBot}
-      aria-label={`Spare Key triage: ${plan.category}`}
-      data-testid={latest ? "resolution-results" : undefined}
-    >
-      <div className={styles.cardHeader}>
-        <span className={styles.roleTag}>Guest report &amp; AI triage</span>
-        <span className={styles.metaText}>{plan.unitLabel}</span>
-      </div>
-
-      <h2 className={styles.cardTitle}>{plan.category}</h2>
-      <p className={styles.cardBody}>{plan.summary}</p>
-
-      <dl className={styles.detailList}>
-        <div className={styles.detailItem}>
-          <dt>Selected playbook step</dt>
-          <dd>{plan.playbookStep}</dd>
-        </div>
-        <div className={styles.detailItem}>
-          <dt>Urgency</dt>
-          <dd>{plan.urgency}</dd>
-        </div>
-        <div className={styles.detailItem}>
-          <dt>Technician</dt>
-          <dd>
-            {plan.technicianName}, {plan.technicianTrade.toLowerCase()}
-          </dd>
-        </div>
-        <div className={styles.detailItem}>
-          <dt>Arrival</dt>
-          <dd>{plan.etaLabel}</dd>
-        </div>
-      </dl>
-
-      <p className={styles.reasoning}>{plan.triageReasoning}</p>
-
-      {latest ? (
-        <div className={styles.stageControls}>
-          {plan.inBuilding ? (
-            <a className={styles.followLink} href="#building" onClick={followInBuilding}>
-              Follow in the building
-            </a>
-          ) : null}
-          <button type="button" className={styles.secondaryAction} onClick={onReset}>
-            New report
-          </button>
-        </div>
-      ) : null}
-    </section>
   );
 }

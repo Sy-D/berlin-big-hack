@@ -1,5 +1,6 @@
 /* Hero layout, field and motion tokens follow deindeutschland src/styles.css (.hero, h1, .subtitle, .search, .send,
-   .search-clear, .results, .enter). Everything is in this stylesheet: the production CSP allows no inline styles. */
+   .search-clear, .hero-suggest, the hero chat, .enter). Everything is in stylesheets: the production CSP allows no
+   inline styles. The chat's own pieces are in chat.module.css, the building in building/building.module.css. */
 
 .waveCanvas {
   position: fixed;
@@ -7,7 +8,7 @@
   width: 100vw;
   height: 100dvh;
   pointer-events: none;
-  z-index: 40;
+  z-index: 60;
 }
 
 .page {
@@ -26,16 +27,13 @@
   --beam-a: rgba(37, 99, 235, 0.5);
   --beam-b: rgba(147, 197, 253, 0.42);
   --voice-ring: rgba(29, 78, 216, 0.3);
-  --tag-bg: #eef4ff;
-  --tag-ink: #1e40af;
   --shadow-1: 0 0 0 1px rgba(16, 24, 40, 0.09), 0 4px 12px -6px rgba(16, 24, 40, 0.19);
   --shadow-2: 0 1px 3px rgba(16, 24, 40, 0.1), 0 8px 28px rgba(34, 72, 134, 0.12);
   --shadow-2-hover: 0 8px 34px rgba(34, 72, 134, 0.16);
-  /* Half the height of the field (form 94px plus the 2px beam on each side): the field's centre sits on the screen's. */
-  --half-field: 49px;
+  --page-bg: linear-gradient(180deg, #ffffff 0%, #f5f9ff 52%, #e8f1ff 100%);
   min-height: 100dvh;
   width: 100%;
-  background: linear-gradient(180deg, #ffffff 0%, #f5f9ff 52%, #e8f1ff 100%);
+  background: var(--page-bg);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
 }
@@ -45,14 +43,25 @@
   outline-offset: 4px;
 }
 
+:global(html.spare-key-chat-full) {
+  overflow: hidden;
+}
+
 .topBar {
   position: absolute;
   inset: 0 0 auto;
   z-index: 3;
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 40px;
+}
+
+.brand {
+  display: flex;
   align-items: baseline;
   gap: 12px;
-  padding: 28px 40px;
 }
 
 .brandName {
@@ -67,22 +76,55 @@
   color: var(--ink-faint);
 }
 
-/* Three rows: the copy rests on the field, the field sits on the vertical centre of the first screen, the answer and
-   the examples hang below it. The first row never shrinks under half the screen, so a tall answer cannot push the
-   field up. */
+/* Prototype switch: where the field sits on the first screen. */
+.layoutSwitch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: var(--shadow-1);
+}
+
+.layoutSwitch button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.layoutSwitch button[aria-pressed="true"] {
+  background: var(--blue);
+  color: #ffffff;
+}
+
+/* The first screen, top to bottom: the question, the building, the field and the examples. With the docked layout the
+   field sits at the bottom of the screen from the start. */
 .hero {
   position: relative;
-  display: grid;
-  grid-template-rows: minmax(calc(50svh - var(--half-field)), auto) auto 1fr;
-  grid-template-columns: minmax(0, 1fr);
-  min-height: 100svh;
-  padding: 0 24px 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100svh;
+  min-height: 600px;
+  padding: 0 24px 28px;
   text-align: center;
 }
 
+.hero[data-layout="docked"] {
+  padding-bottom: 148px;
+}
+
 .heroCopy {
-  align-self: end;
-  padding: 96px 0 32px;
+  flex: none;
+  padding: 92px 0 4px;
 }
 
 .heading {
@@ -92,7 +134,7 @@
   line-height: 1.1;
   letter-spacing: -0.02em;
   text-wrap: balance;
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   animation: heroEnter 900ms var(--ease) 60ms backwards;
 }
 
@@ -107,17 +149,29 @@
 }
 
 .heroSearch {
+  flex: none;
   width: 660px;
   max-width: calc(100% - 28px);
   margin: 0 auto;
   animation: blurRise 900ms var(--ease) 400ms backwards;
 }
 
+.hero[data-layout="docked"] .heroSearch,
+.hero[data-chatting] .heroSearch {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 28px;
+  translate: -50% 0;
+  margin: 0;
+}
+
 .heroBelow {
-  align-self: start;
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
+  width: 100%;
 }
 
 @keyframes heroEnter {
@@ -134,6 +188,48 @@
     filter: blur(6px);
     transform: translateY(8px);
   }
+}
+
+/* The chat: the title steps aside, the bar sits at the bottom, the answers stack above it. */
+.hero[data-chatting] .heroCopy,
+.hero[data-chatting] [data-building-slot] {
+  display: none;
+}
+
+.chatLog {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  top: 80px;
+  bottom: var(--log-bottom, 140px);
+}
+
+.chatTools {
+  position: absolute;
+  z-index: 6;
+  top: 96px;
+  left: calc(50% + min(330px, 50% - 14px) + 12px);
+}
+
+/* Full screen lifts the chat out of the page. */
+.hero[data-full] {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  height: 100dvh;
+  min-height: 0;
+  background: var(--page-bg);
+}
+
+.hero[data-full] .chatLog {
+  top: 16px;
+}
+
+.hero[data-full] .chatTools {
+  top: 20px;
+  left: auto;
+  right: 20px;
 }
 
 /* A subtle CSS-only beam around the field; the listening microphone turns it into a slow pulse. */
@@ -374,6 +470,11 @@
     transform 160ms ease-out;
 }
 
+.mic:not([aria-disabled="true"]):active,
+.searchClear:active {
+  transform: scale(0.95);
+}
+
 .send {
   width: 48px;
   height: 48px;
@@ -384,46 +485,20 @@
     transform 420ms var(--spring);
 }
 
-.mic:not([aria-disabled="true"]):active,
-.searchClear:active {
-  transform: scale(0.95);
-}
-
 .send:active {
   transform: scale(0.95);
   transition-duration: 150ms, 110ms;
   transition-timing-function: ease, ease-out;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .send:hover {
-    background: var(--blue-hover);
-  }
-
-  .searchClear:hover,
-  .mic:not([aria-disabled="true"], [data-state="listening"]):hover {
-    background: var(--surface-2);
-    color: var(--ink);
-  }
-
-  .chip:hover {
-    translate: 0 -1px;
-    box-shadow: var(--shadow-2);
-  }
-
-  .secondaryAction:hover {
-    color: var(--ink);
-  }
-}
-
-/* Example reports under the field (deindeutschland .hero-suggest): the row rises in after the field, one pill after
-   another; hover lifts a pill, a press presses it. */
+/* The examples as pills (deindeutschland .hero-suggest): the row rises in after the field, one pill after another;
+   hover lifts a pill, a press presses it. The pill whose example is in the field is marked. */
 .suggest {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  width: 660px;
+  width: 720px;
   max-width: 100%;
   margin-top: 16px;
 }
@@ -435,14 +510,22 @@
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.96);
   box-shadow: var(--shadow-1);
-  color: var(--ink);
+  color: var(--ink-muted);
   font-size: 14px;
   cursor: pointer;
   animation: blurRise 600ms var(--ease) 550ms backwards;
   transition:
     box-shadow 200ms ease,
+    color 200ms ease,
     translate 200ms ease,
     transform 420ms var(--spring);
+}
+
+.chip[data-active] {
+  color: var(--ink);
+  box-shadow:
+    0 0 0 1px rgba(37, 99, 235, 0.35),
+    0 4px 12px -6px rgba(16, 24, 40, 0.19);
 }
 
 .chip:nth-child(2) {
@@ -469,233 +552,56 @@
   transition-duration: 110ms;
 }
 
-.thinking {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: 15px;
-  animation: blurRise 320ms var(--ease) backwards;
-}
-
-/* The chat: the bar sits at the bottom of the hero, the answers stack above it and fade out under the subtitle. */
-.hero[data-chatting] {
-  height: 100svh;
-  min-height: 560px;
-}
-
-.hero[data-chatting] .heroSearch {
-  position: absolute;
-  z-index: 5;
-  left: 50%;
-  bottom: 28px;
-  translate: -50% 0;
-  width: 660px;
-  max-width: calc(100% - 28px);
-  margin: 0;
-}
-
-.chatLog {
-  position: absolute;
-  z-index: 2;
-  left: 0;
-  right: 0;
-  top: var(--log-top, 40%);
-  bottom: var(--log-bottom, 120px);
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  mask-image: linear-gradient(transparent, #000 72px, #000 calc(100% - 36px), transparent);
-}
-
-.chatLogInner {
-  flex: none;
-  width: 660px;
-  max-width: calc(100% - 28px);
-  margin: auto auto 0;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 56px 0 30px;
-  text-align: left;
-}
-
-.chatTurn {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-}
-
-.chatUser {
-  justify-self: end;
-  max-width: 80%;
-  margin: 0;
-  padding: 12px 16px;
-  border-radius: 20px 20px 6px 20px;
-  background: var(--blue);
-  color: #ffffff;
-  font-size: 17px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-  animation: chatIn 420ms cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-.chatBot {
-  min-width: 0;
-  padding: 22px 24px;
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: var(--shadow-2);
-  animation: chatIn 520ms cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-@keyframes chatIn {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.98);
+@media (hover: hover) and (pointer: fine) {
+  .send:hover {
+    background: var(--blue-hover);
   }
-}
 
-.cardHeader {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 16px;
-}
+  .searchClear:hover,
+  .mic:not([aria-disabled="true"], [data-state="listening"]):hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
 
-.roleTag {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 12px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  background: var(--tag-bg);
-  color: var(--tag-ink);
-}
+  .chip:hover {
+    translate: 0 -1px;
+    color: var(--ink);
+    box-shadow: var(--shadow-2);
+  }
 
-.metaText {
-  font-size: 13px;
-  color: var(--ink-faint);
-}
-
-.cardTitle {
-  font-family: "Instrument Serif", Georgia, serif;
-  font-weight: 400;
-  font-size: 28px;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  margin: 0 0 8px;
-}
-
-.cardBody {
-  margin: 0;
-  font-size: 16px;
-  line-height: 1.55;
-  color: var(--ink-muted);
-}
-
-.detailList {
-  margin: 18px 0 0;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.detailItem dt {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ink-faint);
-  margin-bottom: 4px;
-}
-
-.detailItem dd {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.reasoning {
-  margin: 18px 0 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--ink-muted);
-}
-
-.stageControls {
-  margin-top: 22px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.followLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--accent);
-  font-size: 15px;
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.secondaryAction {
-  min-height: 44px;
-  padding: 10px 18px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink-muted);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    color 150ms ease,
-    transform 420ms var(--spring);
-}
-
-.secondaryAction:active {
-  transform: scale(0.95);
-  transition-duration: 110ms;
+  .layoutSwitch button:not([aria-pressed="true"]):hover {
+    color: var(--ink);
+  }
 }
 
 @media (max-width: 760px) {
-  .page {
-    /* form 68px plus the beam */
-    --half-field: 37px;
-  }
-
   .topBar {
-    padding: 24px;
+    padding: 16px;
   }
 
   .brandName {
     font-size: 24px;
   }
 
+  .layoutSwitch button {
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+
   .hero {
-    padding: 0 16px 56px;
+    padding: 0 16px 20px;
+  }
+
+  .hero[data-layout="docked"] {
+    padding-bottom: 112px;
   }
 
   .heroCopy {
-    padding: 80px 0 24px;
+    padding-top: 76px;
   }
 
   .heading {
-    font-size: 32px;
+    font-size: 30px;
   }
 
   .subtitle {
@@ -705,6 +611,12 @@
 
   .heroSearch {
     max-width: calc(100% - 8px);
+  }
+
+  .hero[data-layout="docked"] .heroSearch,
+  .hero[data-chatting] .heroSearch {
+    bottom: 16px;
+    max-width: calc(100% - 24px);
   }
 
   .search {
@@ -736,16 +648,20 @@
     height: 44px;
   }
 
-  .chatBot {
-    padding: 20px;
+  .suggest {
+    margin-top: 12px;
+    gap: 6px;
   }
 
-  .chatUser {
-    font-size: 16px;
+  .chatLog {
+    top: 112px;
   }
 
-  .detailList {
-    grid-template-columns: 1fr;
+  .chatTools {
+    top: 64px;
+    left: auto;
+    right: 12px;
+    grid-auto-flow: column;
   }
 }
 
@@ -760,9 +676,6 @@
   .subtitle,
   .heroSearch,
   .chip,
-  .chatUser,
-  .chatBot,
-  .thinking,
   .beamFrame,
   .beamFrame::before,
   .beamFrame[data-voice-live],
@@ -776,10 +689,7 @@
   .chip,
   .mic,
   .searchClear,
-  .secondaryAction {
-    transition: none;
-  }
-
+  .layoutSwitch button,
   .examples span {
     transition: none;
   }

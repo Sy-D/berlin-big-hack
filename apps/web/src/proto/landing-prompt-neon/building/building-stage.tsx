@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { BuildingScene, SceneExtras } from "./scene";
+import type { BuildingScene, HeroFrame, SceneExtras } from "./scene";
 import { settle, timelinePosition } from "./timeline";
 import styles from "./building.module.css";
 
@@ -118,7 +118,24 @@ export function BuildingStage({ children, reported, chatting }: BuildingStagePro
     };
     redrawRef.current = redraw;
 
+    let heroFrame: HeroFrame | undefined;
     const measure = () => {
+      // The hero's slot for the building, read where it rests at the top of the page. A hidden slot (the chat) keeps
+      // the last frame.
+      const slotElement = journeyElement.querySelector<HTMLElement>("[data-building-slot]");
+      if (slotElement && slotElement.offsetHeight > 0) {
+        const rect = slotElement.getBoundingClientRect();
+        const top = rect.top + window.scrollY;
+        heroFrame = {
+          centre: {
+            x: (rect.left + rect.width / 2) / window.innerWidth - 0.5,
+            y: (top + rect.height / 2) / window.innerHeight - 0.5,
+          },
+          width: rect.width / window.innerWidth,
+          height: rect.height / window.innerHeight,
+        };
+        scene?.setHeroFrame(heroFrame);
+      }
       stepCentres = Array.from(journeyElement.querySelectorAll("[data-step]"), (step) => {
         const { top, height } = step.getBoundingClientRect();
         return top + window.scrollY + height / 2;
@@ -129,6 +146,10 @@ export function BuildingStage({ children, reported, chatting }: BuildingStagePro
 
     const resizeObserver = new ResizeObserver(measure);
     resizeObserver.observe(journeyElement);
+    const slot = journeyElement.querySelector<HTMLElement>("[data-building-slot]");
+    if (slot) {
+      resizeObserver.observe(slot);
+    }
     measure();
     window.addEventListener("scroll", requestFrame, { passive: true });
 
@@ -148,6 +169,9 @@ export function BuildingStage({ children, reported, chatting }: BuildingStagePro
               return;
             }
             scene = created;
+            if (heroFrame) {
+              created.setHeroFrame(heroFrame);
+            }
             setSceneReady(true);
             redraw();
           },
@@ -189,16 +213,7 @@ export function BuildingStage({ children, reported, chatting }: BuildingStagePro
               Stopcock
             </p>
           </>
-        ) : (
-          <img
-            className={styles.heroStill}
-            src="/proto/landing-prompt-neon/building-report.png"
-            alt=""
-            width={980}
-            height={952}
-            decoding="async"
-          />
-        )}
+        ) : null}
       </div>
 
       <div className={styles.heroSlot} data-step="hero">
@@ -292,6 +307,25 @@ export function BuildingStage({ children, reported, chatting }: BuildingStagePro
           </a>
         </Panel>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The room the hero leaves for the building, between the copy and the field. Wide screens draw the 3D scene into it
+ * from the pinned stage; phones and browsers without WebGL 2 show the still.
+ */
+export function BuildingSlot() {
+  return (
+    <div className={styles.slot} data-building-slot>
+      <img
+        className={styles.slotStill}
+        src="/proto/landing-prompt-neon/building-report.png"
+        alt="The demo building: three floors of three apartments"
+        width={980}
+        height={952}
+        decoding="async"
+      />
     </div>
   );
 }
