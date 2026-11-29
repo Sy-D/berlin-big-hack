@@ -257,6 +257,19 @@ export function caseRoutes({ db, guest, writer, cookie, freshTotp }: Config) {
     return c.json(await db.transaction(board, snapshotOptions));
   });
 
+  // Staff who can take work: assignment requires an account with an active second factor. Only IDs
+  // and display names leave the server.
+  app.get("/ops/staff", async (c) => {
+    const people = await staff(c, (tx) =>
+      tx
+        .select({ id: schema.user.id, name: schema.user.name })
+        .from(schema.user)
+        .where(eq(schema.user.twoFactorEnabled, true))
+        .orderBy(asc(schema.user.name), asc(schema.user.id)),
+    );
+    return c.json({ staff: people });
+  });
+
   app.post("/ops/approvals/:id/decision", async (c) => {
     const id = caseId.parse(c.req.param("id"));
     const input = await read(c, decision);
