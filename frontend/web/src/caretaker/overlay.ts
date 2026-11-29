@@ -14,7 +14,8 @@ const RISER_CATEGORIES = new Set(["heating_hot_water"]);
 export const isActive = (ticket: Ticket) =>
   !ticket.removed && !ticket.archived && !CLOSED.has(ticket.status);
 
-function severity(ticket: Ticket): Mark["status"] {
+/** Red for a blocked ticket or an open P1, amber otherwise: the 3D glow, the labels and the search use it. */
+export function severity(ticket: Ticket): Mark["status"] {
   return ticket.status === "blocked" || (ticket.priority === "P1" && ticket.status === "open")
     ? "broken"
     : "attention";

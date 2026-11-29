@@ -8,7 +8,8 @@
   --broken: var(--color-broken);
   --attention: var(--color-attention);
   --done: var(--color-done);
-  --muted: var(--color-ink-muted);
+  /* Not --muted: that name is the shadcn token behind bg-muted, which the search uses inside this page. */
+  --ink-muted: var(--color-ink-muted);
   display: grid;
   align-content: start;
   gap: 1.5rem;
@@ -20,7 +21,8 @@
   color: var(--color-ink);
 }
 
-.page :is(button, select, input, textarea, a, summary):focus-visible {
+/* The search field draws its own ring (components/ui/combobox.tsx). */
+.page :is(button, select, .change input, textarea, a, summary):focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
@@ -49,7 +51,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .brand:hover {
-    color: var(--muted);
+    color: var(--ink-muted);
   }
 }
 
@@ -95,13 +97,13 @@
   font-size: 0.75rem;
   line-height: 1;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .muted {
   margin: 0;
-  color: var(--muted);
+  color: var(--ink-muted);
   font-size: 0.875rem;
 }
 
@@ -113,7 +115,7 @@
   font-size: 0.75rem;
   line-height: 1;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 /* 16px text so iOS does not zoom into the field. */
@@ -141,7 +143,7 @@
   background: var(--color-paper);
 }
 
-.page :is(select, input, textarea):focus-visible {
+.page :is(select, .change input, textarea):focus-visible {
   outline: 0;
   box-shadow: 0 0 0 2px var(--color-ink);
 }
@@ -255,6 +257,10 @@
   opacity: 1;
 }
 
+.search {
+  max-width: 48rem;
+}
+
 .labels {
   position: absolute;
   inset: 0;
@@ -305,7 +311,7 @@
   font-size: 0.75rem;
   line-height: 1;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--ink-muted);
   pointer-events: none;
 }
 
@@ -334,7 +340,7 @@
 .fallback {
   margin: 0;
   padding: 1.5rem;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .side {
@@ -393,7 +399,7 @@
   font-size: 0.75rem;
   line-height: 1;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .ticket span::before {
@@ -452,7 +458,7 @@
   font-weight: 400;
   line-height: 1;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .leads summary {
@@ -523,7 +529,7 @@
 .trace ol {
   margin: 0.25rem 0 0;
   padding-left: 1.125rem;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .error {
@@ -549,5 +555,34 @@
   .ticket:active,
   .change button:active:not(:disabled) {
     transform: none;
+  }
+}
+
+/* The card that follows the pointer over a flat in the model. Moved by building-view.tsx through CSSOM. */
+.unitCard {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  gap: 0.75rem;
+  width: 16rem;
+  padding: 0.75rem;
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--color-paper) 92%, transparent);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.14);
+  backdrop-filter: blur(14px) saturate(1.5);
+  color: var(--color-ink);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+.unitCard[data-open] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .unitCard {
+    transition: none;
   }
 }

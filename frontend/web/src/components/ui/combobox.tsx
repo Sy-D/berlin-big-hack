@@ -65,13 +65,13 @@ function ComboBox<T extends object>({
       ref={groupRef}
       data-slot="combobox"
       className={cn(
-        "relative flex items-center rounded-xl border border-input bg-background transition-[border-color,box-shadow] duration-150 ease-out focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
+        "relative flex items-center rounded-lg bg-muted transition-[box-shadow] duration-150 ease-out focus-within:shadow-[0_0_0_2px_var(--color-ink)] motion-reduce:transition-none",
         className,
       )}
     >
       <SearchIcon
         aria-hidden="true"
-        className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
+        className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground"
       />
       <input
         {...mergeProps(inputProps, {
@@ -84,7 +84,7 @@ function ComboBox<T extends object>({
         placeholder={placeholder}
         spellCheck={false}
         data-1p-ignore=""
-        className="h-11 w-full min-w-0 rounded-xl bg-transparent pr-11 pl-9 text-base outline-none placeholder:text-muted-foreground md:text-sm"
+        className="h-12 w-full min-w-0 rounded-lg bg-transparent pr-11 pl-10 text-base outline-none placeholder:text-muted-foreground"
       />
       {state.inputValue !== "" && (
         <Button
@@ -94,7 +94,7 @@ function ComboBox<T extends object>({
             state.setInputValue("");
             inputRef.current?.focus();
           }}
-          className="absolute right-2 grid size-7 place-items-center rounded-md text-muted-foreground outline-none transition-[color,background-color] duration-150 ease-out after:absolute after:-inset-2 hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="absolute right-2 grid size-7 place-items-center rounded-md text-muted-foreground outline-none transition-[color,background-color] duration-150 ease-out after:absolute after:-inset-2 hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-foreground"
         >
           <XIcon aria-hidden="true" className="size-4" />
         </Button>
@@ -153,11 +153,14 @@ function ListBoxSection<T>({ node, state }: { node: Node<T>; state: ComboBoxStat
     "aria-label": node["aria-label"] ?? node.textValue,
   });
   return (
-    <li {...itemProps} className="not-first:mt-1 not-first:border-t not-first:pt-1">
+    <li
+      {...itemProps}
+      className="not-first:mt-1 not-first:border-t not-first:border-border not-first:pt-1"
+    >
       {node.rendered && (
         <span
           {...headingProps}
-          className="flex items-center justify-between px-2 pt-1.5 pb-1 text-xs font-medium text-muted-foreground"
+          className="flex items-center justify-between px-2 pt-2 pb-1 font-mono text-xs uppercase text-muted-foreground"
         >
           {node.rendered}
         </span>

@@ -103,7 +103,7 @@ function MenuItem<T>({ node, state }: { node: Node<T>; state: TreeState<T> }) {
         <span
           aria-hidden="true"
           data-selected={isSelected || undefined}
-          className="grid size-4 shrink-0 place-items-center rounded-[5px] border border-input text-primary-foreground transition-[background-color,border-color] duration-150 ease-out data-selected:border-primary data-selected:bg-primary"
+          className="grid size-4 shrink-0 place-items-center rounded-[5px] border border-input text-foreground transition-[background-color,border-color] duration-150 ease-out data-selected:border-lime data-selected:bg-lime motion-reduce:transition-none"
         >
           {isSelected && <CheckIcon className="size-3" strokeWidth={3} />}
         </span>
@@ -123,7 +123,7 @@ function MenuItemDescription({ className, ...props }: React.ComponentProps<"span
   return (
     <span
       {...descriptionProps}
-      className={cn("text-xs text-muted-foreground tabular-nums", className)}
+      className={cn("font-mono text-xs text-muted-foreground tabular-nums", className)}
       {...props}
     />
   );

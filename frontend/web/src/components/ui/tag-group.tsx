@@ -47,7 +47,7 @@ function Tag<T>({ item, state }: { item: Node<T>; state: ListState<T> }) {
     <div
       {...rowProps}
       ref={ref}
-      className="inline-flex h-7 items-center rounded-full border border-border bg-secondary pr-1 pl-2.5 text-xs font-medium text-secondary-foreground outline-none duration-150 ease-out animate-in fade-in-0 zoom-in-95 focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:animate-none"
+      className="inline-flex h-7 items-center rounded-md bg-lime pr-1 pl-2.5 font-mono text-xs uppercase text-foreground outline-none duration-150 ease-out animate-in fade-in-0 zoom-in-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground motion-reduce:animate-none"
     >
       <div {...gridCellProps} className="flex items-center gap-1">
         {item.rendered}
@@ -64,7 +64,7 @@ function RemoveButton(props: AriaButtonProps) {
     <button
       {...buttonProps}
       ref={ref}
-      className="relative grid size-5 place-items-center rounded-full text-muted-foreground outline-none transition-[color,background-color] duration-150 ease-out after:absolute after:-inset-1.5 hover:bg-foreground/10 hover:text-foreground"
+      className="relative grid size-5 place-items-center rounded-sm text-foreground outline-none transition-[color,background-color] duration-150 ease-out after:absolute after:-inset-1.5 hover:bg-foreground/10 hover:text-foreground focus-visible:outline-2 focus-visible:outline-foreground"
     >
       <XIcon aria-hidden="true" className="size-3" />
     </button>

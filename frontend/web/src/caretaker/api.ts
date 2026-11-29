@@ -14,6 +14,15 @@ export const STATUSES = [
   "cancelled",
 ] as const;
 export type TicketStatus = (typeof STATUSES)[number];
+export const STATUS_WORDS = {
+  open: "Open",
+  acknowledged: "Acknowledged",
+  in_progress: "In progress",
+  waiting: "Waiting",
+  blocked: "Blocked",
+  done: "Done",
+  cancelled: "Cancelled",
+} as const satisfies Record<TicketStatus, string>;
 
 const evidenceSchema = z.object({ kind: z.string(), ref: z.string(), quote: z.string() });
 const traceSchema = z.object({

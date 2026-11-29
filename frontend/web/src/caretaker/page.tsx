@@ -1,6 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { Button } from "react-aria-components";
+import {
+  createIndex,
+  type SearchIndex,
+  type SearchSelection,
+  unitSummary,
+} from "@/components/search/engine";
+import { PortfolioSearch } from "@/components/search/portfolio-search";
+import { UnitHoverCard } from "@/components/search/unit-hover-card";
 import {
   changeStatus,
   fetchRoster,
@@ -8,12 +17,14 @@ import {
   fetchTickets,
   fetchTransitions,
   subscribeToTickets,
+  STATUS_WORDS,
   type Ticket,
   type TicketStatus,
 } from "./api";
 import { BuildingView } from "./building-view";
 import { buildings, type CaretakerBuilding } from "./buildings-layout";
 import { countsByUnit, isActive, lightingFor } from "./overlay";
+import { caretakerPortfolio, problemLabel } from "./search";
 import styles from "./caretaker.module.css";
 
 // The caretaker dashboard: the caretaker's buildings in 3D (the landing page's scene), each flat lit by its live
@@ -26,15 +37,6 @@ function subscribeToMotion(onChange: () => void) {
   query.addEventListener("change", onChange);
   return () => query.removeEventListener("change", onChange);
 }
-const STATUS_WORDS = {
-  open: "Open",
-  acknowledged: "Acknowledged",
-  in_progress: "In progress",
-  waiting: "Waiting",
-  blocked: "Blocked",
-  done: "Done",
-  cancelled: "Cancelled",
-} as const satisfies Record<TicketStatus, string>;
 
 export function CaretakerPage() {
   const client = useQueryClient();
@@ -78,6 +80,26 @@ export function CaretakerPage() {
   const shown = here.filter(
     (t) => focusUnitId === null || t.unit_id === focusUnitId || t.unit_id === null,
   );
+  const portfolio = caretakerPortfolio(theirs, all);
+  const index = createIndex(portfolio);
+  const show = (next: { building: string; unit: string | null; ticket: string | null }) => {
+    setBuildingId(next.building);
+    setFocusUnitId(next.unit);
+    setTicketId(next.ticket);
+  };
+  // A search result or a ticket in a hover card: its building, its flat (the camera frames it) and the ticket.
+  const select = (selection: SearchSelection) => {
+    if (selection.kind === "building")
+      return show({ building: selection.id, unit: null, ticket: null });
+    if (selection.kind === "unit") {
+      const owner = theirs.find((b) => b.units.some((unit) => unit.id === selection.id));
+      if (owner) show({ building: owner.id, unit: selection.id, ticket: null });
+      return;
+    }
+    const ticket = all.find((t) => t.id === selection.id);
+    if (ticket) show({ building: ticket.building_id, unit: ticket.unit_id, ticket: ticket.id });
+  };
+  const openTicket = (id: string) => select({ kind: "ticket", id });
 
   return (
     <main className={styles.page}>
@@ -111,6 +133,15 @@ export function CaretakerPage() {
         </label>
       </header>
 
+      {caretaker && theirs.length > 0 ? (
+        <PortfolioSearch
+          key={caretaker.id}
+          portfolio={portfolio}
+          onSelect={select}
+          className={styles.search}
+        />
+      ) : null}
+
       <nav className={styles.tabs} aria-label="Buildings">
         {theirs.map((b) => (
           <button
@@ -141,13 +172,16 @@ export function CaretakerPage() {
             onPickUnit={(unitId) =>
               setFocusUnitId((current) => (current === unitId ? null : unitId))
             }
+            describeUnit={(unitId) => unitSummary(index, unitId)}
           />
           <section className={styles.side} aria-label="Tickets">
             <Flats
               building={building}
               tickets={here}
+              index={index}
               focusUnitId={focusUnitId}
               onFocus={setFocusUnitId}
+              onOpenTicket={openTicket}
             />
             <h2 className={styles.h2}>
               Tickets{" "}
@@ -204,13 +238,17 @@ function unitName(building: CaretakerBuilding, ticket: Ticket) {
 function Flats({
   building,
   tickets,
+  index,
   focusUnitId,
   onFocus,
+  onOpenTicket,
 }: {
   readonly building: CaretakerBuilding;
   readonly tickets: readonly Ticket[];
+  readonly index: SearchIndex;
   readonly focusUnitId: string | null;
   readonly onFocus: (unitId: string | null) => void;
+  readonly onOpenTicket: (ticketId: string) => void;
 }) {
   const counts = countsByUnit(tickets);
   return (
@@ -218,17 +256,25 @@ function Flats({
       <button type="button" aria-pressed={focusUnitId === null} onClick={() => onFocus(null)}>
         Whole building
       </button>
-      {building.units.map((unit) => (
-        <button
-          key={unit.id}
-          type="button"
-          aria-pressed={focusUnitId === unit.id}
-          onClick={() => onFocus(focusUnitId === unit.id ? null : unit.id)}
-        >
-          {unit.label}
-          {counts.get(unit.id) ? <span>{counts.get(unit.id)}</span> : null}
-        </button>
-      ))}
+      {building.units.map((unit) => {
+        const flat = (
+          <Button
+            aria-pressed={focusUnitId === unit.id}
+            onPress={() => onFocus(focusUnitId === unit.id ? null : unit.id)}
+          >
+            {unit.label}
+            {counts.get(unit.id) ? <span>{counts.get(unit.id)}</span> : null}
+          </Button>
+        );
+        const summary = unitSummary(index, unit.id);
+        return summary ? (
+          <UnitHoverCard key={unit.id} unit={summary} onOpenTicket={onOpenTicket}>
+            {flat}
+          </UnitHoverCard>
+        ) : (
+          <span key={unit.id}>{flat}</span>
+        );
+      })}
     </div>
   );
 }
@@ -276,7 +322,7 @@ function TicketPanel({ ticketId, by }: { readonly ticketId: string; readonly by:
     <article className={styles.panel} aria-label={`Ticket ${t.title}`}>
       <h3>{t.title}</h3>
       <p className={styles.muted}>
-        {STATUS_WORDS[t.status]} · {t.priority} · {t.category.replaceAll("_", " ")}
+        {STATUS_WORDS[t.status]} · {t.priority} · {problemLabel(t.category)}
         {t.case_id ? ` · case ${t.case_id}` : ""}
       </p>
       {t.jobs.length ? (
