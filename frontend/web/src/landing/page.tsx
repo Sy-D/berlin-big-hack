@@ -114,8 +114,13 @@ export function LandingSplitPage() {
 
   function setFullScreen(next: boolean) {
     const flip = () => flushSync(() => setFull(next));
-    if (reducedMotion || !document.startViewTransition) flip();
-    else document.startViewTransition(flip);
+    if (reducedMotion || !document.startViewTransition) {
+      flip();
+      return;
+    }
+    // A second toggle (Escape right after Full screen) skips the running transition, and its `ready` promise rejects.
+    // The state has already flipped, so the skipped animation needs no handling.
+    document.startViewTransition(flip).ready.catch(() => undefined);
   }
 
   function closeChat() {

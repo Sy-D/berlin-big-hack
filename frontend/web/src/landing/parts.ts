@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { layout } from "./building/building-layout";
 import { demoBuilding } from "./building/demo-building";
 
@@ -19,7 +19,7 @@ const riser = demoBuilding.sharedAssets.find((asset) => asset.kind === "riser");
 /** The units the shared hot-water riser runs through. */
 export const RISER_UNIT_IDS: readonly string[] = riser?.units ?? [];
 
-const unitIdSchema = z.string().refine((id) => UNIT_IDS.includes(id), "Unknown unit");
+const unitIdSchema = z.string().check(z.refine((id) => UNIT_IDS.includes(id), "Unknown unit"));
 
 export const partSchema = z.object({ kind: z.enum(PART_KINDS), unitId: unitIdSchema });
 export type Part = z.infer<typeof partSchema>;
