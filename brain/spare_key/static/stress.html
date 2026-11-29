@@ -740,6 +740,7 @@
       let CAT = null;
       let BATCH = null;
       let SEL = null; // "X01|standard"
+      let FOLLOW = true; // follow the running batch; false once the user opens another batch
       let poll = null;
 
       const DIMS = [
@@ -1366,7 +1367,14 @@
       async function renderSteps() {
         const k = `${BATCH && BATCH.id}|${SEL}`;
         const c = BATCH && SEL ? BATCH.cells[SEL] : null;
-        if (!c || !c.transcript) return;
+        if (!c || !c.transcript) {
+          $("dSteps").innerHTML = `<span class="small">${
+            c && (c.status === "running" || c.status === "queued")
+              ? "This run is not finished yet; the step chart appears here as soon as it is."
+              : "No steps for this run" + (c && c.error ? ": " + esc(c.error) : ".")
+          }</span>`;
+          return;
+        }
         try {
           const evs = await cellEvents(SEL);
           if (k === `${BATCH.id}|${SEL}`) renderStepsView(evs);
@@ -1510,11 +1518,21 @@
 
       async function refresh() {
         const st = await api("/api/stress/status");
-        if (st.batch) {
+        // only take the running batch when the user is looking at it; an opened earlier batch stays on screen
+        const sameBatch = st.batch && BATCH && st.batch.id === BATCH.id;
+        if (st.batch && (FOLLOW || !BATCH || sameBatch)) {
+          const before = SEL && BATCH && BATCH.cells[SEL];
           BATCH = st.batch;
           BATCH._running = st.running;
+          if (SEL && !BATCH.cells[SEL]) SEL = null;
+          const after = SEL && BATCH.cells[SEL];
+          if (after && after.transcript && !(before && before.transcript)) renderSteps(); // the run just finished
         }
-        $("status").textContent = st.running ? "Running…" : BATCH ? "Idle" : "";
+        $("status").textContent = st.running
+          ? `Running batch ${st.batch.id}${BATCH && st.batch.id !== BATCH.id ? " (you are viewing an earlier batch)" : ""}…`
+          : BATCH
+            ? "Idle"
+            : "";
         $("stop").disabled = !st.running;
         renderMatrix();
         if (SEL) renderDetail();
@@ -1538,6 +1556,7 @@
       }
 
       $("hist").onchange = async () => {
+        FOLLOW = false;
         if (!$("hist").value) return;
         BATCH = await api(`/api/stress/batches/${$("hist").value}`);
         Object.keys(EVCACHE).forEach((k) => delete EVCACHE[k]);
@@ -1568,6 +1587,8 @@
             }),
           });
           SEL = null;
+          FOLLOW = true;
+          BATCH = null;
           await refresh();
         } catch (err) {
           $("status").textContent = "Could not start: " + err.message;
@@ -1586,6 +1607,7 @@
         const wanted = !SAVED && new URLSearchParams(location.search).get("batch");
         if (wanted && (!BATCH || BATCH.id !== wanted)) {
           try {
+            FOLLOW = false; // the link names a batch: stay on it even while another one runs
             BATCH = await api(`/api/stress/batches/${encodeURIComponent(wanted)}`);
             renderMatrix();
           } catch (err) {
