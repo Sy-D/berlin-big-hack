@@ -589,7 +589,7 @@ class Brain:
             f"{left:.0f} of {total:.0f} EUR left for a second visit",
             {"budget_eur": total, "committed_eur": committed, "left_eur": left},
         )
-        vendor, blocked_why = self._book_vendor(emit, category, city, prio, left, set(), now=now)
+        vendor, blocked_why = self._book_vendor(emit, category, city, prio, left, self._failed_on(case_id), now=now)
         refs = [job["job_id"], *[x for x in [job.get("vendor_id")] if x]]
         emit(
             "step.proposed",
@@ -1717,7 +1717,7 @@ class Brain:
             vendor: dispatch.Option | None = None
             if st.step == "create_job":
                 vendor, blocked_why = self._book_vendor(
-                    emit, category or case_type, city, prio, money_left, set(), now=clock
+                    emit, category or case_type, city, prio, money_left, self._failed_on(case_ref[0]), now=clock
                 )
                 if blocked_why:
                     emit(
@@ -1954,6 +1954,16 @@ class Brain:
                 f"{money_left:.0f} EUR left): needs human approval for more budget"
             )
         return None, "no vendor available in the next 7 days: needs a human decision"
+
+    def _failed_on(self, case_id: str | None) -> set[str]:
+        """Vendors that dropped out of a job on this ticket: never booked again for it."""
+        if not case_id:
+            return set()
+        return {
+            e.payload["vendor_id"]
+            for e in self.store.list(case_id=case_id)
+            if e.type == "job.disrupted" and e.payload.get("vendor_id")
+        }
 
     def day_left(self) -> float | None:
         """Repair money left today: the day budget minus what technicians and vendors booked in this store charge

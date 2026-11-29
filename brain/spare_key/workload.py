@@ -9,7 +9,8 @@ of task, not only technicians:
   resource by name;
 - outside bookings written as `resource.booked` (a vendor's own calendar; the stress lab's busy worlds).
 
-A resource that dropped out of a job (`job.disrupted`) is not offered again on the day of that job. `free_slot`
+A resource that dropped out of a job (`job.disrupted`) is not offered again on the day of that job, whichever day
+that is (`out` when it is today, `out_days` for any day; `free_slot` skips those days). `free_slot`
 finds the first start at or after now plus travel that lies inside a working window, leaves room for travel after the
 previous booking, and finishes before the window closes.
 """
@@ -26,6 +27,7 @@ DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 class Calendar:
     busy: dict[str, list[tuple[datetime, datetime, str]]] = field(default_factory=dict)
     out: dict[str, str] = field(default_factory=dict)  # resource id -> why it is not offered today
+    out_days: dict[str, set] = field(default_factory=dict)  # resource id -> days it dropped a job (not offered)
 
     def add(self, rid: str, start: datetime, end: datetime, what: str) -> None:
         if end > start:
@@ -85,6 +87,8 @@ def calendar(events: list[Event], directory: dict, now: datetime) -> Calendar:
             # out on the day of the job it dropped (operational time), not on the day the event was recorded:
             # the brain runs on the snapshot clock, while event timestamps are wall-clock time
             day = job_day.get(p.get("job_id") or "")
+            if rid and day is not None:
+                cal.out_days.setdefault(rid, set()).add(day)
             if rid and (day is None or day == now.date()):
                 cal.out[rid] = f"dropped out of a job today ({p.get('kind', 'unknown')})"
                 # the job it dropped no longer blocks its calendar; it is not offered again today anyway
@@ -98,13 +102,21 @@ def _hm(s: str) -> tuple[int, int]:
 
 
 def free_slot(
-    windows: list[dict], busy: list[tuple[datetime, datetime, str]], now: datetime, travel_min: int, hours: float
+    windows: list[dict],
+    busy: list[tuple[datetime, datetime, str]],
+    now: datetime,
+    travel_min: int,
+    hours: float,
+    skip_days: set | frozenset = frozenset(),
 ) -> tuple[datetime, datetime, dict] | None:
-    """Earliest (start, finish, window) within 7 days for a job of `hours`, after travel and existing bookings."""
+    """Earliest (start, finish, window) within 7 days for a job of `hours`, after travel and existing bookings,
+    on none of `skip_days` (days the resource dropped out of a job)."""
     need = timedelta(hours=hours)
     travel = timedelta(minutes=travel_min)
     for day in range(8):
         d = now + timedelta(days=day)
+        if d.date() in skip_days:
+            continue
         for w in windows:
             if DAYS[d.weekday()] not in w["days"]:
                 continue

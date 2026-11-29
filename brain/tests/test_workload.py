@@ -97,3 +97,35 @@ def test_busy_worlds_load_every_kind_of_resource_and_the_checks_read_the_dispatc
     assert dispatch_checks([bad]) == {"dispatch_earliest_finish": False}
     rebook = [E("job.disrupted", {"vendor_id": "a"}, 2), E("job.created", {"vendor_id": "a"}, 3)]
     assert dispatch_checks(rebook) == {"no_rebook_after_dropout": False}
+
+
+def test_a_vendor_that_dropped_a_later_days_job_is_not_offered_that_day_again(tmp_path):
+    """Live X06 in a busy world: the replacement dropped a Monday job, and a later guest message on Saturday booked
+    the same vendor for Monday again. Not offered on the day it dropped, and never again on the same ticket."""
+    import asyncio
+    from datetime import datetime
+
+    from spare_key.brain import Brain
+    from spare_key.dispatch import directory
+    from spare_key.events import EventStore
+    from spare_key.workload import calendar as build_calendar
+    from spare_key.workload import free_slot
+
+    store = EventStore(tmp_path / "w.sqlite")
+    brain = Brain(store, record_graph=False)
+    anna = "rsv-3eeb36b503f1"
+    sat = datetime.fromisoformat("2026-11-28T21:30:00+01:00")  # every weekend slot is gone: the visit is Monday
+    r = asyncio.run(brain.handle("The heating is off, the boiler shows F.28.", anna, "guest", at=sat))
+    job = next(e.payload for e in store.list(case_id=r.case_id) if e.type == "job.created")
+    assert job["vendor_id"] and not job["eta"].startswith("2026-11-28")
+    asyncio.run(brain.handle_disruption(job["job_id"], "no_show", "", "test"))
+    asyncio.run(brain.handle("Still no heating, when does someone come?", anna, "guest", at=sat))
+    later = [e.payload for e in store.list() if e.type == "job.created"][1:]
+    assert all(j.get("vendor_id") != job["vendor_id"] for j in later), later
+
+    day = datetime.fromisoformat(job["eta"]).date()
+    cal = build_calendar(store.list(), directory(), sat)
+    assert day in cal.out_days[job["vendor_id"]]
+    v = next(x for x in directory()["vendors"] if x["id"] == job["vendor_id"])
+    slot = free_slot(v["windows"], [], sat, v["travel_minutes"], 1.0, cal.out_days[job["vendor_id"]])
+    assert slot is None or slot[0].date() != day

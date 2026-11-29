@@ -94,7 +94,9 @@ def search(
                 (None, Option(v["id"], v["name"], v["team"], False, None, None, False, v["assumed"], out_why, **base))
             )
             continue
-        slot = free_slot(v["windows"], cal.busy.get(v["id"], []), now, v["travel_minutes"], hours)
+        slot = free_slot(
+            v["windows"], cal.busy.get(v["id"], []), now, v["travel_minutes"], hours, cal.out_days.get(v["id"], set())
+        )
         if not slot:
             options.append(
                 (None, Option(v["id"], v["name"], v["team"], False, None, None, False, v["assumed"], "no slot", **base))
