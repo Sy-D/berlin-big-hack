@@ -6,6 +6,7 @@ import {
   type AriaListBoxOptions,
   mergeProps,
   useComboBox,
+  useObjectRef,
   useListBox,
   useListBoxSection,
   useOption,
@@ -28,6 +29,8 @@ interface ComboBoxProps<T> extends Omit<
   emptyState?: React.ReactNode;
   /** Under the suggestions, for example key hints. */
   footer?: React.ReactNode;
+  /** The text field, for moving focus back to it. */
+  inputRef?: React.Ref<HTMLInputElement>;
 }
 
 /**
@@ -40,6 +43,7 @@ function ComboBox<T extends object>({
   placeholder,
   emptyState,
   footer,
+  inputRef: forwardedInputRef,
   ...props
 }: ComboBoxProps<T>) {
   const state = useComboBoxState({
@@ -48,7 +52,7 @@ function ComboBox<T extends object>({
     allowsEmptyCollection: true,
   });
   const groupRef = React.useRef<HTMLDivElement>(null);
-  const inputRef = React.useRef<HTMLInputElement>(null);
+  const inputRef = useObjectRef(forwardedInputRef);
   const listBoxRef = React.useRef<HTMLUListElement>(null);
   const popoverRef = React.useRef<HTMLElement>(null);
   const { inputProps, listBoxProps } = useComboBox(

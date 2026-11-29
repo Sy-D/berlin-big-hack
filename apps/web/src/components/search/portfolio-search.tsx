@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { cn } from "cn";
 import { ComboBox, ComboBoxItem, ComboBoxSection } from "@/components/ui/combobox";
 import { ActiveFilters } from "./active-filters";
@@ -46,6 +46,12 @@ export function PortfolioSearch({
     groups.flatMap((group) => group.hits.map((hit) => [hitKey(hit), hit] as const)),
   );
   const chips = filterChips(index, filters);
+  const fieldRef = useRef<HTMLInputElement>(null);
+  // The chips unmount with the last filter; focus goes back to the field instead of falling to the page.
+  const updateFilters = (next: Filters) => {
+    setFilters(next);
+    if (filterChips(index, next).length === 0) fieldRef.current?.focus();
+  };
 
   return (
     <div
@@ -56,6 +62,7 @@ export function PortfolioSearch({
       <ComboBox
         aria-label="Search cities, buildings, units and tickets"
         placeholder="Search a unit, street, city or ticket"
+        inputRef={fieldRef}
         inputValue={query}
         onInputChange={setQuery}
         items={groups}
@@ -97,9 +104,9 @@ export function PortfolioSearch({
         <ActiveFilters
           chips={chips}
           onRemove={(removed) =>
-            setFilters((current) => removed.reduce((next, chip) => removeChip(next, chip), current))
+            updateFilters(removed.reduce((next, chip) => removeChip(next, chip), filters))
           }
-          onClear={() => setFilters(NO_FILTERS)}
+          onClear={() => updateFilters(NO_FILTERS)}
         />
       )}
     </div>

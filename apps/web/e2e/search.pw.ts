@@ -119,6 +119,8 @@ test("the same job with the keyboard only", async ({ page }) => {
   await expect(chip).toBeFocused();
   await page.keyboard.press("Backspace");
   await expect(page.getByRole("grid", { name: "Active filters" })).toHaveCount(0);
+  // With the last chip gone, focus returns to the field.
+  await expect(field).toBeFocused();
   expect(problems).toEqual([]);
 });
 
@@ -164,6 +166,23 @@ test("a unit's hover card opens on hover; the unit itself selects", async ({ pag
   await unit.click();
   await expect(output(page)).toHaveText('{"kind":"unit","id":"berlin-demo/9"}');
   expect(problems).toEqual([]);
+});
+
+test("Clear all removes every chip and hands focus back to the field", async ({ page }) => {
+  await page.goto("/proto/search");
+  await page.getByRole("button", { name: /^Problem/ }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Leak" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Heating" }).click();
+  await page.keyboard.press("Escape");
+  const chips = page.getByRole("grid", { name: "Active filters" });
+  await expect(chips.getByRole("row")).toHaveCount(2);
+  const clear = page.getByRole("button", { name: "Clear all" });
+  await clear.focus();
+  await page.keyboard.press("Enter");
+  await expect(chips).toHaveCount(0);
+  await expect(
+    page.getByRole("combobox", { name: "Search cities, buildings, units and tickets" }),
+  ).toBeFocused();
 });
 
 test("nothing found says why and how to widen the search", async ({ page }) => {
