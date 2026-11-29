@@ -1,31 +1,14 @@
 import { readFile } from "node:fs/promises";
-import { AxeBuilder } from "@axe-core/playwright";
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
-import { expect, test as base } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { z } from "zod";
 import type { Page } from "@playwright/test";
 import { authOrigin, credentialsFile, credentialsSchema, guestCode } from "../scripts/auth-e2e";
+import { checkAccessibility, test } from "./auth-fixture";
 
 const credentials = async () =>
   credentialsSchema.parse(JSON.parse(await readFile(credentialsFile, "utf8")));
-
-async function checkAccessibility(page: Page) {
-  // A dialog that is still fading in has blended colours, which axe reads as low contrast.
-  await page.evaluate(() =>
-    Promise.allSettled(
-      document
-        .getAnimations()
-        // The landing has looping animations; those never finish and do not fade anything in.
-        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
-        // A cancelled animation rejects its promise, which is as good as finished here.
-        .map((animation) => animation.finished),
-    ),
-  );
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(results.violations).toEqual([]);
-}
 
 // The API accepts each 30-second step once per account and tolerates one step of drift either
 // way. The current and the next step are handed out; the previous one could fall out of the
@@ -44,38 +27,6 @@ const sessionState = (page: Page) =>
     const response = await fetch("/auth/session");
     return response.ok ? response.json() : response.status;
   });
-
-// Every test fails on a CSP violation, a console error or a 4xx/5xx that it did not expect.
-const test = base.extend<{ allowedFailures: string[] }>({
-  allowedFailures: [[], { option: true }],
-  page: async ({ page, allowedFailures }, use) => {
-    // Compared against the route template: a ticket id in the path is written as `:id`.
-    const allowed = (url: string) =>
-      ["/api/vitals", ...allowedFailures].includes(
-        new URL(url || authOrigin).pathname.replace(/[0-9a-f-]{36}/, ":id"),
-      );
-    const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    page.on("console", (message) => {
-      if (message.type() !== "error") return;
-      if (!allowed(message.location().url)) errors.push(message.text());
-    });
-    page.on("response", (response) => {
-      const { pathname } = new URL(response.url());
-      if (response.status() >= 400 && !allowed(response.url())) {
-        errors.push(`${response.status()} ${pathname}`);
-      }
-    });
-    await page.addInitScript(() => {
-      document.addEventListener("securitypolicyviolation", (event) => {
-        document.documentElement.dataset.cspViolation = event.violatedDirective;
-      });
-    });
-    await use(page);
-    await expect(page.locator("[data-csp-violation]")).toHaveCount(0);
-    expect(errors).toEqual([]);
-  },
-});
 
 async function enterPassword(page: Page, account: { email: string; password: string }) {
   await page.getByLabel("Email").fill(account.email);
@@ -336,6 +287,122 @@ test.describe("guest verification", () => {
     await page.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("heading", { name: "Confirm it's you" })).toBeVisible();
     await expect(page.getByRole("radio", { name: "SMS" })).toBeChecked();
+  });
+});
+
+test.describe("guest cancel", () => {
+  // The refused cancel answers 409.
+  test.use({ allowedFailures: ["/auth/session", "/guest/step-up/cancel"] });
+
+  test("Cancel is refused in a code's first 30 seconds, the code still works, and Cancel works after them", async ({
+    page,
+  }) => {
+    const { guestToken, keyBoxCode } = await credentials();
+    const started = z.object({ id: z.uuid() });
+    async function sendCode() {
+      const response = page.waitForResponse((r) => r.url().endsWith("/guest/step-up/start"));
+      await page.getByRole("button", { name: "Send code" }).click();
+      return started.parse(await (await response).json()).id;
+    }
+    const cancelStatus = (id: string) =>
+      page.evaluate(
+        async (input) => {
+          const response = await fetch("/guest/step-up/cancel", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${input.token}`,
+            },
+            body: JSON.stringify({ id: input.id }),
+          });
+          return response.status;
+        },
+        { id, token: guestToken },
+      );
+
+    await page.goto(`/proto/auth/guest?guest=${guestToken}`);
+    const first = await sendCode();
+    const cancel = page.getByRole("button", { name: "Cancel" });
+    // The server refuses, so the button does not offer it: leaving now would strand the guest.
+    await expect(cancel).toBeDisabled();
+    expect(await cancelStatus(first)).toBe(409);
+
+    // 30 real seconds: the server's clock decides, not the page's.
+    await expect(cancel).toBeEnabled({ timeout: 40_000 });
+    await cancel.click();
+    await expect(page.getByRole("heading", { name: "Confirm it's you" })).toBeVisible();
+
+    // The old code is really gone: a new one can be sent at once.
+    const second = await sendCode();
+    await expect(page.getByRole("heading", { name: "Enter the code" })).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect(await cancelStatus(second)).toBe(409);
+    // A refused cancel leaves the code usable.
+    await page.getByLabel("Code", { exact: true }).fill(guestCode);
+    await page.getByRole("button", { name: "Verify" }).click();
+    await expect(page.getByText(keyBoxCode, { exact: true })).toBeVisible();
+  });
+});
+
+test.describe("dialog behaviour", () => {
+  test.use({ allowedFailures: ["/auth/session"], viewport: { width: 1280, height: 800 } });
+
+  test("Escape closes the sign-in dialog and leaves the landing chat behind it open", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "No hot water anywhere in the building" }).click();
+    const closeChat = page.getByRole("button", { name: "Close the chat" });
+    await expect(closeChat).toBeVisible();
+
+    await page.getByRole("button", { name: "Log in" }).click();
+    const dialog = page.getByRole("dialog", { name: "Log in" });
+    await expect(dialog.getByLabel("Email")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(closeChat).toBeVisible();
+
+    // With no dialog in the way, Escape still ends the chat.
+    await page.keyboard.press("Escape");
+    await expect(closeChat).toHaveCount(0);
+  });
+
+  test("a drag from the form to the backdrop keeps the dialog; a click on the backdrop closes it", async ({
+    page,
+  }) => {
+    await page.goto("/proto/auth");
+    await page.getByRole("button", { name: "Log in" }).click();
+    const dialog = page.getByRole("dialog", { name: "Log in" });
+    const heading = await dialog.getByRole("heading", { name: "Log in" }).boundingBox();
+    if (!heading) throw new Error("The dialog heading must be visible");
+    await page.mouse.move(heading.x + 5, heading.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(8, 400, { steps: 5 });
+    await page.mouse.up();
+    await expect(dialog).toBeVisible();
+
+    await page.mouse.click(8, 400);
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test("a key box answer that arrives after the dialog was closed is dropped", async ({ page }) => {
+    // Demo data: its release answers after 400 ms.
+    await page.goto("/proto/auth/key-box");
+    const trigger = page.getByRole("button", { name: "Show key box code" });
+    await trigger.click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Authenticator code").fill("123456");
+    await dialog.getByRole("button", { name: "Show key box code" }).click();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+
+    await trigger.click();
+    await expect(page.getByRole("dialog", { name: "Confirm it's you" })).toBeVisible();
+    // Past the pending answer: the new opening still asks for a code and shows none.
+    await page.waitForTimeout(1000);
+    await expect(page.getByRole("dialog", { name: "Confirm it's you" })).toBeVisible();
+    await expect(page.getByRole("timer")).toHaveCount(0);
+    await expect(dialog.getByLabel("Authenticator code")).toHaveValue("");
   });
 });
 

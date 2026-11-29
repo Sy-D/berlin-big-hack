@@ -76,6 +76,15 @@ The tests perform the user's job and assert outcomes: `GET /auth/session` report
 | Contrast while animating | Ran axe while the step-up dialog was still fading in.                     | axe reported `color-contrast` 4.4:1 on the blended description text. The helper now waits for running animations first.                 |
 | Budget                   | The demo page counted the lazily loaded authenticator setup (QR encoder). | `bun run budget` exited 1: `/proto/auth` had 50,729 route JS Brotli bytes. The setup chunk is now excluded like the chart (see below).  |
 
+Review fixes (judge ruling on PR #58), each seen to fail on 2026-11-29 with the fix removed (redact build):
+
+| Fix                      | Temporary change                                        | Result                                                                                                   |
+| ------------------------ | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Guest Cancel inside 30 s | Cancel no longer disabled while the wait runs.          | `guest cancel` exited 1 at `toBeDisabled`. The test runs against the real API and waits 30 real seconds. |
+| Escape behind the dialog | Removed `stopPropagation` for Escape on the `<dialog>`. | `Escape closes the sign-in dialog and leaves the landing chat …` exited 1: the chat had closed too.      |
+| Drag to the backdrop     | Closed on any click whose target is the dialog element. | `a drag from the form to the backdrop keeps the dialog …` exited 1: the dialog had closed.               |
+| Late key-box answer      | Removed the mounted guard in `Confirm`.                 | `a key box answer that arrives after the dialog was closed is dropped` exited 1: the code was shown.     |
+
 The static test server has no handler for a form post, so the native submit in the test ends on a 404. The production server should answer `POST /sign-in` with `303 See Other` to the same path.
 
 The sign-in is a dialog (`SignInDialog`) opened by the "Log in" button in the landing header (`data-slot="account"`), laid out like the shadcn `login-02` block. `/sign-in` renders the same form as a page. `/proto/auth` is a demo of the dialog with demo data; `/proto/auth/key-box` and `/proto/auth/guest` show the two step-up components.

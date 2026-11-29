@@ -1,7 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./auth-fixture";
 
 // Launch flags force a browser of their own, so this case has its own file.
 test.use({
+  // A signed-out visit asks for the session and gets a 401.
+  allowedFailures: ["/auth/session"],
   viewport: { width: 1280, height: 800 },
   launchOptions: { args: ["--disable-webgl", "--disable-webgl2"] },
 });

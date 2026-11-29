@@ -55,7 +55,7 @@ export interface StaffAuth {
 }
 
 const sessionBody = z.object({ state: z.enum(["mfa_pending", "enroll_required", "full"]) });
-const stagedSetup = z.object({ totpURI: z.string() });
+const stagedSetup = z.object({ totpURI: z.url() });
 const confirmedSetup = z.object({ backupCodes: z.array(z.string()) });
 
 export const staffAuth: StaffAuth = {
@@ -126,7 +126,7 @@ export function releaseKeyBox(ticketId: string, unitId: string): ReleaseKeyBox {
 
 export interface GuestStepUp {
   /** The masked booked phone and the channel the reservation prefers. Null when the link is no longer valid. */
-  destination(): Promise<{ phoneHint: string; channel: Channel } | null>;
+  destination(): Promise<{ phoneHint: string; channel: Channel } | "failed" | null>;
   /** `busy`: an earlier code is still active. `limited`: the daily cap is reached. */
   start(channel: Channel): Promise<{ id: string } | "busy" | "limited" | "failed">;
   check(
@@ -154,7 +154,10 @@ export function guestStepUp(token: string): GuestStepUp {
       const response = await request("/guest/step-up", {
         headers: { Authorization: `Bearer ${token}` },
       });
-      return response?.ok ? read(response, destination) : null;
+      // Only a refused token means the link is no good. A network failure or a server error
+      // must not tell a guest with a valid link that it expired.
+      if (response?.status === 401 || response?.status === 404) return null;
+      return (response?.ok ? await read(response, destination) : null) ?? "failed";
     },
     async start(channel) {
       const response = await post("/guest/step-up/start", JSON.stringify({ channel }), token);

@@ -96,7 +96,8 @@ function Enter({
   status,
   onReleased,
   onResend,
-  onBack,
+  onCancel,
+  onClosed,
 }: {
   stepUp: GuestStepUp;
   destination: Destination;
@@ -106,12 +107,16 @@ function Enter({
   status: string;
   onReleased: (keyBoxCode: string) => void;
   onResend: () => Promise<string | undefined>;
-  onBack: (notice?: string) => void;
+  /** Cancels the code on the server. False when the server refused, so the code is still live. */
+  onCancel: () => Promise<boolean>;
+  /** The code is closed or expired: back to the channel choice with the reason. */
+  onClosed: (notice: string) => void;
 }) {
   const focus = useStepFocus();
   const wait = useSecondsLeft(challenge.sentAt + resendAfterSeconds * 1000);
   const [pending, setPending] = useState(false);
   const [resending, setResending] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string>();
 
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
@@ -125,7 +130,7 @@ function Enter({
     setPending(true);
     setError(undefined);
     const result = await stepUp.check(challenge.id, code);
-    if (result === "closed") return onBack("That code is no longer valid. Send a new one.");
+    if (result === "closed") return onClosed("That code is no longer valid. Send a new one.");
     setPending(false);
     if (result === "unavailable") {
       setError("There is no key box code for this booking. Message us and we will help.");
@@ -167,7 +172,20 @@ function Enter({
         >
           {wait > 0 ? `Send a new code in ${clock(wait)}` : "Send a new code"}
         </TextButton>
-        <TextButton onClick={() => onBack()}>Cancel</TextButton>
+        <TextButton
+          // The API refuses to cancel a code in its first 30 s. Leaving sooner would strand the
+          // guest: the old code stays live, so no new one can be sent, and its field is gone.
+          disabled={wait > 0 || cancelling}
+          onClick={async () => {
+            setCancelling(true);
+            setError(undefined);
+            if (await onCancel()) return;
+            setCancelling(false);
+            setError("We couldn't cancel the code. Use it, or try again.");
+          }}
+        >
+          Cancel
+        </TextButton>
       </div>
       <p role="status" className="sr-only">
         {status}
@@ -195,7 +213,8 @@ export function GuestVerification({
   stepUp: GuestStepUp;
   onVerified?: (keyBoxCode: string) => void;
 }) {
-  const [destination, setDestination] = useState<Destination | null>();
+  const [destination, setDestination] = useState<Destination | "failed" | null>();
+  const [attempt, setAttempt] = useState(0);
   const [channel, setChannel] = useState<Channel>("sms");
   const [challenge, setChallenge] = useState<{ id: string; sentAt: number }>();
   const [notice, setNotice] = useState<string>();
@@ -211,7 +230,8 @@ export function GuestVerification({
     return () => {
       current = false;
     };
-  }, [stepUp]);
+    // `attempt` asks again from the retry button.
+  }, [stepUp, attempt]);
   useEffect(() => {
     if (keyBoxCode) done.current?.focus();
   }, [keyBoxCode]);
@@ -227,6 +247,26 @@ export function GuestVerification({
   }
 
   if (destination === undefined) return <p className="text-muted-foreground">Loading…</p>;
+  if (destination === "failed") {
+    return (
+      <div className="grid gap-5">
+        <StepHeader>
+          <StepHeading>We couldn't load your booking</StepHeading>
+          <Lead>{unreachable}</Lead>
+        </StepHeader>
+        <Button
+          variant="outline"
+          className="h-11 w-full text-base"
+          onPress={() => {
+            setDestination(undefined);
+            setAttempt(attempt + 1);
+          }}
+        >
+          Try again
+        </Button>
+      </div>
+    );
+  }
   if (destination === null) {
     return (
       <StepHeader>
@@ -279,8 +319,14 @@ export function GuestVerification({
           if (!failed) setStatus(`New code sent by ${channelName[channel]}.`);
           return failed;
         }}
-        onBack={(reason) => {
-          if (!reason) void stepUp.cancel(challenge.id);
+        onCancel={async () => {
+          if (!(await stepUp.cancel(challenge.id))) return false;
+          setNotice(undefined);
+          setStatus("");
+          setChallenge(undefined);
+          return true;
+        }}
+        onClosed={(reason) => {
           setNotice(reason);
           setStatus("");
           setChallenge(undefined);

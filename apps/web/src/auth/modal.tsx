@@ -27,6 +27,7 @@ export function Modal({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const downOnBackdrop = useRef(false);
   const [open, setOpen] = useState(false);
   const close = () => dialog.current?.close();
   return (
@@ -54,9 +55,19 @@ export function Modal({
           // focus would have nowhere to go.
           button.current?.focus();
         }}
+        onKeyDown={(event) => {
+          // The browser closes the dialog on Escape. The key must not also reach a page-level
+          // handler behind it, such as the landing's, which would end the chat as well.
+          if (event.key === "Escape") event.stopPropagation();
+        }}
+        onPointerDown={(event) => {
+          downOnBackdrop.current = event.target === event.currentTarget;
+        }}
         onClick={(event) => {
-          // A click on the backdrop lands on the dialog element itself.
-          if (event.target === event.currentTarget) close();
+          // A click on the backdrop lands on the dialog element itself. So does the click of a
+          // drag that starts on text inside and ends outside, for example while selecting the
+          // backup codes; only a press that also began on the backdrop closes.
+          if (event.target === event.currentTarget && downOnBackdrop.current) close();
         }}
       >
         {open && (

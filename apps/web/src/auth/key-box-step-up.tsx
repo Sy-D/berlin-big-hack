@@ -20,6 +20,13 @@ function Confirm({
   const field = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
 
   useEffect(() => {
     // A dialog asks for the code on purpose, so the field takes focus, except on touch, where
@@ -38,6 +45,9 @@ function Confirm({
     setPending(true);
     setError(undefined);
     const result = await release(code);
+    // The dialog was closed while the request ran. The answer is dropped: a code must not sit
+    // in memory, or appear in a later opening that never asked for it.
+    if (!mounted.current) return;
     if (
       result !== "invalid" &&
       result !== "signed_out" &&
