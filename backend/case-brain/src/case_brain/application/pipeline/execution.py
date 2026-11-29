@@ -155,7 +155,13 @@ class StepExecutor:
         if is_job:
             self.job_categories.add(category or case.case_type)
             vendor, blocked = book_vendor(
-                ctx, category or case.case_type, case.city, case.priority, case.money_left, self.failed_vendors, case.unit_id
+                ctx,
+                category or case.case_type,
+                case.city,
+                case.priority,
+                case.money_left,
+                self.failed_vendors,
+                case.unit_id,
             )
             if blocked:
                 return self._block(
