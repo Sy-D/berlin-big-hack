@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
+import { Link } from "@tanstack/react-router";
 import type { ChatThread } from "@/components/chat/chat-panel";
 import { Chat, type Turn } from "./chat";
 import { ModelPanel } from "./model-panel";
@@ -178,6 +179,9 @@ export function LandingSplitPage() {
       <header className={styles.topBar}>
         <h1 className={styles.brand}>SpareKey</h1>
         <span className={styles.demoTag}>Demo building, Torstrasse 112</span>
+        <Link className={styles.barLink} to="/proto/explore">
+          Explore
+        </Link>
         <div className={styles.account} data-slot="account">
           {staffLogin ? (
             <a className={styles.login} href={staffLogin}>
