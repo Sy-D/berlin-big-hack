@@ -227,6 +227,7 @@ export function createApp(config: Config) {
   app.post("/auth/verify/phone", async (c) => {
     const { id, code } = await input(c, verifyInput);
     const finish = await verify.check(id, await withStaff(c, staffBinding), code);
+    if (finish === "expired") return c.json({ error: "expired" }, 401);
     return rotate(
       c,
       await withStaff(c, async (tx, s) => {
@@ -260,7 +261,8 @@ export function createApp(config: Config) {
     );
     if (!binding) return c.body(null, 401);
     const finish = await verify.check(id, binding, code);
-    if (!finish) return c.body(null, 401);
+    if (finish === "expired") return c.json({ error: "expired" }, 401);
+    if (!finish) return c.json({ error: "invalid_factor" }, 401);
     const ok = await withStaff(c, async (tx, s) => {
       if (!(await finish(tx, enrollBinding(s, data)))) return false;
       await tx
@@ -310,6 +312,7 @@ export function createApp(config: Config) {
     const { id, code } = await input(c, verifyInput),
       b = await guest(c);
     const finish = await verify.check(id, b, code);
+    if (finish === "expired") return c.json({ error: "expired" }, 401);
     if (!finish) return c.json({ error: "invalid_factor" }, 401);
     const key = await db.transaction(async (tx) =>
       (await finish(tx, b)) ? config.guest.keyBox(b, tx) : undefined,

@@ -69,7 +69,7 @@ export function challenges(
       throw new HTTPException(422);
     return phone.number;
   }
-  function matches(id: string, b: Binding) {
+  function bound(id: string, b: Binding) {
     return and(
       eq(challenge.id, id),
       eq(challenge.active, true),
@@ -77,8 +77,10 @@ export function challenges(
       eq(challenge.sessionId, b.sessionId),
       eq(challenge.purpose, b.purpose),
       eq(challenge.destination, digest(number(b))),
-      gt(challenge.expiresAt, sql`clock_timestamp()`),
     );
+  }
+  function matches(id: string, b: Binding) {
+    return and(bound(id, b), gt(challenge.expiresAt, sql`clock_timestamp()`));
   }
   return {
     async start(b: Binding, ip: string) {
@@ -142,7 +144,14 @@ export function challenges(
           and(matches(id, b), eq(challenge.busy, false), sql`${challenge.providerId} is not null`),
         )
         .returning();
-      if (!row?.providerId) return null;
+      if (!row?.providerId) {
+        // Only the bound session learns that its own challenge expired; the provider is not called.
+        const [stale] = await db
+          .select({ id: challenge.id })
+          .from(challenge)
+          .where(and(bound(id, b), lte(challenge.expiresAt, sql`clock_timestamp()`)));
+        return stale ? "expired" : null;
+      }
       const ok = await provider.check(row.providerId, code).catch(() => false);
       return async (tx: Transaction, current: Binding) => {
         const updated = await tx
