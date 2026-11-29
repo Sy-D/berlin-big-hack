@@ -55,6 +55,12 @@ class MemoryRules(BaseModel):
     keep_recent_lines: int = Field(gt=0, le=100)
 
 
+class SpendRules(BaseModel):
+    daily_repair_budget_eur: float = Field(default=0, ge=0, le=1_000_000)  # 0 = no daily limit
+    max_jobs_per_ticket: int = Field(default=3, ge=1, le=20)
+    compensation_per_ticket_eur: float = Field(default=50, ge=0, le=10_000)
+
+
 class Guardrails(BaseModel):
     run: RunLimits
     on_breach: str = Field(pattern="^(fallback|stop)$")
@@ -66,6 +72,7 @@ class Guardrails(BaseModel):
     janitor: Janitor
     eval: EvalRules
     memory: MemoryRules
+    spend: SpendRules = SpendRules()
 
 
 def scaled(rails: Guardrails, *, time_scale: float = 1.0, cost_scale: float = 1.0) -> Guardrails:

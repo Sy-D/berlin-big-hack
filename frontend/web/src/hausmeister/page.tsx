@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   changeStatus,
@@ -64,6 +65,8 @@ export function HausmeisterPage() {
   if (roster.isError) {
     return (
       <main className={styles.page}>
+        <TopBar />
+        <h1 className={styles.title}>Hausmeister</h1>
         <p className={styles.error} role="alert">
           The case brain is not reachable. Start it with <code>make up</code> and reload.
         </p>
@@ -78,9 +81,9 @@ export function HausmeisterPage() {
 
   return (
     <main className={styles.page}>
+      <TopBar />
       <header className={styles.header}>
         <div>
-          <p className={styles.eyebrow}>SpareKey · Hausmeister</p>
           <h1 className={styles.title}>{caretaker ? caretaker.name : "Loading…"}</h1>
           {caretaker ? (
             <p className={styles.sub}>
@@ -180,6 +183,17 @@ export function HausmeisterPage() {
         </p>
       )}
     </main>
+  );
+}
+
+function TopBar() {
+  return (
+    <div className={styles.topBar}>
+      <Link to="/" className={styles.brand}>
+        SpareKey
+      </Link>
+      <p className={styles.eyebrow}>Hausmeister</p>
+    </div>
   );
 }
 

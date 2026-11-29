@@ -1,0 +1,694 @@
+/* The guest flow (/guest): the prompt hero with its docked field, the hero chat, the building story and the example
+   numbers. Layout after deindeutschland's hero (.hero, .subtitle, the docked .search, the hero chat, .enter); the look
+   is Arbio's, from base.css: ink on white, filled grey cards with no borders or shadows, display type at weight 400,
+   mono for tags, numbers and buttons, lime only behind ink. Everything lives in stylesheets: the production CSP allows
+   no style attributes, and the few measured values go through CSSOM. */
+
+.page {
+  --ink: var(--color-ink);
+  --ink-muted: var(--color-ink-muted);
+  --ink-faint: var(--color-ink-muted);
+  --surface: var(--color-paper);
+  --surface-2: var(--color-grey-100);
+  --line: var(--color-grey-200);
+  --focus: var(--color-ink);
+  --lit: var(--color-lit);
+  --ease: var(--ease-out-brand);
+  /* Tokens the prompt input in components/chat reads. */
+  --blue: var(--color-ink);
+  --accent: var(--color-ink);
+  --beam-a: var(--color-lime-deep);
+  --beam-b: var(--color-lime);
+  --voice-ring: color-mix(in srgb, var(--color-lime-deep) 45%, transparent);
+  --field-width: min(44rem, calc(100% - 2rem));
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.page :is(button, a, select, input):focus-visible,
+.log:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.topBar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: 4rem;
+  padding: 0 max(1rem, 3vw);
+}
+
+.brand {
+  color: inherit;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1;
+  text-decoration: none;
+}
+
+/* The eyebrow tag, lime behind ink. */
+.tag {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--color-lime);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.topBar .tag {
+  align-self: center;
+}
+
+/* The first screen, top to bottom: the question, one apartment, the examples; the field is docked at the bottom. */
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100svh;
+  min-height: 36rem;
+  padding: 5rem 1rem 8.5rem;
+  text-align: center;
+}
+
+.heroCopy {
+  flex: none;
+}
+
+.heading {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 4.2vw, 3.5rem);
+  font-weight: 400;
+  line-height: 1.05;
+  text-wrap: balance;
+  animation: enter 900ms var(--ease-out-brand) 60ms backwards;
+}
+
+.subtitle {
+  max-width: 32rem;
+  margin: 0 auto;
+  color: var(--color-ink-muted);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+  animation: enter 900ms var(--ease-out-brand) 180ms backwards;
+}
+
+/* One calm apartment. It takes the room left between the copy and the examples. */
+.unit {
+  position: relative;
+  flex: 1 1 0;
+  width: min(40rem, 100%);
+  min-height: 0;
+  animation: enter 900ms var(--ease-out-brand) 260ms backwards;
+}
+
+/* Contained in whatever room is left, so it never runs into the examples. */
+.unit img {
+  position: absolute;
+  inset: 1rem 0;
+  width: 100%;
+  height: calc(100% - 2rem);
+  object-fit: contain;
+  user-select: none;
+}
+
+.heroBelow {
+  flex: none;
+  width: var(--field-width);
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  /* Controls fade in where they stay: nothing moves under the pointer. */
+  animation: settle 900ms var(--ease-out-brand) 340ms backwards;
+}
+
+.pill {
+  min-height: 2.5rem;
+  padding: 0.5rem 0.875rem;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--color-grey-100);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease-standard),
+    box-shadow 150ms var(--ease-standard),
+    transform 150ms ease-out;
+}
+
+/* The example now swapping in the field. */
+.pill[data-active] {
+  background: var(--color-lime);
+}
+
+.pill:active {
+  transform: scale(0.97);
+}
+
+.dock {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+  width: var(--field-width);
+  translate: -50% 0;
+  text-align: start;
+  animation: settle 900ms var(--ease-out-brand) 420ms backwards;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(8px);
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+  }
+}
+
+/* The chat: the title and the apartment step aside, the field stays docked and the answers stack above it. */
+.hero[data-chatting] :is(.heroCopy, .unit) {
+  display: none;
+}
+
+.log {
+  position: absolute;
+  z-index: 2;
+  inset: 4.5rem 0 var(--log-bottom, 9rem);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  /* Answers fade out under the top bar and behind the field. */
+  mask-image: linear-gradient(transparent, #000 3rem, #000 calc(100% - 2rem), transparent);
+}
+
+.logInner {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 1rem;
+  width: var(--field-width);
+  margin: auto auto 0;
+  padding: 2.5rem 0 1.5rem;
+  text-align: start;
+}
+
+.chatTools {
+  position: absolute;
+  z-index: 6;
+  top: 5.5rem;
+  left: calc(50% + min(22rem, 50% - 1rem) + 0.75rem);
+}
+
+/* Full screen lifts the chat out of the page; the sections below step out. */
+.hero[data-full] {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  height: 100dvh;
+  min-height: 0;
+  background: var(--color-paper);
+}
+
+.hero[data-full] .log {
+  top: 1rem;
+}
+
+.hero[data-full] .chatTools {
+  top: 1.25rem;
+  right: 1.25rem;
+  left: auto;
+}
+
+.urgency {
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--radius-md);
+  background: var(--color-urgent-bg);
+  color: var(--color-urgent-fg);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.urgency[data-urgency="Same-day"] {
+  background: var(--color-same-day-bg);
+  color: var(--color-same-day-fg);
+}
+
+.unitLabel {
+  margin: 0 0 0.5rem;
+  color: var(--color-ink-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.reasoning {
+  margin: 1rem 0 0;
+  color: var(--color-ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.follow,
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-transform: uppercase;
+  text-underline-offset: 4px;
+}
+
+.follow {
+  margin-top: 0.5rem;
+}
+
+/* The statement between the hero and the story. */
+.manifesto {
+  width: var(--container-page);
+  margin-inline: auto;
+  padding-block: var(--spacing-section);
+}
+
+.manifestoText {
+  max-width: 52.75rem;
+  margin-inline: auto;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* The building story. Wide screens with WebGL 2 pin the building on the right; elsewhere each panel has a still. */
+.story {
+  display: grid;
+  width: var(--container-page);
+  margin-inline: auto;
+}
+
+.story[data-immersive] {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  column-gap: 2rem;
+}
+
+.stage {
+  position: sticky;
+  top: 0;
+  grid-row: 1;
+  grid-column: 2;
+  align-self: start;
+  height: 100svh;
+  overflow: hidden;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 600ms ease;
+}
+
+.story[data-ready] .canvas {
+  opacity: 1;
+}
+
+.labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Moved by the scene through CSSOM (transform and opacity). */
+.label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-md);
+  background: var(--lit);
+  color: var(--color-paper);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.panels {
+  grid-row: 1;
+  grid-column: 1;
+  display: grid;
+  gap: 1rem;
+}
+
+.panel {
+  display: flex;
+  align-items: center;
+}
+
+.story[data-immersive] .panel {
+  min-height: 100svh;
+}
+
+.panelInner {
+  display: grid;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 34rem;
+  padding: 1.5rem;
+  border-radius: var(--radius-card);
+  background: var(--color-grey-100);
+}
+
+.still {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-xl);
+  background: var(--color-paper);
+}
+
+.panelTitle,
+.sectionTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 400;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.panelBody {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/* A piece of the real interface, on white inside the grey card. */
+.note {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border-radius: var(--radius-xl);
+  background: var(--color-paper);
+}
+
+.noteHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.noteTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+
+.noteBody {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.code {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+
+.countdown {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* The Arbio button: 40px, 8px radius, mono uppercase label, an overlay on hover, a small press. */
+.button,
+.buttonQuiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--arbio-button-height);
+  padding: 0 1rem;
+  border: 0;
+  border-radius: var(--radius-lg);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.43;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    box-shadow 150ms var(--ease-standard),
+    transform 150ms ease-out;
+}
+
+.button {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.buttonQuiet {
+  background: var(--color-grey-200);
+  color: var(--color-ink);
+}
+
+.button:active,
+.buttonQuiet:active {
+  transform: scale(0.96);
+}
+
+/* The example numbers after the story. */
+.factsSection {
+  width: var(--container-page);
+  margin-inline: auto;
+  padding-block: var(--spacing-section);
+}
+
+.factsHead {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 10rem;
+  padding: 1.5rem;
+  border-radius: var(--radius-card);
+  background: var(--color-grey-100);
+}
+
+.statValue {
+  font-family: var(--font-mono);
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.statLabel {
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  line-height: 1.43;
+  text-wrap: pretty;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pill:hover,
+  .buttonQuiet:hover {
+    box-shadow: var(--overlay-hover);
+  }
+
+  .button:hover {
+    box-shadow: var(--overlay-hover-on-ink);
+  }
+}
+
+/* The apartment fades and settles as the page scrolls on to the story; scroll-linked, never pinned. */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .unit img {
+      animation: unit-out linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 60svh;
+    }
+  }
+}
+
+@keyframes unit-out {
+  to {
+    opacity: 0;
+    transform: translateY(-1.5rem) scale(0.94);
+  }
+}
+
+@media (min-width: 40rem) {
+  .manifestoText {
+    font-size: 2.5rem;
+    line-height: 1.1;
+  }
+
+  .panelInner {
+    padding: 2rem;
+  }
+
+  .panelTitle,
+  .sectionTitle {
+    font-size: 2.5rem;
+  }
+
+  .panelBody {
+    font-size: 1.125rem;
+    line-height: 1.4;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .manifestoText {
+    font-size: 3rem;
+    line-height: 1;
+  }
+
+  .stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .stat {
+    min-height: 12.5rem;
+    padding: 2rem;
+  }
+
+  .statValue {
+    font-size: 2.5rem;
+  }
+
+  .statLabel {
+    font-size: 1.125rem;
+    line-height: 1.4;
+  }
+}
+
+/* Phones: the examples scroll sideways in one row, the chat tools sit under the top bar. */
+@media (max-width: 40rem) {
+  .hero {
+    padding: 4.5rem 1rem 7.5rem;
+  }
+
+  .heroBelow {
+    width: calc(100% + 2rem);
+    margin-inline: -1rem;
+  }
+
+  .pills {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    padding-inline: 1rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .dock {
+    bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+
+  .log {
+    top: 6.5rem;
+  }
+
+  .chatTools {
+    top: 4.25rem;
+    right: 1rem;
+    left: auto;
+    display: flex;
+  }
+
+  .topBar .tag {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heading,
+  .subtitle,
+  .unit,
+  .pills,
+  .dock {
+    animation: none;
+  }
+
+  .canvas,
+  .pill,
+  .button,
+  .buttonQuiet {
+    transition: none;
+  }
+}

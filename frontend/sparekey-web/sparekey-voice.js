@@ -139,7 +139,15 @@
 
   function stopSpeaking() {
     if (!playback) return;
-    playback.audio?.pause();
+    try {
+      playback.source?.stop();
+    } catch {
+      /* already stopped */
+    }
+    playback.source?.disconnect();
+    if (playback.context && playback.context.state !== "closed") {
+      void playback.context.close().catch(() => {});
+    }
     playback.controller.abort();
     playback.end?.();
     playback = null;
@@ -159,10 +167,11 @@
     }
     if (part) parts.push(part);
     stopSpeaking();
-    const turn = { controller: new AbortController() };
+    const turn = { controller: new AbortController(), context: new AudioContext() };
     playback = turn;
     signal("processing");
     try {
+      await turn.context.resume();
       for (const chunk of parts) {
         const response = await fetch("/api/sparekey-public/voice/tts", {
           method: "POST",
@@ -171,24 +180,25 @@
           signal: turn.controller.signal,
         });
         if (!response.ok) throw new Error("Voice reply unavailable.");
-        const url = URL.createObjectURL(await response.blob());
-        try {
-          if (playback !== turn) break;
-          turn.audio = new Audio(url);
-          signal("speaking");
-          await new Promise((resolve, reject) => {
-            turn.end = resolve;
-            turn.audio.onended = resolve;
-            turn.audio.onerror = () => reject(new Error("Voice playback failed."));
-            turn.audio.play().catch(reject);
-          });
-        } finally {
-          URL.revokeObjectURL(url);
-        }
+        const buffer = await turn.context.decodeAudioData(await response.arrayBuffer());
+        if (playback !== turn) break;
+        const source = turn.context.createBufferSource();
+        source.buffer = buffer;
+        source.connect(turn.context.destination);
+        turn.source = source;
+        signal("speaking");
+        await new Promise((resolve) => {
+          turn.end = resolve;
+          source.onended = resolve;
+          source.start();
+        });
+        source.disconnect();
+        if (turn.source === source) turn.source = null;
       }
     } catch (error) {
       if (!turn.controller.signal.aborted) throw error;
     } finally {
+      if (turn.context.state !== "closed") void turn.context.close().catch(() => {});
       if (playback === turn) {
         playback = null;
         signal("idle");

@@ -18,13 +18,14 @@ const state = {
   startedAt: 0,
   timer: null,
   holding: false,
+  micLevel: 0,
 };
 const SILENCE = new Int16Array(FRAME).buffer;
 
-// The call view's voice ring only reads call state: processing while the call rings or connects, listening
-// while the guest holds to talk, speaking while Poppy's audio is queued, idle otherwise.
+// The call view's voice ring reads live microphone energy from the PCM frames while holding to talk,
+// processing while the call rings or connects, speaking while Poppy's audio is queued, idle otherwise.
 const voiceRing = mountVoiceRing(document.querySelector("#call .voice-ring"), () =>
-  state.holding ? 0.5 + 0.3 * Math.abs(Math.sin(performance.now() / 160)) : 0,
+  state.holding ? state.micLevel : 0,
 );
 function ringState() {
   if ($("call").hidden) return "idle";
@@ -239,31 +240,13 @@ $("callSpareKey").onclick = async () => {
 };
 
 // ---------- live audio with the brain ----------
-const WORKLET = `
-class Tap extends AudioWorkletProcessor {
-  constructor() { super(); this.buf = new Int16Array(${FRAME}); this.n = 0; }
-  process(inputs) {
-    const ch = inputs[0][0];
-    if (!ch) return true;
-    for (let i = 0; i < ch.length; i++) {
-      const s = Math.max(-1, Math.min(1, ch[i]));
-      this.buf[this.n++] = s < 0 ? s * 0x8000 : s * 0x7fff;
-      if (this.n === ${FRAME}) { this.port.postMessage(this.buf.slice(0).buffer, []); this.n = 0; }
-    }
-    return true;
-  }
-}
-registerProcessor("tap", Tap);`;
-
 async function openAudio() {
   state.ctx = new AudioContext({ sampleRate: RATE });
   await state.ctx.resume();
   state.mic = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
   });
-  await state.ctx.audioWorklet.addModule(
-    URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })),
-  );
+  await state.ctx.audioWorklet.addModule("/sparekey-tap-worklet.js");
   state.node = new AudioWorkletNode(state.ctx, "tap");
   state.ctx.createMediaStreamSource(state.mic).connect(state.node);
 }
@@ -278,8 +261,20 @@ function startMedia(media) {
         JSON.stringify({ type: "start", grant: media.grant, format: media.format || "pcm_16000" }),
       );
       // push-to-talk: the mic only counts while the button is held; silence keeps the stream's clock running
-      state.node.port.onmessage = (e) =>
-        ws.readyState === 1 && ws.send(state.holding ? e.data : SILENCE);
+      state.node.port.onmessage = (e) => {
+        if (state.holding) {
+          const samples = new Int16Array(e.data);
+          let energy = 0;
+          for (let i = 0; i < samples.length; i += 4) {
+            const s = samples[i] / 32768;
+            energy += s * s;
+          }
+          state.micLevel = Math.min(1, Math.sqrt((4 * energy) / samples.length) * 9);
+        } else {
+          state.micLevel = 0;
+        }
+        if (ws.readyState === 1) ws.send(state.holding ? e.data : SILENCE);
+      };
       $("call").classList.remove("ringing");
       $("callTitle").textContent = "Poppy";
       $("callState").textContent = "Connected · hold the button while you speak";
@@ -354,7 +349,15 @@ function endCall(message) {
     void state.transport?.send({ type: "end", callId: state.call.id }).catch(() => {});
   state.mic?.getTracks().forEach((t) => t.stop());
   state.ctx?.close().catch(() => {});
-  Object.assign(state, { mic: null, ctx: null, node: null, sources: [], playAt: 0, call: null });
+  Object.assign(state, {
+    mic: null,
+    ctx: null,
+    node: null,
+    sources: [],
+    playAt: 0,
+    call: null,
+    micLevel: 0,
+  });
   clearInterval(state.timer);
   $("timer").textContent = "";
   $("callState").textContent = message || "Call ended.";

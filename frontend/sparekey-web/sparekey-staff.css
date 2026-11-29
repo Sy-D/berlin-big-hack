@@ -63,7 +63,7 @@ p {
   gap: 0.375rem;
   padding: 0.5rem 0.625rem;
   border-radius: var(--radius-md);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
   color: var(--color-grey-600);
   font: 400 var(--text-tag) / 1 var(--font-mono);
   text-transform: uppercase;
@@ -94,7 +94,7 @@ p {
   padding: 0;
   border: 0;
   border-radius: var(--radius-lg);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
   color: var(--color-ink);
   transition:
     box-shadow var(--duration-fast) var(--ease-out),
@@ -179,7 +179,7 @@ p {
   gap: 0.5rem;
   padding: 1.25rem 1.25rem 1.75rem;
   border-radius: var(--radius-card);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
   text-align: center;
   --field-bg: var(--color-white);
 }
@@ -259,7 +259,7 @@ p {
   margin: 1rem 0 0;
   padding: 0.375rem 0.375rem 0.375rem 1rem;
   border-radius: var(--radius-xl);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
   transition: box-shadow var(--duration-fast) var(--ease-out);
 }
 .ask-bar:focus-within {
@@ -313,7 +313,7 @@ p {
   min-height: 7.5rem;
   padding: 1rem;
   border-radius: var(--radius-card);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
 }
 .tile strong {
   order: -1;
@@ -361,7 +361,7 @@ p {
   gap: 0.5rem;
   padding: 1.25rem;
   border-radius: var(--radius-card);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
 }
 .issue-top,
 .issue-foot {
@@ -458,7 +458,7 @@ p {
   gap: 0.5rem;
   padding: 1.25rem;
   border-radius: var(--radius-card);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
 }
 .update small,
 .update b {
@@ -489,7 +489,7 @@ p {
   gap: 1rem;
   padding: 1rem 1.25rem;
   border-radius: var(--radius-xl);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
 }
 .route b {
   display: block;
@@ -510,7 +510,7 @@ p {
   gap: 1rem;
   padding: 1.5rem;
   border-radius: var(--radius-card);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
   --field-bg: var(--color-white);
 }
 .panel h2 {
@@ -528,7 +528,7 @@ p {
 .panel .panel {
   padding: 1rem 0 0;
   border-radius: 0;
-  box-shadow: inset 0 1px 0 var(--color-grey-100);
+  box-shadow: inset 0 1px 0 var(--color-grey-200);
 }
 .switch-row {
   display: flex;
@@ -549,7 +549,7 @@ p {
   width: min(100%, 60rem);
   padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
   background: var(--color-white);
-  box-shadow: 0 -1px 0 var(--color-grey-100);
+  box-shadow: 0 -1px 0 var(--color-grey-200);
   transform: translateX(-50%);
 }
 .bottom-nav button {
@@ -582,7 +582,7 @@ p {
 }
 @media (hover: hover) {
   .bottom-nav button:not(.selected):hover .nav-icon {
-    background: var(--color-grey-50);
+    background: var(--color-grey-100);
   }
 }
 
@@ -608,7 +608,7 @@ p {
 }
 .auth-art p:last-child {
   max-width: 34ch;
-  color: var(--color-grey-100);
+  color: var(--color-grey-200);
 }
 .auth-forms {
   display: grid;
@@ -662,7 +662,7 @@ p {
 .dialog-meta {
   padding: 0.75rem 1rem;
   border-radius: var(--radius-lg);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
   color: var(--color-grey-600);
   font-size: 0.875rem;
 }
@@ -688,7 +688,7 @@ p {
   gap: 0.75rem;
   padding: 1.5rem 1rem;
   border-radius: var(--radius-card);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
   text-align: center;
 }
 #callState {
@@ -719,7 +719,7 @@ p {
   padding: 0 1rem;
   border: 0;
   border-radius: var(--radius-lg);
-  background: var(--color-grey-100);
+  background: var(--color-grey-200);
   color: var(--color-ink);
   font: 400 var(--text-button) / 1 var(--font-mono);
   text-transform: uppercase;

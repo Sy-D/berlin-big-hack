@@ -158,10 +158,9 @@ async function enableClosedAppCalls() {
   const permission =
     Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
   if (permission !== "granted")
-    throw new Error("Allow SpareKey notifications to receive closed-app calls.");
+    throw new Error("Allow Poppy notifications to receive closed-app calls.");
   const config = await api("/push/config");
-  if (!config.enabled)
-    throw new Error("Closed-app calls are not configured on this SpareKey server.");
+  if (!config.enabled) throw new Error("Closed-app calls are not configured on this Poppy server.");
   await navigator.serviceWorker.register("/sparekey-sw.js", { scope: "/" });
   const registration = await navigator.serviceWorker.ready;
   const base64 = config.publicKey.replace(/-/g, "+").replace(/_/g, "/");
@@ -269,8 +268,8 @@ function connectCalls() {
       return toast(message.error || "The username call could not start.");
     if (message.type === "call") return onCall(message.call);
   };
-  transport.onclose = () => toast("Call connection paused. SpareKey will reconnect automatically.");
-  transport.onopen = () => toast("SpareKey calls are connected again.");
+  transport.onclose = () => toast("Call connection paused. Poppy will reconnect automatically.");
+  transport.onopen = () => toast("Poppy calls are connected again.");
 }
 function showCall() {
   const dialog = $("callDialog");
@@ -279,7 +278,7 @@ function showCall() {
 function onCall(call) {
   if (call.direction === "incoming" && call.status === "ringing" && !alertedCalls.has(call.id)) {
     alertedCalls.add(call.id);
-    toast("Incoming SpareKey worker call");
+    toast("Incoming Poppy worker call");
   }
   const justAccepted =
     call.status === "accepted" && (state.call?.id !== call.id || state.call.status !== "accepted");
@@ -314,18 +313,18 @@ function onCall(call) {
   }
   showCall();
   $("callHeading").textContent =
-    call.direction === "incoming" ? "Incoming SpareKey agent call" : "Calling @" + call.handle;
+    call.direction === "incoming" ? "Incoming Poppy agent call" : "Calling @" + call.handle;
   $("callState").textContent =
     call.status === "ringing"
       ? call.direction === "incoming"
-        ? "SpareKey is calling you"
+        ? "Poppy is calling you"
         : "Waiting for worker…"
       : "Call connected";
   $("callContext").textContent =
     call.instructions ||
     (call.direction === "incoming"
       ? `Call from @${call.handle}. Accept to hear the task.`
-      : `@${call.handle} must accept before SpareKey shares the issue.`);
+      : `@${call.handle} must accept before Poppy shares the issue.`);
   $("acceptCall").hidden = !(call.direction === "incoming" && call.status === "ringing");
   $("declineCall").hidden = !(call.direction === "incoming" && call.status === "ringing");
   $("endCall").hidden = call.status !== "accepted" && call.direction !== "outgoing";
@@ -347,15 +346,15 @@ async function callWorker(issue) {
   if (!issue.workerHandle) return toast("Set a worker username for this role first.");
   if (!state.voiceEnabled) return toast("Gradium must be connected for agent calls.");
   const found = await api("/lookup", { handle: issue.workerHandle });
-  if (!found.user?.allowAI) return toast("This worker has not enabled SpareKey agent calls.");
+  if (!found.user?.allowAI) return toast("This worker has not enabled Poppy agent calls.");
   if (!found.user?.online && !found.user?.closedAppCalls)
     return toast("This worker has not enabled closed-app calls.");
-  const instructions = `SpareKey property task. Property ${issue.propertyCode}. Guest reported: ${issue.problem}. Your role is ${issue.role || "maintenance"}. Please confirm if you can take this task and when you can attend. Do not claim completion until you have finished the work.`;
+  const instructions = `Poppy property task. Property ${issue.propertyCode}. Guest reported: ${issue.problem}. Your role is ${issue.role || "maintenance"}. Please confirm if you can take this task and when you can attend. Do not claim completion until you have finished the work.`;
   state.activeIssueId = issue.id;
   await sendSignal({ type: "dial", issueId: issue.id, handle: issue.workerHandle });
   $("callState").textContent = "Calling @" + issue.workerHandle;
   $("callContext").textContent =
-    `SpareKey will share the ${issue.propertyCode} task only after the worker accepts.`;
+    `Poppy will share the ${issue.propertyCode} task only after the worker accepts.`;
   showCall();
 }
 async function voiceTurn(text) {
@@ -379,7 +378,7 @@ async function voiceTurn(text) {
       "I started a guest issue. Add the guest name, confirm the property code, and I will route it to the worker role.";
   } else if (/call|contact|reach/i.test(prompt) && issue) {
     reply = issue.workerHandle
-      ? `I am checking whether @${issue.workerHandle} can receive a SpareKey call for ${code}.`
+      ? `I am checking whether @${issue.workerHandle} can receive a Poppy call for ${code}.`
       : `The ${code} issue needs a worker username before I can call anyone.`;
     if (issue.workerHandle) void callWorker(issue).catch((error) => toast(error.message));
   } else if (/update|status|progress/i.test(prompt) && issue) {
@@ -397,8 +396,8 @@ async function voiceTurn(text) {
       "I can report a guest problem, check a property status, or call the assigned worker by username. Say a property code such as BER-204.";
   }
   state.lastReply = reply;
-  $("transcript").textContent += `\nSpareKey: ${reply}`;
-  $("voiceTitle").textContent = "SpareKey is ready for the next step";
+  $("transcript").textContent += `\nPoppy: ${reply}`;
+  $("voiceTitle").textContent = "Poppy is ready for the next step";
   $("speakReply").hidden = !state.voiceEnabled;
   if (state.voiceEnabled)
     await window.GradiumVoice.speak(reply, { language: "en" }).catch(() => {});
@@ -449,7 +448,7 @@ $("addIssue").onclick = () => $("issueDialog").showModal();
 $("problem").oninput = () => {
   const role = roleFor($("problem").value);
   $("roleSuggestion").textContent = role
-    ? `Suggested worker role: ${role}. SpareKey will use the username assigned to that role.`
+    ? `Suggested worker role: ${role}. Poppy will use the username assigned to that role.`
     : "No clear worker role. This issue will wait for office review.";
 };
 $("issueForm").onsubmit = async (event) => {
@@ -524,7 +523,7 @@ $("customerForm").onsubmit = async (event) => {
     await refresh();
     toast(
       result.queuedInApp
-        ? "Update saved in the guest’s SpareKey app."
+        ? "Update saved in the guest’s Poppy app."
         : "Update saved for the office. Add a guest username for in-app delivery.",
     );
   } catch (error) {
@@ -538,8 +537,8 @@ $("allowAI").onchange = async (event) => {
     await api("/settings", { allowAI: enabling }, "PATCH");
     toast(
       enabling
-        ? "You can receive SpareKey agent calls."
-        : "SpareKey agent calls are off for your username.",
+        ? "You can receive Poppy agent calls."
+        : "Poppy agent calls are off for your username.",
     );
   } catch (error) {
     event.target.checked = !enabling;
@@ -567,7 +566,7 @@ $("codeForm").onsubmit = async (event) => {
       code: $("code").value,
       handle: $("handle").value || undefined,
     });
-    if (result.needsHandle) return toast("Enter a username for this new SpareKey account.");
+    if (result.needsHandle) return toast("Enter a username for this new Poppy account.");
     await bootSignedIn(result.user);
   } catch (error) {
     toast(error.message);

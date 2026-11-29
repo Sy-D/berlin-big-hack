@@ -8,23 +8,20 @@ interface RouterContext {
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   component: Shell,
-  notFoundComponent: () => <h1 className="font-heading text-2xl font-semibold">Page not found</h1>,
-  errorComponent: () => (
-    <h1 className="font-heading text-2xl font-semibold">Unable to load this page</h1>
-  ),
+  notFoundComponent: () => <h1 className={heading}>Page not found</h1>,
+  errorComponent: () => <h1 className={heading}>Unable to load this page</h1>,
 });
 
+const heading = "font-heading text-3xl font-normal text-balance sm:text-4xl";
 const navLink = buttonVariants({
   variant: "ghost",
-  className:
-    "text-muted-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground",
+  className: "aria-[current=page]:bg-lime",
 });
+// Pages that bring their own full-bleed layout and landmarks.
+const BARE = new Set(["/", "/guest", "/hausmeister", "/proto/explore"]);
 
 function Shell() {
-  // The landing page brings its own full-bleed layout and landmarks.
-  const bare = useLocation({
-    select: (location) => location.pathname === "/",
-  });
+  const bare = useLocation({ select: (location) => BARE.has(location.pathname) });
   if (bare) {
     return (
       <div data-renderer={webRenderer}>
@@ -33,10 +30,15 @@ function Shell() {
     );
   }
   return (
-    <div className="mx-auto max-w-3xl px-6 pb-16" data-renderer={webRenderer}>
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b py-4">
-        <span className="font-heading text-sm font-semibold">SpareKey</span>
-        <nav aria-label="Main" className="flex flex-wrap items-center gap-1">
+    <div className="mx-auto w-(--container-page) pb-16" data-renderer={webRenderer}>
+      <header className="flex h-16 flex-wrap items-center justify-between gap-3 lg:h-20">
+        <Link
+          to="/"
+          className="font-heading text-2xl leading-none transition-colors hover:text-muted-foreground"
+        >
+          SpareKey
+        </Link>
+        <nav aria-label="Main" className="flex flex-wrap items-center gap-2">
           <Link to="/app" activeOptions={{ exact: true }} className={navLink}>
             Overview
           </Link>
@@ -45,7 +47,7 @@ function Shell() {
           </Link>
         </nav>
       </header>
-      <main className="pt-8">
+      <main className="max-w-3xl pt-8 lg:pt-16">
         <Outlet />
       </main>
     </div>

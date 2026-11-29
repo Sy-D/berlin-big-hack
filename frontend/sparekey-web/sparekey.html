@@ -57,6 +57,12 @@
                 <path d="M7 3v4m10-4v4M3 10h18" /></svg
               >Calendar
             </button>
+            <button data-view="stress">
+              <svg viewBox="0 0 24 24">
+                <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" />
+                <path d="M7 15h10" /></svg
+              >Stress lab
+            </button>
           </nav>
         </div>
         <div class="side-bottom">
@@ -102,8 +108,7 @@
             <div class="hero-content">
               <h2>Dispatch and follow-ups</h2>
               <p>
-                See what SpareKey is handling, which cases are waiting, and when the next call is
-                due.
+                See what Poppy is handling, which cases are waiting, and when the next call is due.
               </p>
               <button type="button" class="secondary" data-go="calls">View call queue</button>
             </div>
@@ -149,7 +154,7 @@
               <section class="card live-ops">
                 <div class="card-head">
                   <div>
-                    <h2>Live SpareKey operations</h2>
+                    <h2>Live Poppy operations</h2>
                     <p id="liveOpsNote">Loading live case records…</p>
                   </div>
                   <button class="text-btn" type="button" data-go="requests">
@@ -175,7 +180,7 @@
                   <div class="chat-title">
                     <div class="sparekey-avatar">p</div>
                     <div>
-                      <strong>Ask SpareKey</strong><small>Property operations assistant</small>
+                      <strong>Ask Poppy</strong><small>Property operations assistant</small>
                     </div>
                   </div>
                 </div>
@@ -205,7 +210,7 @@
                       id="chatInput"
                       type="text"
                       placeholder="Ask about a property or service..."
-                      aria-label="Message SpareKey"
+                      aria-label="Message Poppy"
                     /><button class="send" title="Send message" aria-label="Send message">➤</button>
                   </form>
                 </div>
@@ -369,6 +374,33 @@
             </section>
           </div>
         </section>
+        <section class="section-view" id="view-stress" aria-label="Stress lab">
+          <div class="st-hero" id="stressHero"></div>
+          <p class="st-legend">
+            Each test plays real guest situations against the agent's reasoning techniques, with
+            guests and technicians played by an AI. A repair counts as solved only when the guest
+            confirms it works. Dots: the judge's score out of 5. Time: how long the agent takes per
+            reply.
+          </p>
+          <div class="st-grid" id="stressCards">
+            <div class="empty">Loading saved tests…</div>
+          </div>
+          <div class="card st-viewer" id="stressViewer" hidden>
+            <div class="board-head">
+              <div>
+                <h2 id="stressTitle">Saved test</h2>
+                <p id="stressSub"></p>
+              </div>
+              <div class="service-actions">
+                <a class="mini-btn" id="stressOpen" target="_blank" rel="noopener"
+                  >Open in a new tab</a
+                >
+                <button class="mini-btn" type="button" id="stressClose">Close</button>
+              </div>
+            </div>
+            <iframe id="stressFrame" class="st-frame" title="Saved stress test report"></iframe>
+          </div>
+        </section>
       </main>
     </div>
     <dialog id="requestDialog">
@@ -408,7 +440,7 @@
               <option value="Field operations">Field operations</option>
               <option value="Review needed">Unsure — review route</option></select
             ><small class="route-hint" id="routeHint"
-              >SpareKey suggests a role from the guest’s problem. You can correct it.</small
+              >Poppy suggests a role from the guest’s problem. You can correct it.</small
             ></label
           ><label class="field"
             >Call notes<textarea
@@ -474,13 +506,13 @@
         </div>
         <div class="modal-body">
           <label class="field"
-            >Primary SpareKey username<input
+            >Primary Poppy username<input
               id="primaryWorker"
               maxlength="25"
               autocomplete="off"
               required /></label
           ><label class="field"
-            >Backup SpareKey username<input
+            >Backup Poppy username<input
               id="backupWorker"
               maxlength="25"
               autocomplete="off"

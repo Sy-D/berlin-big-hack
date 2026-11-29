@@ -48,8 +48,8 @@
   /* Colour: ink, white, three greys, lime as a sparse accent. #666 is for small text (contrast). */
   --color-ink: #121212;
   --color-white: #ffffff;
-  --color-grey-50: #f3f3f3;
-  --color-grey-100: #e2e2e2;
+  --color-grey-100: #f3f3f3;
+  --color-grey-200: #e2e2e2;
   --color-grey-400: #939393;
   --color-grey-600: #666666;
   --color-lime: #ddf299;
@@ -75,14 +75,14 @@
   --button-height: 40px;
 
   /* Surfaces and interaction */
-  --field-bg: var(--color-grey-50);
+  --field-bg: var(--color-grey-100);
   --hover-overlay: inset 0 0 0 9999px rgb(18 18 18 / 0.1);
   --hover-overlay-on-dark: inset 0 0 0 9999px rgb(255 255 255 / 0.14);
   --focus-glow: 0 0 0 3px var(--color-lime);
   --press-scale: 0.96;
 
   /* Motion */
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-fast: 150ms;
   --duration-base: 200ms;
   --duration-slow: 250ms;
@@ -255,7 +255,7 @@ h3 {
 .guest .chat {
   min-width: 0;
   border-radius: var(--radius-card);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
   --field-bg: var(--color-white);
 }
 .guest .voice {
@@ -431,7 +431,7 @@ h3 {
   overscroll-behavior: contain;
   padding: 0.25rem 0.125rem 1rem;
   scrollbar-width: thin;
-  scrollbar-color: var(--color-grey-100) transparent;
+  scrollbar-color: var(--color-grey-200) transparent;
 }
 .guest .messages:focus-visible {
   outline-offset: -2px;
@@ -472,7 +472,7 @@ h3 {
 }
 .guest .bubble.user::before {
   content: "You";
-  color: var(--color-grey-100);
+  color: var(--color-grey-200);
 }
 .guest .turn-status:not(:empty) {
   margin: 0 0.25rem 0.75rem;
@@ -622,7 +622,7 @@ h3 {
   margin-top: 1rem;
   padding: 1.5rem;
   border-radius: var(--radius-card);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
 }
 dialog .ticket-progress {
   margin-top: 0;
@@ -660,7 +660,7 @@ dialog .ticket-progress {
   height: 0.375rem;
   margin-bottom: 0.5rem;
   border-radius: var(--radius-md);
-  background: var(--color-grey-100);
+  background: var(--color-grey-200);
   transition: background-color var(--duration-slow) var(--ease-out);
 }
 .guest .ticket-steps .reached::before {
@@ -692,7 +692,7 @@ dialog .ticket-progress {
   padding: 0.75rem 1.25rem;
   border: 0;
   border-radius: var(--radius-card);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
   color: var(--color-ink);
   text-align: start;
   font: 400 1.125rem / 1.3 var(--font-display);
@@ -778,7 +778,7 @@ dialog .ticket-progress {
 .guest #trackResult .item {
   margin-top: 0.75rem;
   padding-top: 0.75rem;
-  border-top: 1px solid var(--color-grey-100);
+  border-top: 1px solid var(--color-grey-200);
 }
 .guest #trackResult small {
   color: var(--color-grey-600);

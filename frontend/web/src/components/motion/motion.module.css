@@ -1,0 +1,104 @@
+/* Rolling numbers and scroll-inked words. Only transforms and colour move; reduced motion shows the final state. */
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.number {
+  display: inline-flex;
+  font-variant-numeric: tabular-nums;
+}
+
+.digits {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+/* One digit wide and one line high; the strip of ten faces slides inside it. */
+.reel {
+  display: inline-block;
+  height: 1em;
+  overflow: hidden;
+  line-height: 1;
+}
+
+.strip {
+  display: flex;
+  flex-direction: column;
+  transition: transform 1100ms var(--ease-out-brand);
+}
+
+.strip > span {
+  height: 1em;
+}
+
+/* Each face is a tenth of the strip. */
+.reel[data-digit="1"] > .strip {
+  transform: translateY(-10%);
+}
+.reel[data-digit="2"] > .strip {
+  transform: translateY(-20%);
+}
+.reel[data-digit="3"] > .strip {
+  transform: translateY(-30%);
+}
+.reel[data-digit="4"] > .strip {
+  transform: translateY(-40%);
+}
+.reel[data-digit="5"] > .strip {
+  transform: translateY(-50%);
+}
+.reel[data-digit="6"] > .strip {
+  transform: translateY(-60%);
+}
+.reel[data-digit="7"] > .strip {
+  transform: translateY(-70%);
+}
+.reel[data-digit="8"] > .strip {
+  transform: translateY(-80%);
+}
+.reel[data-digit="9"] > .strip {
+  transform: translateY(-90%);
+}
+
+/* The reels settle one after the other, left to right. */
+.reel:nth-child(2) > .strip {
+  transition-delay: 70ms;
+}
+.reel:nth-child(3) > .strip {
+  transition-delay: 140ms;
+}
+
+.suffix {
+  margin-left: 0.25em;
+}
+
+.words {
+  margin: 0;
+}
+
+.line {
+  display: block;
+}
+
+/* Grey until the scroll position reaches the word. Grey #939393 is for large text only (3:1). */
+.words[data-scroll-words] .word {
+  color: var(--color-grey-400);
+  transition: color 240ms var(--ease-out-brand);
+}
+
+.words[data-scroll-words] .word[data-inked] {
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .strip,
+  .words[data-scroll-words] .word {
+    transition: none;
+  }
+}

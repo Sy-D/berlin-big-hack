@@ -48,7 +48,7 @@
   min-width: 0;
   padding: 0.5rem 0.625rem;
   border-radius: var(--radius-md);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
   text-transform: none;
 }
 .who span {
@@ -97,7 +97,7 @@
   gap: 0.75rem;
   padding: 1.25rem;
   border-radius: var(--radius-card);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
   --field-bg: var(--color-white);
 }
 .card h2 {
@@ -194,7 +194,7 @@
 }
 .line.agent {
   justify-self: start;
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
 }
 .line.guest {
   justify-self: end;
@@ -208,7 +208,7 @@
   padding: 1rem;
   border: 0;
   border-radius: var(--radius-card);
-  background: var(--color-grey-100);
+  background: var(--color-grey-200);
   color: var(--color-ink);
   font: 400 var(--text-button) / 1.43 var(--font-mono);
   text-transform: uppercase;

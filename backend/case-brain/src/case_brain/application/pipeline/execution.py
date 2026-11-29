@@ -10,8 +10,10 @@ from case_brain.application.pipeline.booking import book_vendor, job_payload
 from case_brain.application.pipeline.context import RunContext, agent_actor
 from case_brain.application.pipeline.state import GuestCase
 from case_brain.domain import conversation
+from case_brain.domain.money import compensation_paid, live_jobs
 from case_brain.domain.playbook import guard, playbook
 from case_brain.infrastructure.data_pack import snapshot_now
+from case_brain.infrastructure.guardrail_store import guardrails
 
 
 def refs_for(st: PlannedStep, ev_index: dict[str, str], prec: list[dict]) -> tuple[list[str], str]:
@@ -60,6 +62,13 @@ class StepExecutor:
             if e.type == "job.created" and e.payload.get("job_id") not in replaced | dropped
         }
         self.done_before = {str(e.payload.get("step")) for e in earlier if e.type == "step.executed"}
+        # limits across turns (guardrails `spend`): live jobs, compensation already paid, vendors that dropped out
+        self.spend = guardrails().spend
+        self.live_jobs = len(live_jobs(earlier))
+        self.paid = compensation_paid(earlier)
+        self.failed_vendors = {
+            str(e.payload["vendor_id"]) for e in earlier if e.type == "job.disrupted" and e.payload.get("vendor_id")
+        }
 
     def run(self) -> None:
         for st in self.case.plan.steps:
@@ -137,11 +146,16 @@ class StepExecutor:
                 refs,
                 source,
             )
+        if is_job and self.live_jobs >= self.spend.max_jobs_per_ticket:
+            why = f"this ticket already has {self.live_jobs} live job(s), the limit is {self.spend.max_jobs_per_ticket}"
+            return self._block(
+                st, f"Blocked create_job: {why}; a person looks at the ticket", {"reason": why}, why, refs, source
+            )
         vendor = None
         if is_job:
             self.job_categories.add(category or case.case_type)
             vendor, blocked = book_vendor(
-                ctx, category or case.case_type, case.city, case.priority, case.money_left, set()
+                ctx, category or case.case_type, case.city, case.priority, case.money_left, self.failed_vendors
             )
             if blocked:
                 return self._block(
@@ -154,6 +168,16 @@ class StepExecutor:
                 )
             if vendor:
                 case.money_left = round(case.money_left - float(vendor.est_cost_eur or 0), 2)
+        if (
+            st.step == "propose_compensation"
+            and self.paid + float(st.amount_eur or 0) > self.spend.compensation_per_ticket_eur
+        ):
+            total = self.paid + float(st.amount_eur or 0)
+            why = (
+                f"compensation on this ticket would reach {total:.0f} EUR, over the "
+                f"{self.spend.compensation_per_ticket_eur:.0f} EUR per ticket: needs human approval"
+            )
+            return self._block(st, f"Blocked propose_compensation: {why}", {"reason": why}, why, refs, source)
         if st.step == "propose_compensation" and float(st.amount_eur or 0) > case.money_left:
             left = case.money_left
             why = f"{st.amount_eur:.0f} EUR is over the {left:.0f} EUR left on the ticket: needs human approval"
@@ -161,6 +185,9 @@ class StepExecutor:
         ctx.emit("guard.passed", "guards", f"{st.step}: {verdict.reason}", {"step": st.step})
         if is_job:
             self._create_job(st, category or case.case_type, vendor)
+            self.live_jobs += 1
+        if st.step == "propose_compensation":
+            self.paid += float(st.amount_eur or 0)
         ctx.emit(
             "step.executed",
             "actuator",

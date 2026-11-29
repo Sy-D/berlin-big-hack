@@ -53,7 +53,7 @@
             <p>Sign in to answer calls and review your assignments.</p>
           </div>
           <div class="auth-forms">
-            <form id="emailForm" class="auth-form">
+            <form id="emailForm" class="auth-form" method="post">
               <label
                 >Email address<input
                   id="email"
@@ -70,10 +70,10 @@
               /></label>
               <button class="solid" type="submit">Send sign-in code</button>
               <p class="form-note" id="authNote">
-                Use the email associated with your SpareKey account.
+                Use the email associated with your Poppy account.
               </p>
             </form>
-            <form id="codeForm" class="auth-form" hidden>
+            <form id="codeForm" class="auth-form" method="post" hidden>
               <label
                 >Six-digit code<input
                   id="code"
@@ -83,9 +83,9 @@
                   required
                   placeholder="000000"
               /></label>
-              <button class="solid" type="submit">Continue to SpareKey</button>
+              <button class="solid" type="submit">Continue to Poppy</button>
             </form>
-            <form id="passwordForm" class="auth-form" hidden>
+            <form id="passwordForm" class="auth-form" method="post" hidden>
               <h2>Worker sign in</h2>
               <label
                 >Email address<input id="loginEmail" type="email" autocomplete="email" required
@@ -99,8 +99,8 @@
               /></label>
               <button class="solid" type="submit">Sign in</button>
             </form>
-            <form id="setupForm" class="auth-form" hidden>
-              <h2>Set up the SpareKey office</h2>
+            <form id="setupForm" class="auth-form" method="post" hidden>
+              <h2>Set up the Poppy office</h2>
               <label
                 >Office email<input id="setupEmail" type="email" autocomplete="email" required
               /></label>
@@ -116,11 +116,11 @@
                   required
               /></label>
               <label
-                >One-time SpareKey setup code<input id="setupToken" type="password" required
+                >One-time Poppy setup code<input id="setupToken" type="password" required
               /></label>
               <button class="solid" type="submit">Create office account</button>
             </form>
-            <form id="registerForm" class="auth-form" hidden>
+            <form id="registerForm" class="auth-form" method="post" hidden>
               <h2>Join with an office invitation</h2>
               <label
                 >Your email<input id="registerEmail" type="email" autocomplete="email" required
@@ -137,7 +137,7 @@
                   required
               /></label>
               <label>Office invitation code<input id="inviteCode" required /></label>
-              <button class="solid" type="submit">Join SpareKey</button>
+              <button class="solid" type="submit">Join Poppy</button>
             </form>
           </div>
         </section>
@@ -146,7 +146,7 @@
           <section id="homeView" class="view active">
             <div class="greeting">
               <h1>Your workday.</h1>
-              <p>Take a call, check an assignment, or give SpareKey a progress update.</p>
+              <p>Take a call, check an assignment, or give Poppy a progress update.</p>
             </div>
             <section class="voice-card">
               <div class="voice-top">
@@ -164,10 +164,10 @@
                   </select>
                 </label>
               </div>
-              <button class="orb" id="talkButton" type="button" aria-label="Talk to SpareKey">
+              <button class="orb" id="talkButton" type="button" aria-label="Talk to Poppy">
                 <canvas class="voice-ring" aria-hidden="true"></canvas>
               </button>
-              <h2 id="voiceTitle">Tap to talk with SpareKey</h2>
+              <h2 id="voiceTitle">Tap to talk with Poppy</h2>
               <p id="voiceHint">Try “What needs attention at BER-204?”</p>
               <p class="transcript" id="transcript" aria-live="polite"></p>
               <div class="voice-actions">
@@ -176,10 +176,10 @@
               </div>
             </section>
             <form id="askForm" class="ask-bar">
-              <label for="askInput" class="sr-only">Ask SpareKey</label>
+              <label for="askInput" class="sr-only">Ask Poppy</label>
               <input
                 id="askInput"
-                placeholder="Ask SpareKey or report a problem…"
+                placeholder="Ask Poppy or report a problem…"
                 maxlength="600"
                 autocomplete="off"
               />
@@ -254,8 +254,8 @@
               <p class="kicker">Username routing</p>
               <h1>Worker roles</h1>
               <p>
-                Assign a SpareKey username to each trade. Workers must have their own SpareKey
-                account and accept agent calls.
+                Assign a Poppy username to each trade. Workers must have their own Poppy account and
+                accept agent calls.
               </p>
             </div>
             <div class="team-grid">
@@ -284,11 +284,11 @@
                 <div class="panel permission">
                   <h2>Agent calls</h2>
                   <p>
-                    Allow SpareKey to call you by username with a task summary. You choose whether
-                    to accept each call.
+                    Allow Poppy to call you by username with a task summary. You choose whether to
+                    accept each call.
                   </p>
                   <label class="switch-row"
-                    ><span>Accept SpareKey agent calls</span><input id="allowAI" type="checkbox"
+                    ><span>Accept Poppy agent calls</span><input id="allowAI" type="checkbox"
                   /></label>
                   <p id="pushStatus">Closed-app alerts are not enabled on this device.</p>
                   <button class="solid" id="enablePush" type="button">
@@ -389,7 +389,7 @@
             >Guest name<input name="guestName" placeholder="Guest name" required maxlength="100"
           /></label>
           <label
-            >Guest SpareKey username <small>(optional)</small
+            >Guest Poppy username <small>(optional)</small
             ><input name="guestHandle" placeholder="@guest_username" autocomplete="off"
           /></label>
           <label
@@ -419,7 +419,7 @@
 
     <dialog id="callDialog">
       <div class="dialog-head">
-        <h2 id="callHeading">SpareKey call</h2>
+        <h2 id="callHeading">Poppy call</h2>
         <button class="x" type="button" id="closeCall" aria-label="Close">×</button>
       </div>
       <div class="dialog-body">
@@ -438,7 +438,7 @@
           >Your reply<textarea
             id="callReply"
             maxlength="1000"
-            placeholder="Your update for SpareKey"
+            placeholder="Your update for Poppy"
           ></textarea>
         </label>
         <label id="appointmentLabel" hidden
@@ -471,7 +471,7 @@
             ></textarea>
           </label>
           <p class="dialog-note">
-            Updates appear in the guest’s SpareKey app when a guest username is attached. External
+            Updates appear in the guest’s Poppy app when a guest username is attached. External
             messaging is not configured.
           </p>
         </div>

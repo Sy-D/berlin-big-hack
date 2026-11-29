@@ -53,7 +53,7 @@ function NoteForm() {
       <Button type="submit" className="mt-2 justify-self-start">
         Preview note
       </Button>
-      <p role="status" className="min-h-5 text-muted-foreground">
+      <p role="status" className="min-h-5 text-sm text-muted-foreground">
         {savedNote}
       </p>
     </form>
@@ -75,15 +75,23 @@ function UnitDetail() {
 
   return (
     <>
-      <h1 className="font-heading text-2xl font-semibold">{unit.name}</h1>
-      <p className="mt-1 text-muted-foreground">{unit.district}</p>
-      <h2 className="mt-8 font-heading text-lg font-medium">Reservation</h2>
-      <div className="mt-2">
-        <Suspense fallback={<p role="status">Loading reservation…</p>}>
-          <Reservation unitId={unit.id} />
-        </Suspense>
-      </div>
-      <div className="mt-6 flex flex-wrap items-center gap-3">
+      <p className="inline-flex rounded-md bg-lime px-3 py-1.5 font-mono text-xs leading-none uppercase">
+        {unit.district}
+      </p>
+      <h1 className="mt-4 font-heading text-4xl font-normal text-balance sm:text-5xl">
+        {unit.name}
+      </h1>
+      <section className="mt-10 rounded-card bg-muted p-6 lg:p-8" aria-labelledby="reservation">
+        <h2 id="reservation" className="font-heading text-2xl font-normal">
+          Reservation
+        </h2>
+        <div className="mt-2 text-muted-foreground">
+          <Suspense fallback={<p role="status">Loading reservation…</p>}>
+            <Reservation unitId={unit.id} />
+          </Suspense>
+        </div>
+      </section>
+      <div className="mt-8 flex flex-wrap items-center gap-2">
         <DialogTrigger>
           <Button>Preview a note</Button>
           <Dialog>

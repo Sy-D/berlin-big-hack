@@ -2,48 +2,90 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
-@import "@fontsource/instrument-serif";
+@import "@fontsource-variable/inter-tight";
+@import "@fontsource-variable/geist-mono";
+/* The brand values; shared with the vanilla apps. */
+@import "../../shared-tokens/arbio.css";
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.457 0.24 277.023);
-  --primary-foreground: oklch(0.962 0.018 272.314);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.52 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --card: var(--color-paper);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-paper);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-ink);
+  --primary-foreground: var(--color-paper);
+  --secondary: var(--color-grey-200);
+  --secondary-foreground: var(--color-ink);
+  --muted: var(--color-grey-100);
+  --muted-foreground: var(--color-ink-muted);
+  --accent: var(--color-grey-100);
+  --accent-foreground: var(--color-ink);
   --destructive: oklch(0.47 0.2 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.64 0 0);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.785 0.115 274.713);
-  --chart-2: oklch(0.585 0.233 277.117);
-  --chart-3: oklch(0.511 0.262 276.966);
-  --chart-4: oklch(0.457 0.24 277.023);
-  --chart-5: oklch(0.398 0.195 277.366);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.511 0.262 276.966);
-  --sidebar-primary-foreground: oklch(0.962 0.018 272.314);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --border: var(--color-grey-200);
+  --input: var(--color-grey-400);
+  --ring: var(--color-grey-400);
+  --chart-1: var(--arbio-ink);
+  --chart-2: #3d3d3d;
+  --chart-3: var(--arbio-ink-muted);
+  --chart-4: var(--arbio-grey-400);
+  --chart-5: #bdbdbd;
+  --radius: 0.5rem;
+  --sidebar: var(--color-grey-100);
+  --sidebar-foreground: var(--color-ink);
+  --sidebar-primary: var(--color-ink);
+  --sidebar-primary-foreground: var(--color-paper);
+  --sidebar-accent: var(--color-grey-200);
+  --sidebar-accent-foreground: var(--color-ink);
+  --sidebar-border: var(--color-grey-200);
+  --sidebar-ring: var(--color-grey-400);
+  /* Section padding: 64px below 1024px, 128px from 1024px. */
+  --spacing-section: var(--arbio-section);
+  /* Button hover: a 10% ink overlay drawn inside the button, so the fill colour stays a token. */
+  --overlay-hover: var(--arbio-overlay-hover);
+  --overlay-hover-on-ink: var(--arbio-overlay-hover-on-ink);
+}
+
+/* The brand, from frontend/shared-tokens/arbio.css. Static, so CSS modules can read every variable. Light mode only. */
+@theme static {
+  --font-display: var(--arbio-font-display);
+  --font-mono: var(--arbio-font-mono);
+  --color-ink: var(--arbio-ink);
+  --color-ink-muted: var(--arbio-ink-muted);
+  --color-paper: var(--arbio-paper);
+  --color-grey-100: var(--arbio-grey-100);
+  --color-grey-200: var(--arbio-grey-200);
+  --color-grey-400: var(--arbio-grey-400);
+  --color-lime: var(--arbio-lime);
+  --color-lime-deep: var(--arbio-lime-deep);
+  --color-broken: var(--arbio-broken);
+  --color-attention: var(--arbio-attention);
+  --color-lit: var(--arbio-lit);
+  --color-source: var(--arbio-source);
+  --color-done: var(--arbio-done);
+  --color-urgent-bg: var(--arbio-urgent-bg);
+  --color-urgent-fg: var(--arbio-urgent-fg);
+  --color-same-day-bg: var(--arbio-same-day-bg);
+  --color-same-day-fg: var(--arbio-same-day-fg);
+  --radius-sm: 0.25rem;
+  --radius-md: var(--arbio-radius-md);
+  --radius-lg: var(--arbio-radius-lg);
+  --radius-xl: var(--arbio-radius-xl);
+  --radius-card: var(--arbio-radius-card);
+  --radius-2xl: 1rem;
+  --radius-3xl: var(--arbio-radius-3xl);
+  --radius-4xl: 2rem;
+  --container-page: var(--arbio-container);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out-brand: var(--arbio-ease-out);
 }
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: "Inter Variable", sans-serif;
+  --font-heading: var(--font-display);
+  --font-sans: var(--arbio-font-body);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -75,47 +117,6 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.398 0.195 277.366);
-  --primary-foreground: oklch(0.962 0.018 272.314);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.785 0.115 274.713);
-  --chart-2: oklch(0.585 0.233 277.117);
-  --chart-3: oklch(0.511 0.262 276.966);
-  --chart-4: oklch(0.457 0.24 277.023);
-  --chart-5: oklch(0.398 0.195 277.366);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.585 0.233 277.117);
-  --sidebar-primary-foreground: oklch(0.962 0.018 272.314);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
 }
 
 @layer base {
@@ -127,6 +128,9 @@
   }
   html {
     @apply font-sans;
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
   meter {
     appearance: none;
@@ -152,5 +156,33 @@
   /* React Aria's pressable rule, shipped here because the CSP blocks its inline <style> (see index.html). */
   [data-react-aria-pressable] {
     touch-action: pan-x pan-y pinch-zoom;
+  }
+  /* Blur-rise on scroll, after deindeutschland's .enter: `reveal` in components/motion/reveal.ts sets the attribute
+     on elements below the fold, and each child rises in turn once the element is on screen. */
+  [data-reveal="armed"] > * {
+    opacity: 0;
+  }
+  [data-reveal="in"] > * {
+    animation: blur-rise 900ms var(--ease-out-brand) backwards;
+  }
+  [data-reveal="in"] > :nth-child(2) {
+    animation-delay: 90ms;
+  }
+  [data-reveal="in"] > :nth-child(3) {
+    animation-delay: 180ms;
+  }
+  [data-reveal="in"] > :nth-child(4) {
+    animation-delay: 270ms;
+  }
+  [data-reveal="in"] > :nth-child(n + 5) {
+    animation-delay: 360ms;
+  }
+}
+
+@keyframes blur-rise {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(16px);
   }
 }

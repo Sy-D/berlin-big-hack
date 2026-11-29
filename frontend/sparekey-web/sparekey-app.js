@@ -45,7 +45,7 @@ async function api(path, body, signal = AbortSignal.timeout(24000)) {
     signal,
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "SpareKey is unavailable.");
+  if (!response.ok) throw new Error(data.error || "Poppy is unavailable.");
   return data;
 }
 function bubble(text, who) {
@@ -69,18 +69,26 @@ function stopPlayback() {
   if (!turn) return;
   playback = null;
   turn.controller.abort();
-  turn.audio?.pause();
+  try {
+    turn.source?.stop();
+  } catch {
+    /* already stopped */
+  }
+  turn.source?.disconnect();
+  if (turn.context && turn.context.state !== "closed") {
+    void turn.context.close().catch(() => {});
+  }
   turn.done?.();
 }
 async function speak(text, epoch = voiceEpoch) {
   if (!state.voice || !handsFree || epoch !== voiceEpoch) return;
   stopPlayback();
-  const turn = { controller: new AbortController() };
+  const turn = { controller: new AbortController(), context: new AudioContext() };
   playback = turn;
-  let url;
   try {
     setVoiceStage("working", "Preparing my reply…");
     $("turnStatus").textContent = "Preparing a voice reply…";
+    await turn.context.resume();
     const response = await fetch("/api/sparekey-public/voice/tts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -88,25 +96,27 @@ async function speak(text, epoch = voiceEpoch) {
       signal: AbortSignal.any([turn.controller.signal, AbortSignal.timeout(24000)]),
     });
     if (!response.ok) throw new Error("Voice playback unavailable.");
-    const audio = await response.blob();
+    const buffer = await turn.context.decodeAudioData(await response.arrayBuffer());
     if (playback !== turn || epoch !== voiceEpoch) return;
-    url = URL.createObjectURL(audio);
-    turn.audio = new Audio(url);
+    const source = turn.context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(turn.context.destination);
+    turn.source = source;
     setVoiceStage("speaking", "Poppy is speaking…");
     $("turnStatus").textContent = "Poppy is speaking…";
-    await new Promise((resolve, reject) => {
+    await new Promise((resolve) => {
       turn.done = resolve;
-      turn.audio.onended = resolve;
-      turn.audio.onerror = () => reject(new Error("Audio could not play."));
-      turn.audio.play().catch(reject);
+      source.onended = resolve;
+      source.start();
     });
+    source.disconnect();
   } catch {
     if (!turn.controller.signal.aborted && epoch === voiceEpoch) {
       endVoice();
       toast("The reply is in chat. Tap the microphone to resume voice.");
     }
   } finally {
-    if (url) URL.revokeObjectURL(url);
+    if (turn.context.state !== "closed") void turn.context.close().catch(() => {});
     if (playback === turn) playback = null;
   }
 }
@@ -200,8 +210,6 @@ function clearPhoto() {
   state.photo = null;
   $("chatPhoto").value = "";
   $("photoPreview").hidden = true;
-  if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
-  state.photoUrl = null;
 }
 async function executeTurn(turn) {
   const record = state.latest || savedCase();
@@ -262,7 +270,7 @@ async function executeTurn(turn) {
     $("trackToken").value = data.token;
     return (
       (data.brain
-        ? "Poppy sent your report to the SpareKey brain; its progress appears here."
+        ? "Poppy sent your report to the operations team; its progress appears here."
         : data.officeConnected
           ? "Your report reached the office."
           : "Your report was saved and is waiting for the office connection.") +
@@ -572,22 +580,20 @@ $("chatForm").onsubmit = (event) => {
   $("chatInput").value = "";
   void respond(value);
 };
-$("chatPhoto").onchange = (event) => {
+$("chatPhoto").onchange = async (event) => {
   const file = event.target.files?.[0];
   if (!file) return;
-  if (
-    file.size > 2 * 1024 * 1024 ||
-    !["image/jpeg", "image/png", "image/webp"].includes(file.type)
-  ) {
+  let previewUrl;
+  try {
+    previewUrl = await readPhoto(file);
+  } catch (error) {
     clearPhoto();
-    toast("Choose a JPEG, PNG or WebP photo under 2 MB.");
+    toast(error.message);
     return;
   }
   state.photo = [file];
-  if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
-  state.photoUrl = URL.createObjectURL(file);
   const preview = new Image(48, 48);
-  preview.src = state.photoUrl;
+  preview.src = previewUrl;
   preview.alt = "Selected photo";
   const remove = document.createElement("button");
   remove.type = "button";
@@ -687,7 +693,7 @@ $("messageForm").onsubmit = withSubmit(async (event) => {
     $("messageDialog").close();
     $("workerMessage").value = "";
     const reply = result.workerAssigned
-      ? "Your message is saved for the assigned worker and property office. SpareKey will include it in the next worker call."
+      ? "Your message is saved for the assigned worker and property office. Poppy will include it in the next worker call."
       : "Your message is saved for the office. The worker will see it when assigned.";
     bubble(reply, "sparekey");
     $("voiceTranscript").textContent = reply;

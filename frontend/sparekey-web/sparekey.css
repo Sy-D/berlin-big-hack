@@ -20,7 +20,7 @@
   gap: 2rem;
   height: 100dvh;
   padding: 1.5rem 1rem 1.25rem;
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
   color: var(--color-ink);
 }
 
@@ -140,7 +140,7 @@
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 50%;
-  background: var(--color-grey-100);
+  background: var(--color-grey-200);
   color: var(--color-ink);
   font: 400 var(--text-tag) / 1 var(--font-mono);
   user-select: none;
@@ -201,7 +201,7 @@
   min-height: var(--button-height);
   padding: 0 0.875rem;
   border-radius: var(--radius-lg);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
   font: 400 var(--text-tag) / 1 var(--font-mono);
   text-transform: uppercase;
 }
@@ -219,7 +219,7 @@
   padding: 0;
   border: 0;
   border-radius: var(--radius-lg);
-  background: var(--color-grey-100);
+  background: var(--color-grey-200);
   color: var(--color-ink);
   transition:
     box-shadow var(--duration-fast) var(--ease-out),
@@ -303,7 +303,7 @@
 .office .card {
   min-width: 0;
   border-radius: var(--radius-card);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
   --field-bg: var(--color-white);
 }
 .office .card-head,
@@ -366,7 +366,7 @@
   padding: 0 0.625rem;
   border: 0;
   border-radius: var(--radius-md);
-  background: var(--color-grey-100);
+  background: var(--color-grey-200);
   color: var(--color-ink);
   font: 400 var(--text-tag) / 1 var(--font-mono);
   text-transform: uppercase;
@@ -415,7 +415,7 @@
   place-items: center;
   flex: none;
   border-radius: var(--radius-lg);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
   color: var(--color-ink);
   font-size: 0.875rem;
   line-height: 1;
@@ -445,7 +445,7 @@
 }
 .office .hero p {
   margin: 0.75rem 0 0;
-  color: var(--color-grey-100);
+  color: var(--color-grey-200);
   font-size: 1rem;
 }
 .office .hero .secondary {
@@ -461,7 +461,7 @@
 }
 .office .hero-badge small {
   display: block;
-  color: var(--color-grey-100);
+  color: var(--color-grey-200);
   font: 400 var(--text-tag) / 1 var(--font-mono);
   text-transform: uppercase;
 }
@@ -510,7 +510,7 @@
   min-height: 10rem;
   padding: 1.5rem;
   border-radius: var(--radius-card);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
 }
 .office .metric .value {
   order: -1;
@@ -680,7 +680,7 @@
   padding: 0 0.75rem;
   border: 0;
   border-radius: var(--radius-lg);
-  background: var(--color-grey-100);
+  background: var(--color-grey-200);
   color: var(--color-ink);
   font-size: 0.8125rem;
   white-space: nowrap;
@@ -725,7 +725,7 @@
   margin-left: auto;
   border: 0;
   border-radius: var(--radius-md);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
   font-size: 1rem;
 }
 .office .composer-row {
@@ -831,7 +831,7 @@
   margin: 0.75rem 0 0;
   padding: 0.625rem 0.75rem;
   border-radius: var(--radius-lg);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
@@ -889,7 +889,7 @@
 }
 .office .table td {
   padding: 0.875rem 1rem;
-  border-top: 1px solid var(--color-grey-100);
+  border-top: 1px solid var(--color-grey-200);
   font-size: 0.875rem;
   vertical-align: top;
 }
@@ -1023,7 +1023,7 @@
   min-height: 7rem;
   padding: 1.25rem;
   border-radius: var(--radius-card);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
 }
 .office .calendar-intro-count strong {
   font: 400 2.5rem / 1 var(--font-mono);
@@ -1061,7 +1061,7 @@
   padding: 0 0.75rem;
   border: 0;
   border-radius: var(--radius-lg);
-  background: var(--color-grey-100);
+  background: var(--color-grey-200);
   color: var(--color-ink);
   font: 400 var(--text-button) / 1 var(--font-mono);
   text-transform: uppercase;
@@ -1320,7 +1320,7 @@
   margin: 0;
   padding: 0.75rem;
   border-radius: var(--radius-lg);
-  background: var(--color-grey-50);
+  background: var(--color-grey-100);
   font-size: 0.875rem;
 }
 .office .dialog-note:empty {
@@ -1505,7 +1505,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.25rem 0.75rem;
     padding: 1rem;
-    border-top: 1px solid var(--color-grey-100);
+    border-top: 1px solid var(--color-grey-200);
   }
   .office .table tbody tr:first-child {
     border-top: 0;
@@ -1622,5 +1622,135 @@
   }
   .office .modal-actions > * {
     flex: 1;
+  }
+}
+
+/* Stress lab ----------------------------------------------------------------------------------- */
+.st-hero {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.st-kpi {
+  background: var(--color-grey-100);
+  border-radius: var(--radius-card);
+  padding: 1.25rem 1.375rem;
+}
+.st-kpi b {
+  display: block;
+  font: 400 2rem / 1.1 var(--font-display);
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+.st-kpi span {
+  display: block;
+  margin-top: 0.375rem;
+  font: 400 var(--text-tag) / 1.3 var(--font-mono);
+  text-transform: uppercase;
+  color: var(--color-grey-600);
+}
+.st-legend {
+  margin: 0 0 1rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--color-grey-600);
+}
+.st-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  gap: 1rem;
+}
+.st-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.25rem 1.375rem;
+  border-radius: var(--radius-card);
+  background: var(--color-grey-100);
+}
+.st-when {
+  font: 400 var(--text-tag) / 1 var(--font-mono);
+  text-transform: uppercase;
+  color: var(--color-grey-600);
+}
+.st-title {
+  margin: 0;
+  font: 500 1rem / 1.35 var(--font-body);
+  color: var(--color-ink);
+}
+.st-title small {
+  display: block;
+  margin-top: 0.25rem;
+  font-weight: 400;
+  font-size: 0.8125rem;
+  color: var(--color-grey-600);
+}
+.st-rows {
+  display: grid;
+  gap: 0.5rem;
+}
+.st-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.75rem;
+  align-items: center;
+  font-size: 0.8125rem;
+  color: var(--color-ink);
+}
+.st-row .t {
+  font-weight: 500;
+}
+.st-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+.st-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-grey-200);
+}
+.st-dots i.on {
+  background: var(--color-ink);
+}
+.st-time {
+  min-width: 88px;
+  text-align: right;
+  font: 400 var(--text-tag) / 1 var(--font-mono);
+  color: var(--color-grey-600);
+  font-variant-numeric: tabular-nums;
+}
+.st-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 0.25rem;
+}
+.st-foot .open {
+  margin-left: auto;
+}
+.st-viewer {
+  margin-top: 1.25rem;
+}
+.st-frame {
+  display: block;
+  width: 100%;
+  height: 82vh;
+  border: 0;
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  background: var(--color-white);
+}
+@media (max-width: 620px) {
+  .st-grid {
+    grid-template-columns: 1fr;
+  }
+  .st-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .st-time {
+    grid-column: 2;
   }
 }
