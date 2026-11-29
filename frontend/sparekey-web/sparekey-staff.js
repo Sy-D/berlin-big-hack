@@ -1,32 +1,82 @@
-import { propertyCode } from './sparekey-dialogue.js';
-import { renderVisitMap, scheduledVisits } from './sparekey-worker-map.js';
+import { propertyCode } from "./sparekey-dialogue.js";
+import { renderVisitMap, scheduledVisits } from "./sparekey-worker-map.js";
+import { mountVoiceRing } from "./sparekey-voice-ring.js";
 
 const $ = (id) => document.getElementById(id);
-const state = { user: null, authConfig: null, snapshot: { issues: [], updates: [] }, transport: null, call: null, voiceBusy: false, lastReply: "", voiceEnabled: false, seenUpdates: new Set() };
+const ring = mountVoiceRing(document.querySelector("#talkButton .voice-ring"), () =>
+  window.GradiumVoice.level(),
+);
+document.addEventListener("gradium-voice", (event) => ring.setState(event.detail));
+const state = {
+  user: null,
+  authConfig: null,
+  snapshot: { issues: [], updates: [] },
+  transport: null,
+  call: null,
+  voiceBusy: false,
+  lastReply: "",
+  voiceEnabled: false,
+  seenUpdates: new Set(),
+};
 let toastTimer;
 const alertedCalls = new Set();
 const invite = new URLSearchParams(location.hash.slice(1));
 const joinedInvite = /^[A-Za-z0-9_-]{32}$/.test(invite.get("invite") || "");
 const recognition = $("voiceLanguage");
-try { recognition.value = localStorage.getItem("sparekey_recognition") || "en"; } catch {}
-recognition.onchange = () => { try { localStorage.setItem("sparekey_recognition", recognition.value); } catch {} };
+try {
+  recognition.value = localStorage.getItem("sparekey_recognition") || "en";
+} catch {}
+recognition.onchange = () => {
+  try {
+    localStorage.setItem("sparekey_recognition", recognition.value);
+  } catch {}
+};
 const recognitionLanguage = () => recognition.value || "en";
-function toast(message) { const el = $("toast"); el.textContent = message; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.hidden = true, 4400); }
-function safe(text) { return String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
+function toast(message) {
+  const el = $("toast");
+  el.textContent = message;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (el.hidden = true), 4400);
+}
+function safe(text) {
+  return String(text ?? "").replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+  );
+}
 async function api(path, body, method) {
-  const response = await fetch("/api" + path, { method: method || (body === undefined ? "GET" : "POST"), headers: body === undefined ? {} : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+  const response = await fetch("/api" + path, {
+    method: method || (body === undefined ? "GET" : "POST"),
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(20000),
+  });
   const type = response.headers.get("content-type") || "";
   const data = type.includes("json") ? await response.json() : {};
   if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
   return data;
 }
-function urgency(issue) { if (issue.state === "done") return "green"; if (issue.urgency === "urgent" || issue.followupDue) return "red"; return "yellow"; }
-function label(issue) { if (issue.state === "done") return "Confirmed done"; if (issue.followupDue) return "Follow up due"; if (issue.urgency === "urgent") return "Urgent"; if (issue.state === "progress") return "In progress"; return "Awaiting action"; }
-const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-function formatTime(ms) { return ms ? dateTime.format(ms) : "Not scheduled"; }
+function urgency(issue) {
+  if (issue.state === "done") return "green";
+  if (issue.urgency === "urgent" || issue.followupDue) return "red";
+  return "yellow";
+}
+function label(issue) {
+  if (issue.state === "done") return "Confirmed done";
+  if (issue.followupDue) return "Follow up due";
+  if (issue.urgency === "urgent") return "Urgent";
+  if (issue.state === "progress") return "In progress";
+  return "Awaiting action";
+}
+const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+function formatTime(ms) {
+  return ms ? dateTime.format(ms) : "Not scheduled";
+}
 function issueCard(issue) {
   const tone = urgency(issue);
-  const canStart = issue.state === "waiting", canFinish = issue.state === "progress";
+  const canStart = issue.state === "waiting",
+    canFinish = issue.state === "progress";
   return `<article class="issue ${tone}">
     <div class="issue-top"><span class="code">${safe(issue.propertyCode)}</span><span class="badge ${tone}">${label(issue)}</span></div>
     <h3>${safe(issue.problem)}</h3><p>${safe(issue.role || "Maintenance task")}</p>
@@ -38,55 +88,75 @@ function issueCard(issue) {
       ${canFinish ? `<button data-status="done" data-issue="${safe(issue.id)}">Confirm done</button>` : ""}
     </div></article>`;
 }
-let activeTab = 'home', loadedSnapshot = '', refreshSequence = 0;
+let activeTab = "home",
+  loadedSnapshot = "",
+  refreshSequence = 0;
 function render() {
   const issues = state.snapshot.issues;
-  if (activeTab === 'home') {
-  $("redCount").textContent = issues.filter((x) => urgency(x) === "red").length;
-  $("yellowCount").textContent = issues.filter((x) => urgency(x) === "yellow").length;
-  $("greenCount").textContent = issues.filter((x) => urgency(x) === "green").length;
-  $("homeIssues").innerHTML = issues.slice(0, 3).map(issueCard).join("") || '<div class="empty">No tasks assigned to you yet.</div>';
+  if (activeTab === "home") {
+    $("redCount").textContent = issues.filter((x) => urgency(x) === "red").length;
+    $("yellowCount").textContent = issues.filter((x) => urgency(x) === "yellow").length;
+    $("greenCount").textContent = issues.filter((x) => urgency(x) === "green").length;
+    $("homeIssues").innerHTML =
+      issues.slice(0, 3).map(issueCard).join("") ||
+      '<div class="empty">No tasks assigned to you yet.</div>';
     return;
   }
-  if (activeTab === 'issues') {
-    $("allIssues").innerHTML = issues.map(issueCard).join("") || '<div class="empty">No tasks assigned to you yet.</div>';
+  if (activeTab === "issues") {
+    $("allIssues").innerHTML =
+      issues.map(issueCard).join("") || '<div class="empty">No tasks assigned to you yet.</div>';
     return;
   }
-  if (activeTab === 'map') {
+  if (activeTab === "map") {
     renderVisitMap(issues, state.user?.handle, formatTime);
     return;
   }
-  if (activeTab === 'settings') return;
+  if (activeTab === "settings") return;
   const issueById = new Map(issues.map((x) => [x.id, x]));
-  $("updateList").innerHTML = state.snapshot.updates.map((u) => `<article class="update"><small>${formatTime(u.createdAt)}</small><p>${safe(u.body)}</p><b>${safe(issueById.get(u.issueId)?.propertyCode || "Property")}</b></article>`).join("") || '<div class="empty">No messages for your assigned tasks yet.</div>';
+  $("updateList").innerHTML =
+    state.snapshot.updates
+      .map(
+        (u) =>
+          `<article class="update"><small>${formatTime(u.createdAt)}</small><p>${safe(u.body)}</p><b>${safe(issueById.get(u.issueId)?.propertyCode || "Property")}</b></article>`,
+      )
+      .join("") || '<div class="empty">No messages for your assigned tasks yet.</div>';
 }
 function selectTab(name) {
   activeTab = name;
-  document.querySelectorAll('.view').forEach(view => view.classList.toggle('active', view.id === name + 'View'));
-  document.querySelectorAll('[data-tab]').forEach(button => button.classList.toggle('selected', button.dataset.tab === name));
-  document.querySelectorAll('#bottomNav [data-tab]').forEach(button => {
-    if (button.dataset.tab === name) button.setAttribute('aria-current', 'page');
-    else button.removeAttribute('aria-current');
+  document
+    .querySelectorAll(".view")
+    .forEach((view) => view.classList.toggle("active", view.id === name + "View"));
+  document
+    .querySelectorAll("[data-tab]")
+    .forEach((button) => button.classList.toggle("selected", button.dataset.tab === name));
+  document.querySelectorAll("#bottomNav [data-tab]").forEach((button) => {
+    if (button.dataset.tab === name) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
   });
   if (state.snapshot) render();
   window.scrollTo(0, 0);
 }
 async function refresh({ notify = false } = {}) {
   const sequence = ++refreshSequence;
-  const next = await api('/sparekey/snapshot?scope=field');
+  const next = await api("/sparekey/snapshot?scope=field");
   if (sequence !== refreshSequence) return;
-  if (notify) for (const item of next.updates) if (item.kind === 'followup_due' && !state.seenUpdates.has(item.id)) toast(item.body);
-  next.updates.forEach(item => state.seenUpdates.add(item.id));
+  if (notify)
+    for (const item of next.updates)
+      if (item.kind === "followup_due" && !state.seenUpdates.has(item.id)) toast(item.body);
+  next.updates.forEach((item) => state.seenUpdates.add(item.id));
   const serialized = JSON.stringify(next);
-  if (serialized === loadedSnapshot && activeTab !== 'map') return;
+  if (serialized === loadedSnapshot && activeTab !== "map") return;
   loadedSnapshot = serialized;
   state.snapshot = next;
   render();
 }
 async function enableClosedAppCalls() {
-  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) throw new Error("Open the worker link in Chrome to turn on call alerts.");
-  const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
-  if (permission !== "granted") throw new Error("Allow Poppy notifications in Chrome, then tap Enable calls again.");
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
+    throw new Error("Open the worker link in Chrome to turn on call alerts.");
+  const permission =
+    Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+  if (permission !== "granted")
+    throw new Error("Allow Poppy notifications in Chrome, then tap Enable calls again.");
   const config = await api("/push/config");
   if (!config.enabled) throw new Error("Closed-app calls are not configured on this Poppy server.");
   await navigator.serviceWorker.register("/sparekey-sw.js", { scope: "/" });
@@ -97,11 +167,18 @@ async function enableClosedAppCalls() {
   let subscription = await registration.pushManager.getSubscription();
   if (subscription?.options.applicationServerKey) {
     const old = new Uint8Array(subscription.options.applicationServerKey);
-    if (old.length !== key.length || old.some((byte, index) => byte !== key[index])) { await subscription.unsubscribe(); subscription = null; }
+    if (old.length !== key.length || old.some((byte, index) => byte !== key[index])) {
+      await subscription.unsubscribe();
+      subscription = null;
+    }
   }
-  subscription ||= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  subscription ||= await registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: key,
+  });
   await api("/push/subscribe", { subscription: subscription.toJSON() });
-  $("pushStatus").textContent = "Closed-app calls are enabled on this device. Keep notifications allowed.";
+  $("pushStatus").textContent =
+    "Closed-app calls are enabled on this device. Keep notifications allowed.";
   $("enablePush").textContent = "Calls enabled on this device";
 }
 async function bootSignedIn(user) {
@@ -110,29 +187,49 @@ async function bootSignedIn(user) {
     $("workerSessionNote").hidden = false;
     return;
   }
-  state.user = user; $("authView").hidden = true; $("workspace").hidden = false; $("bottomNav").hidden = false;
-  state.isPasskeyWorker = user.email.endsWith('@native.poppy.invalid');
+  state.user = user;
+  $("authView").hidden = true;
+  $("workspace").hidden = false;
+  $("bottomNav").hidden = false;
+  state.isPasskeyWorker = user.email.endsWith("@native.poppy.invalid");
   $("browserCalls").hidden = !state.isPasskeyWorker;
   $("enablePush").hidden = state.isPasskeyWorker;
-  if (state.isPasskeyWorker) $("pushStatus").textContent = "Use the Android app for alerts when this browser is closed.";
+  if (state.isPasskeyWorker)
+    $("pushStatus").textContent = "Use the Android app for alerts when this browser is closed.";
   $("workerSettingsHelp").textContent = "Manage incoming Poppy calls for @" + user.handle + ".";
   $("accountButton").hidden = false;
   $("accountButton").title = "Signed in as @" + user.handle;
-  void api('/status').catch(() => ({})).then(async status => {
-    await window.GradiumVoice.init(status);
-    state.voiceEnabled = window.GradiumVoice.isEnabled();
-    $('voiceMode').textContent = state.voiceEnabled ? 'Gradium live voice ready' : 'Voice service unavailable';
-    $('connection').innerHTML = state.voiceEnabled ? '<i></i> Gradium connected' : '<i></i> Voice offline';
-    $('connection').className = 'connection ' + (state.voiceEnabled ? 'ready' : 'error');
-    document.querySelector('.voice-card').classList.toggle('ready', state.voiceEnabled);
-  });
-  void api('/settings').then(settings => {
-    $('allowAI').checked = Boolean(settings.allowAI);
-    if (!state.isPasskeyWorker && settings.allowAI && 'Notification' in window && Notification.permission === 'granted') return enableClosedAppCalls();
-  }).catch(() => {});
+  void api("/status")
+    .catch(() => ({}))
+    .then(async (status) => {
+      await window.GradiumVoice.init(status);
+      state.voiceEnabled = window.GradiumVoice.isEnabled();
+      $("voiceMode").textContent = state.voiceEnabled
+        ? "Gradium live voice ready"
+        : "Voice service unavailable";
+      $("connection").innerHTML = state.voiceEnabled
+        ? "<i></i> Gradium connected"
+        : "<i></i> Voice offline";
+      $("connection").className = "connection " + (state.voiceEnabled ? "ready" : "error");
+      document.querySelector(".voice-card").classList.toggle("ready", state.voiceEnabled);
+    });
+  void api("/settings")
+    .then((settings) => {
+      $("allowAI").checked = Boolean(settings.allowAI);
+      if (
+        !state.isPasskeyWorker &&
+        settings.allowAI &&
+        "Notification" in window &&
+        Notification.permission === "granted"
+      )
+        return enableClosedAppCalls();
+    })
+    .catch(() => {});
   void connectCalls();
-  await refresh().catch(error => toast(error.message));
-  setInterval(() => { if (!document.hidden) void refresh({ notify: true }).catch(() => {}); }, 20000);
+  await refresh().catch((error) => toast(error.message));
+  setInterval(() => {
+    if (!document.hidden) void refresh({ notify: true }).catch(() => {});
+  }, 20000);
 }
 async function init() {
   try {
@@ -142,11 +239,16 @@ async function init() {
     toast("Could not load worker sign-in. Reload the page to try again.");
     return;
   }
-  if (!joinedInvite) try { const result = await api("/auth/me"); if (result.user) return await bootSignedIn(result.user); } catch {}
+  if (!joinedInvite)
+    try {
+      const result = await api("/auth/me");
+      if (result.user) return await bootSignedIn(result.user);
+    } catch {}
   showWorkerSignIn();
 }
 function showWorkerSignIn() {
-  $("authView").hidden = false; $("connection").innerHTML = "<i></i> Sign in for voice";
+  $("authView").hidden = false;
+  $("connection").innerHTML = "<i></i> Sign in for voice";
   $("passkeyForm").hidden = joinedInvite || !state.authConfig.officeReady;
   $("emailForm").hidden = Boolean(state.authConfig.production);
   $("passwordForm").hidden = !state.authConfig.production || !state.authConfig.officeReady;
@@ -164,27 +266,36 @@ async function connectCalls() {
   if (state.transport) return;
   let cursor;
   try {
-    ({ cursor } = await api('/events?latest=1'));
-    const active = await api('/calls/incoming');
+    ({ cursor } = await api("/events?latest=1"));
+    const active = await api("/calls/incoming");
     if (active.calls[0]) onCall(active.calls[0]);
   } catch {
     toast("Could not connect calls. Retrying…");
     window.setTimeout(connectCalls, 5000);
     return;
   }
-  const transport = new window.SpareKeyTransport(cursor); state.transport = transport;
+  const transport = new window.SpareKeyTransport(cursor);
+  state.transport = transport;
   transport.onmessage = async (event) => {
     const message = JSON.parse(event.data);
-    if (message.type === "error") return toast(message.error || "The username call could not start.");
+    if (message.type === "error")
+      return toast(message.error || "The username call could not start.");
     if (message.type === "call" && message.call.direction === "incoming") onCall(message.call);
   };
   transport.onclose = () => toast("Call connection paused. Poppy will reconnect automatically.");
   transport.onopen = () => toast("Poppy calls are connected again.");
 }
-function showCall() { const dialog = $("callDialog"); if (!dialog.open) dialog.showModal(); }
+function showCall() {
+  const dialog = $("callDialog");
+  if (!dialog.open) dialog.showModal();
+}
 function onCall(call) {
-  if (call.direction === "incoming" && call.status === "ringing" && !alertedCalls.has(call.id)) { alertedCalls.add(call.id); toast("Incoming Poppy worker call"); }
-  const justAccepted = call.status === "accepted" && (state.call?.id !== call.id || state.call.status !== "accepted");
+  if (call.direction === "incoming" && call.status === "ringing" && !alertedCalls.has(call.id)) {
+    alertedCalls.add(call.id);
+    toast("Incoming Poppy worker call");
+  }
+  const justAccepted =
+    call.status === "accepted" && (state.call?.id !== call.id || state.call.status !== "accepted");
   if (state.call?.id !== call.id) {
     $("callReply").value = "";
     $("callAppointment").value = "";
@@ -195,15 +306,24 @@ function onCall(call) {
   if (!["ringing", "accepted"].includes(call.status)) {
     window.GradiumVoice.stopSpeaking();
     window.GradiumVoice.cancelListening();
-    $("callState").textContent = call.status === "completed" ? "Worker replied" : `Call ${call.status}`;
+    $("callState").textContent =
+      call.status === "completed" ? "Worker replied" : `Call ${call.status}`;
     $("callContext").textContent = call.summary || "The call has ended.";
-    $("acceptCall").hidden = $("declineCall").hidden = $("recordReply").hidden = $("sendReply").hidden = $("endCall").hidden = $("appointmentLabel").hidden = $("replyLabel").hidden = true;
+    $("acceptCall").hidden =
+      $("declineCall").hidden =
+      $("recordReply").hidden =
+      $("sendReply").hidden =
+      $("endCall").hidden =
+      $("appointmentLabel").hidden =
+      $("replyLabel").hidden =
+        true;
     if (call.status === "completed") void refresh().catch(() => {});
     return;
   }
   showCall();
   $("callHeading").textContent = "Poppy worker call";
-  $("callState").textContent = call.status === "ringing" ? "Poppy is calling you" : "Call connected";
+  $("callState").textContent =
+    call.status === "ringing" ? "Poppy is calling you" : "Call connected";
   $("callContext").textContent = call.instructions || "Accept to hear the task.";
   $("acceptCall").hidden = call.status !== "ringing";
   $("declineCall").hidden = call.status !== "ringing";
@@ -215,13 +335,20 @@ function onCall(call) {
   if (justAccepted) {
     if (call.question) $("callTranscript").textContent = call.question;
     if (state.voiceEnabled && (call.question || call.instructions)) {
-      void window.GradiumVoice.speak(call.question || call.instructions, { language: call.language || "en" }).catch(() => {});
+      void window.GradiumVoice.speak(call.question || call.instructions, {
+        language: call.language || "en",
+      }).catch(() => {});
     }
   }
 }
-async function sendSignal(data) { if (!state.transport || state.transport.readyState !== 1) throw new Error("Call connection is unavailable. Keep this app open and try again."); return state.transport.send(data); }
+async function sendSignal(data) {
+  if (!state.transport || state.transport.readyState !== 1)
+    throw new Error("Call connection is unavailable. Keep this app open and try again.");
+  return state.transport.send(data);
+}
 async function voiceTurn(text) {
-  const prompt = String(text || "").trim(); if (!prompt) return;
+  const prompt = String(text || "").trim();
+  if (!prompt) return;
   $("transcript").textContent = `You: ${prompt}`;
   const code = propertyCode(prompt);
   const issue = code ? state.snapshot.issues.find((x) => x.propertyCode === code) : null;
@@ -230,38 +357,117 @@ async function voiceTurn(text) {
     reply = `${code} is ${label(issue).toLowerCase()}.`;
     if (issue.taskScheduledAt) reply += " Your visit is " + formatTime(issue.taskScheduledAt) + ".";
   } else if (/next visit|schedule|appointment/i.test(prompt)) {
-    const next = scheduledVisits(state.snapshot.issues, state.user.handle)
-      .find(visit => visit.taskScheduledAt >= Date.now());
-    reply = next ? `Your next visit is at ${next.propertyCode} on ${formatTime(next.taskScheduledAt)}.` : "You have no upcoming visits.";
+    const next = scheduledVisits(state.snapshot.issues, state.user.handle).find(
+      (visit) => visit.taskScheduledAt >= Date.now(),
+    );
+    reply = next
+      ? `Your next visit is at ${next.propertyCode} on ${formatTime(next.taskScheduledAt)}.`
+      : "You have no upcoming visits.";
   } else if (/follow.?up|priority|urgent|today/i.test(prompt)) {
     const due = state.snapshot.issues.filter((x) => x.followupDue && x.state !== "done");
-    reply = due.length ? `${due.length} follow up${due.length === 1 ? " is" : "s are"} due. ${due.slice(0, 2).map((x) => x.propertyCode).join(" and ")} need attention.` : "There are no overdue follow ups in your current records.";
+    reply = due.length
+      ? `${due.length} follow up${due.length === 1 ? " is" : "s are"} due. ${due
+          .slice(0, 2)
+          .map((x) => x.propertyCode)
+          .join(" and ")} need attention.`
+      : "There are no overdue follow ups in your current records.";
   } else {
-    reply = "Ask me about your next visit or check one of your assigned tasks using its property code.";
+    reply =
+      "Ask me about your next visit or check one of your assigned tasks using its property code.";
   }
-  state.lastReply = reply; $("transcript").textContent += `\nPoppy: ${reply}`; $("voiceTitle").textContent = "Poppy is ready for the next step"; $("speakReply").hidden = !state.voiceEnabled;
-  if (state.voiceEnabled) await window.GradiumVoice.speak(reply, { language: "en" }).catch(() => {});
+  state.lastReply = reply;
+  $("transcript").textContent += `\nPoppy: ${reply}`;
+  $("voiceTitle").textContent = "Poppy is ready for the next step";
+  $("speakReply").hidden = !state.voiceEnabled;
+  if (state.voiceEnabled)
+    await window.GradiumVoice.speak(reply, { language: "en" }).catch(() => {});
 }
 document.addEventListener("click", async (event) => {
-  const tab = event.target.closest("[data-tab]"); if (tab) return selectTab(tab.dataset.tab);
-  const status = event.target.closest("[data-status]"); if (status) { try { await api(`/sparekey/issues/${status.dataset.issue}/status`, { state: status.dataset.status }); await refresh(); toast(status.dataset.status === "done" ? "Work marked complete." : "Work marked in progress."); } catch (error) { toast(error.message); } }
+  const tab = event.target.closest("[data-tab]");
+  if (tab) return selectTab(tab.dataset.tab);
+  const status = event.target.closest("[data-status]");
+  if (status) {
+    try {
+      await api(`/sparekey/issues/${status.dataset.issue}/status`, {
+        state: status.dataset.status,
+      });
+      await refresh();
+      toast(
+        status.dataset.status === "done" ? "Work marked complete." : "Work marked in progress.",
+      );
+    } catch (error) {
+      toast(error.message);
+    }
+  }
 });
-$("allowAI").onchange = async (event) => { const enabling = event.target.checked; if (enabling && !state.isPasskeyWorker) void enableClosedAppCalls().catch((error) => toast(error.message)); try { await api("/settings", { allowAI: enabling }, "PATCH"); toast(enabling ? "You can receive Poppy agent calls." : "Poppy agent calls are off for your username."); } catch (error) { event.target.checked = !enabling; toast(error.message); } };
+$("allowAI").onchange = async (event) => {
+  const enabling = event.target.checked;
+  if (enabling && !state.isPasskeyWorker)
+    void enableClosedAppCalls().catch((error) => toast(error.message));
+  try {
+    await api("/settings", { allowAI: enabling }, "PATCH");
+    toast(
+      enabling
+        ? "You can receive Poppy agent calls."
+        : "Poppy agent calls are off for your username.",
+    );
+  } catch (error) {
+    event.target.checked = !enabling;
+    toast(error.message);
+  }
+};
 $("enablePush").onclick = () => void enableClosedAppCalls().catch((error) => toast(error.message));
-$("emailForm").onsubmit = async (event) => { event.preventDefault(); try { const result = await api("/auth/email/start", { email: $("email").value }); $("codeForm").hidden = false; $("authNote").textContent = result.devCode ? `Local sign-in code: ${result.devCode}` : "Check your email for the six-digit code."; } catch (error) { toast(error.message); } };
-$("codeForm").onsubmit = async (event) => { event.preventDefault(); try { const result = await api("/auth/email/verify", { email: $("email").value, code: $("code").value, handle: $("handle").value || undefined }); if (result.needsHandle) return toast("Enter a username for this new Poppy account."); await bootSignedIn(result.user); } catch (error) { toast(error.message); } };
-$("passwordForm").onsubmit = async (event) => { event.preventDefault(); try { const result = await api("/auth/password", { email: $("loginEmail").value, password: $("loginPassword").value }); await bootSignedIn(result.user); } catch (error) { toast(error.message); } };
+$("emailForm").onsubmit = async (event) => {
+  event.preventDefault();
+  try {
+    const result = await api("/auth/email/start", { email: $("email").value });
+    $("codeForm").hidden = false;
+    $("authNote").textContent = result.devCode
+      ? `Local sign-in code: ${result.devCode}`
+      : "Check your email for the six-digit code.";
+  } catch (error) {
+    toast(error.message);
+  }
+};
+$("codeForm").onsubmit = async (event) => {
+  event.preventDefault();
+  try {
+    const result = await api("/auth/email/verify", {
+      email: $("email").value,
+      code: $("code").value,
+      handle: $("handle").value || undefined,
+    });
+    if (result.needsHandle) return toast("Enter a username for this new Poppy account.");
+    await bootSignedIn(result.user);
+  } catch (error) {
+    toast(error.message);
+  }
+};
+$("passwordForm").onsubmit = async (event) => {
+  event.preventDefault();
+  try {
+    const result = await api("/auth/password", {
+      email: $("loginEmail").value,
+      password: $("loginPassword").value,
+    });
+    await bootSignedIn(result.user);
+  } catch (error) {
+    toast(error.message);
+  }
+};
 $("workerSetupToggle").onclick = () => {
   const show = $("workerSetupField").hidden;
   $("workerSetupField").hidden = !show;
   $("workerSetupCode").required = show;
   $("workerSetupCode").value = "";
   $("workerSetupToggle").setAttribute("aria-expanded", String(show));
-  $("workerSetupToggle").textContent = show ? "Already have a passkey? Sign in" : "First time? Set up your passkey";
+  $("workerSetupToggle").textContent = show
+    ? "Already have a passkey? Sign in"
+    : "First time? Set up your passkey";
   $("workerPasskeySubmit").textContent = show ? "Create passkey" : "Sign in with passkey";
   $("workerAuthStatus").hidden = true;
 };
-$("passkeyForm").onsubmit = async event => {
+$("passkeyForm").onsubmit = async (event) => {
   event.preventDefault();
   const status = $("workerAuthStatus");
   const button = $("workerPasskeySubmit");
@@ -272,21 +478,37 @@ $("passkeyForm").onsubmit = async event => {
   status.hidden = false;
   try {
     const passkey = window.PublicKeyCredential;
-    if (!passkey?.parseCreationOptionsFromJSON || !passkey.parseRequestOptionsFromJSON || !navigator.credentials) {
-      throw new Error("Use an up-to-date browser with passkey support, or open Poppy Worker on Android.");
+    if (
+      !passkey?.parseCreationOptionsFromJSON ||
+      !passkey.parseRequestOptionsFromJSON ||
+      !navigator.credentials
+    ) {
+      throw new Error(
+        "Use an up-to-date browser with passkey support, or open Poppy Worker on Android.",
+      );
     }
     const { options, ticket } = await api("/native-workers/web/options", { handle, setupCode });
     const credential = setupCode
-      ? await navigator.credentials.create({ publicKey: passkey.parseCreationOptionsFromJSON(options) })
-      : await navigator.credentials.get({ publicKey: passkey.parseRequestOptionsFromJSON(options) });
+      ? await navigator.credentials.create({
+          publicKey: passkey.parseCreationOptionsFromJSON(options),
+        })
+      : await navigator.credentials.get({
+          publicKey: passkey.parseRequestOptionsFromJSON(options),
+        });
     if (!credential) throw new Error("No passkey was selected. Try again.");
-    const { user } = await api("/native-workers/web/verify", { handle, setupCode, ticket, credential: credential.toJSON() });
+    const { user } = await api("/native-workers/web/verify", {
+      handle,
+      setupCode,
+      ticket,
+      credential: credential.toJSON(),
+    });
     $("passkeyForm").reset();
     await bootSignedIn(user);
   } catch (error) {
-    status.textContent = error.name === "NotAllowedError"
-      ? "The passkey prompt was cancelled or no matching passkey was available."
-      : error.message;
+    status.textContent =
+      error.name === "NotAllowedError"
+        ? "The passkey prompt was cancelled or no matching passkey was available."
+        : error.message;
   } finally {
     button.disabled = $("workerSetupToggle").disabled = false;
   }
@@ -294,44 +516,94 @@ $("passkeyForm").onsubmit = async event => {
 $("registerEmail").oninput = () => {
   const handle = $("registerHandle");
   if (handle.dataset.edited) return;
-  const suggested = $("registerEmail").value.split("@")[0].toLowerCase().replace(/[^a-z0-9_]/g,"_").slice(0,24);
+  const suggested = $("registerEmail")
+    .value.split("@")[0]
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, "_")
+    .slice(0, 24);
   handle.value = suggested.length >= 3 ? suggested : "";
 };
-$("registerHandle").oninput = () => { $("registerHandle").dataset.edited = "true"; };
-$("registerForm").onsubmit = async event => {
+$("registerHandle").oninput = () => {
+  $("registerHandle").dataset.edited = "true";
+};
+$("registerForm").onsubmit = async (event) => {
   event.preventDefault();
   const button = event.submitter;
   button.disabled = true;
   try {
-    const result = await api("/auth/register", { email: $("registerEmail").value, handle: $("registerHandle").value,
-      password: $("registerPassword").value, inviteCode: $("inviteCode").value });
+    const result = await api("/auth/register", {
+      email: $("registerEmail").value,
+      handle: $("registerHandle").value,
+      password: $("registerPassword").value,
+      inviteCode: $("inviteCode").value,
+    });
     if (joinedInvite) history.replaceState(null, "", location.pathname);
     $("registerForm").reset();
     await bootSignedIn(result.user);
     if (result.role) {
       $("joinCalls").hidden = false;
-      $("joinCallStatus").textContent = "You joined as @" + result.user.handle + " for " + result.role + ". Allow notifications to receive tasks.";
+      $("joinCallStatus").textContent =
+        "You joined as @" +
+        result.user.handle +
+        " for " +
+        result.role +
+        ". Allow notifications to receive tasks.";
     }
-  } catch (error) { toast(error.message); }
-  finally { button.disabled = false; }
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+  }
 };
 $("activateWorkerCalls").onclick = async () => {
   const button = $("activateWorkerCalls");
   button.disabled = true;
   try {
     await enableClosedAppCalls();
-    await api("/settings", {allowAI:true}, "PATCH");
+    await api("/settings", { allowAI: true }, "PATCH");
     $("allowAI").checked = true;
     $("joinCallStatus").textContent = "Calls are enabled on this device.";
     button.hidden = true;
   } catch (error) {
     $("joinCallStatus").textContent = error.message;
-  } finally { button.disabled = false; }
+  } finally {
+    button.disabled = false;
+  }
 };
-$("talkButton").onclick = async () => { if (state.voiceBusy) return; if (!state.voiceEnabled) return toast("Sign in and connect Gradium to use live voice."); state.voiceBusy = true; $("voiceTitle").textContent = "Listening with Gradium…"; document.querySelector(".voice-card").classList.add("listening"); $("stopVoice").hidden = false; try { const text = await window.GradiumVoice.listen({ language: recognitionLanguage(), onPartial: (partial) => $("transcript").textContent = partial }); if (text) await voiceTurn(text); else $("voiceTitle").textContent = "I didn’t catch that. Try again."; } catch (error) { toast(error.message); $("voiceTitle").textContent = "Tap to try again"; } finally { state.voiceBusy = false; $("stopVoice").hidden = true; document.querySelector(".voice-card").classList.remove("listening"); } };
+$("talkButton").onclick = async () => {
+  if (state.voiceBusy) return;
+  if (!state.voiceEnabled) return toast("Sign in and connect Gradium to use live voice.");
+  state.voiceBusy = true;
+  $("voiceTitle").textContent = "Listening with Gradium…";
+  document.querySelector(".voice-card").classList.add("listening");
+  $("stopVoice").hidden = false;
+  try {
+    const text = await window.GradiumVoice.listen({
+      language: recognitionLanguage(),
+      onPartial: (partial) => ($("transcript").textContent = partial),
+    });
+    if (text) await voiceTurn(text);
+    else $("voiceTitle").textContent = "I didn’t catch that. Try again.";
+  } catch (error) {
+    toast(error.message);
+    $("voiceTitle").textContent = "Tap to try again";
+  } finally {
+    state.voiceBusy = false;
+    $("stopVoice").hidden = true;
+    document.querySelector(".voice-card").classList.remove("listening");
+    window.GradiumVoice.settle();
+  }
+};
 $("stopVoice").onclick = () => window.GradiumVoice.stopListening();
-$("speakReply").onclick = () => { if (state.lastReply) void window.GradiumVoice.speak(state.lastReply, { language: "en" }); };
-$("askForm").onsubmit = async (event) => { event.preventDefault(); const text = $("askInput").value.trim(); $("askInput").value = ""; await voiceTurn(text); };
+$("speakReply").onclick = () => {
+  if (state.lastReply) void window.GradiumVoice.speak(state.lastReply, { language: "en" });
+};
+$("askForm").onsubmit = async (event) => {
+  event.preventDefault();
+  const text = $("askInput").value.trim();
+  $("askInput").value = "";
+  await voiceTurn(text);
+};
 $("accountButton").onclick = async () => {
   const button = $("accountButton");
   button.disabled = true;
@@ -342,12 +614,26 @@ $("accountButton").onclick = async () => {
     await api("/auth/logout", {});
     state.transport?.close();
     location.reload();
-  } catch (error) { toast(error.message); button.disabled = false; }
+  } catch (error) {
+    toast(error.message);
+    button.disabled = false;
+  }
 };
-$("acceptCall").onclick = () => void sendSignal({ type: "accept", callId: state.call?.id }).catch((error) => toast(error.message));
-$("declineCall").onclick = () => void sendSignal({ type: "decline", callId: state.call?.id }).catch((error) => toast(error.message));
-$("endCall").onclick = () => void sendSignal({ type: "end", callId: state.call?.id }).catch((error) => toast(error.message));
-$("closeCall").onclick = () => { if (state.call && ["ringing", "accepted"].includes(state.call.status)) return toast("End or decline the call first."); $("callDialog").close(); };
+$("acceptCall").onclick = () =>
+  void sendSignal({ type: "accept", callId: state.call?.id }).catch((error) =>
+    toast(error.message),
+  );
+$("declineCall").onclick = () =>
+  void sendSignal({ type: "decline", callId: state.call?.id }).catch((error) =>
+    toast(error.message),
+  );
+$("endCall").onclick = () =>
+  void sendSignal({ type: "end", callId: state.call?.id }).catch((error) => toast(error.message));
+$("closeCall").onclick = () => {
+  if (state.call && ["ringing", "accepted"].includes(state.call.status))
+    return toast("End or decline the call first.");
+  $("callDialog").close();
+};
 function askOnCall(question, focus) {
   $("callTranscript").textContent = question;
   focus?.focus();
@@ -360,28 +646,41 @@ async function submitWorkerReply() {
   if (!reply) return toast("Speak or type your response first.");
   const selected = $("callAppointment").value;
   const visit = selected ? new Date(selected) : null;
-  if (visit && (!Number.isFinite(visit.getTime()) || visit <= new Date())) return toast("Choose a future visit time.");
+  if (visit && (!Number.isFinite(visit.getTime()) || visit <= new Date()))
+    return toast("Choose a future visit time.");
   $("sendReply").disabled = true;
   try {
-    const update = await sendSignal({ type:"ai-reply", callId:call.id, reply, appointmentAt:visit?.toISOString(), dialogue:true });
+    const update = await sendSignal({
+      type: "ai-reply",
+      callId: call.id,
+      reply,
+      appointmentAt: visit?.toISOString(),
+      dialogue: true,
+    });
     if (state.call?.id !== call.id) return;
     $("callReply").value = "";
     $("callAppointment").value = "";
     if (update.question) askOnCall(update.question, $("recordReply"));
     else {
-      onCall({ ...call, status: 'completed', summary: reply });
+      onCall({ ...call, status: "completed", summary: reply });
       $("callState").textContent = "Update saved";
       void refresh().catch(() => {});
     }
-  } catch (error) { toast(error.message); }
-  finally { $("sendReply").disabled = false; }
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    $("sendReply").disabled = false;
+  }
 }
-$("quickReply").onclick = event => {
+$("quickReply").onclick = (event) => {
   const action = event.target.closest("[data-call-reply]")?.dataset.callReply;
   if (action === "visit") {
     askOnCall("When can you visit? Say a day and time, or choose one below.", $("callAppointment"));
   } else if (action) {
-    $("callReply").value = action === "resolved" ? "The repairs are completed and verified." : "Work is still in progress.";
+    $("callReply").value =
+      action === "resolved"
+        ? "The repairs are completed and verified."
+        : "Work is still in progress.";
     void submitWorkerReply();
   }
 };
@@ -392,14 +691,18 @@ $("recordReply").onclick = async () => {
   $("recordReply").dataset.listening = "true";
   $("recordReply").textContent = "Finish speaking";
   try {
-    const reply = await window.GradiumVoice.listen({ language: recognitionLanguage(), onPartial: text => $("callTranscript").textContent = text });
+    const reply = await window.GradiumVoice.listen({
+      language: recognitionLanguage(),
+      onPartial: (text) => ($("callTranscript").textContent = text),
+    });
     if (state.call?.id !== id || state.call.status !== "accepted") return;
     if (!reply.trim()) return toast("No speech detected. Try again or type your reply.");
-    $("callReply").value = reply.slice(0,1000);
+    $("callReply").value = reply.slice(0, 1000);
     $("callTranscript").textContent = reply;
     await submitWorkerReply();
-  } catch (error) { toast(error.message); }
-  finally {
+  } catch (error) {
+    toast(error.message);
+  } finally {
     $("recordReply").dataset.listening = "false";
     $("recordReply").textContent = "Speak reply";
   }

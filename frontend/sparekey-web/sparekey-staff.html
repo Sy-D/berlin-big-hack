@@ -1,90 +1,450 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#2b1747">
-  <meta name="description" content="Your Poppy assignments, upcoming visits, messages and calls.">
-  <link rel="manifest" href="/sparekey-staff.webmanifest">
-  <link rel="stylesheet" href="/sparekey-staff.css">
-  <link rel="stylesheet" href="/sparekey-workspace.css">
-  <link rel="stylesheet" href="/sparekey-ui.css">
-  <link rel="stylesheet" href="/sparekey-worker-map.css">
-  <title>Poppy Worker</title>
-  <script src="/sparekey-web-install.js" defer></script>
-  <script src="/sparekey-transport.js" defer></script>
-  <script src="/sparekey-voice.js" defer></script>
-  <script type="module" src="/sparekey-staff.js?v=worker-entry-2"></script>
-</head>
-<body class="field">
-  <div class="shell">
-    <header class="top"><div class="mark" aria-hidden="true">p</div><div class="brand"><b>poppy<span>.</span></b><small>Worker</small></div><div class="top-right"><span class="connection" id="connection"><i></i> Checking voice</span><button class="soft" id="accountButton" type="button" hidden>Sign out</button></div></header>
-    <main>
-      <section id="authView" class="auth-view" hidden>
-        <div class="auth-art"><span aria-hidden="true">✳</span><h1>Poppy Worker</h1><p>Answer Poppy calls, check your schedule, and report progress on assigned tasks.</p></div>
-        <p class="form-note" id="workerSessionNote" role="status" hidden>This browser is signed in to the office. Use your worker account to open your assignments.</p>
-        <form id="passkeyForm" class="auth-form passkey-form" hidden>
-          <h2>Sign in with a passkey</h2>
-          <label>Worker username<input id="workerUsername" autocomplete="username" required maxlength="25" placeholder="@username" autocapitalize="none" spellcheck="false"></label>
-          <label id="workerSetupField" hidden>One-time setup code<input id="workerSetupCode" type="password" autocomplete="off" maxlength="32"></label>
-          <button class="solid" id="workerPasskeySubmit" type="submit">Sign in with passkey</button>
-          <button class="text-button" id="workerSetupToggle" type="button" aria-expanded="false" aria-controls="workerSetupField">First time? Set up your passkey</button>
-          <p class="form-note" id="workerAuthStatus" role="status" hidden></p>
-        </form>
-        <form id="emailForm" class="auth-form"><label>Email address<input id="email" type="email" autocomplete="email" required placeholder="you@company.com"></label><label>Username for new accounts<input id="handle" autocomplete="username" placeholder="your_username"></label><button class="solid" type="submit">Send sign-in code</button><p class="form-note" id="authNote">Use the email associated with your Poppy account.</p></form>
-        <form id="codeForm" class="auth-form" hidden><label>Six-digit code<input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="000000"></label><button class="solid" type="submit">Continue to Poppy</button></form>
-        <form id="passwordForm" class="auth-form" hidden><h2>Worker sign in</h2><label>Email address<input id="loginEmail" type="email" autocomplete="email" required></label><label>Password<input id="loginPassword" type="password" autocomplete="current-password" required></label><button class="solid" type="submit">Sign in</button></form>
-        <form id="registerForm" class="auth-form" hidden><h2 id="joinTitle">Join with an office invitation</h2><p id="joinHelp" hidden>Create your account, then turn on call alerts.</p><label>Your email<input id="registerEmail" type="email" autocomplete="email" required></label><label>Your worker username<input id="registerHandle" autocomplete="username" required></label><label>New password (at least 12 characters)<input id="registerPassword" type="password" autocomplete="new-password" minlength="12" required></label><label id="inviteCodeField">Your invitation code<input id="inviteCode" required></label><button class="solid" type="submit">Join Poppy</button></form>
-      </section>
-      <div id="workspace" hidden>
-        <section class="panel browser-calls" id="browserCalls" hidden><h2>Username calls</h2><p>Keep this tab open to receive calls here. For alerts when the browser is closed, use the Poppy Worker Android app.</p></section>
-        <section id="joinCalls" class="panel join-calls" hidden><h2>Turn on worker calls</h2><p id="joinCallStatus">Allow notifications so Poppy can reach you for property tasks.</p><button class="solid" id="activateWorkerCalls" type="button">Enable calls</button></section>
-        <section id="homeView" class="view active">
-          <div class="greeting"><h1>Your workday</h1><p>Check your assigned jobs, plan your visits, or answer a call from Poppy.</p></div>
-          <section class="voice-card"><div class="voice-top"><span class="live-dot"></span><span id="voiceMode">Connecting to Gradium…</span><label class="voice-language"><span class="sr-only">Recognition language</span><select id="voiceLanguage"><option value="en">English</option><option value="de">Deutsch</option><option value="fr">Français</option><option value="es">Español</option><option value="pt">Português</option><option value="auto">Auto-detect</option></select></label></div><button class="orb" id="talkButton" aria-label="Talk to Poppy"><span class="orb-inner" aria-hidden="true"></span><span class="voice-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button><h2 id="voiceTitle">Tap to talk with Poppy</h2><p id="voiceHint">Try asking “What’s my next visit?”</p><p class="transcript" id="transcript" aria-live="polite"></p><div class="voice-actions"><button id="stopVoice" class="soft" hidden>Stop listening</button><button id="speakReply" class="soft" hidden>Read reply aloud</button></div></section>
-          <form id="askForm" class="ask-bar"><label for="askInput" class="sr-only">Ask Poppy</label><input id="askInput" placeholder="Ask about your tasks or visits…" maxlength="600"><button type="submit" aria-label="Send">➤</button></form>
-          <div class="section-title"><h2>Task overview</h2></div><div class="summary"><div class="tile red"><small>Urgent / overdue</small><strong id="redCount">0</strong></div><div class="tile yellow"><small>Awaiting action</small><strong id="yellowCount">0</strong></div><div class="tile green"><small>Confirmed done</small><strong id="greenCount">0</strong></div></div>
-          <div class="section-title"><h2>Next actions</h2><button class="text-button" data-tab="issues">See all</button></div><div id="homeIssues" class="issue-list"></div>
-        </section>
-        <section id="issuesView" class="view"><div class="page-head"><h1>Assigned tasks</h1><p>Review the work assigned to you and record your progress.</p></div><div class="legend"><span class="red">● Urgent / overdue</span><span class="yellow">● Awaiting action</span><span class="green">● Confirmed done</span></div><div id="allIssues" class="issue-list"></div></section>
-        <section id="updatesView" class="view"><div class="page-head"><h1>Messages</h1><p>Read messages about your assigned tasks.</p></div><div id="updateList" class="updates"></div></section>
-        <section id="mapView" class="view" aria-labelledby="workerMapTitle">
-          <div class="page-head">
-            <h1 id="workerMapTitle">Plan your visits</h1>
-            <p>See which property is next and leave time to travel between appointments.</p>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta
+      name="description"
+      content="Your Poppy assignments, upcoming visits, messages and calls."
+    />
+    <link rel="manifest" href="/sparekey-staff.webmanifest" />
+    <link rel="icon" href="/sparekey-icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/sparekey-app.css" />
+    <link rel="stylesheet" href="/sparekey-ui.css" />
+    <link rel="stylesheet" href="/sparekey-staff.css" />
+    <link rel="stylesheet" href="/sparekey-worker-map.css" />
+    <title>Poppy by Arbio · Worker</title>
+    <script src="/sparekey-web-install.js" defer></script>
+    <script src="/sparekey-transport.js" defer></script>
+    <script src="/sparekey-voice.js" defer></script>
+    <script type="module" src="/sparekey-staff.js?v=worker-entry-2"></script>
+  </head>
+  <body class="field">
+    <div class="shell">
+      <header class="top">
+        <div class="brand">
+          <b>poppy.</b>
+          <small>Worker</small>
+        </div>
+        <div class="top-right">
+          <span class="connection" id="connection"><i></i> Checking voice</span
+          ><button class="soft" id="accountButton" type="button" hidden>Sign out</button>
+        </div>
+      </header>
+      <main>
+        <section id="authView" class="auth-view" hidden>
+          <div class="auth-art">
+            <p class="tag">Worker</p>
+            <h1>Poppy Worker</h1>
+            <p>Answer Poppy calls, check your schedule, and report progress on assigned tasks.</p>
           </div>
-          <section class="panel visit-schedule" aria-labelledby="visitScheduleTitle">
-            <h2 id="visitScheduleTitle">Your scheduled visits</h2>
-            <p id="visitScheduleNote">No visits scheduled yet.</p>
-            <ol id="workerVisitSchedule" class="visit-list"></ol>
+          <div class="auth-forms">
+            <p class="form-note" id="workerSessionNote" role="status" hidden>
+              This browser is signed in to the office. Use your worker account to open your
+              assignments.
+            </p>
+            <form id="passkeyForm" class="auth-form passkey-form" hidden>
+              <h2>Sign in with a passkey</h2>
+              <label
+                >Worker username<input
+                  id="workerUsername"
+                  autocomplete="username"
+                  required
+                  maxlength="25"
+                  placeholder="@username"
+                  autocapitalize="none"
+                  spellcheck="false"
+              /></label>
+              <label id="workerSetupField" hidden
+                >One-time setup code<input
+                  id="workerSetupCode"
+                  type="password"
+                  autocomplete="off"
+                  maxlength="32"
+              /></label>
+              <button class="solid" id="workerPasskeySubmit" type="submit">
+                Sign in with passkey
+              </button>
+              <button
+                class="text-button"
+                id="workerSetupToggle"
+                type="button"
+                aria-expanded="false"
+                aria-controls="workerSetupField"
+              >
+                First time? Set up your passkey
+              </button>
+              <p class="form-note" id="workerAuthStatus" role="status" hidden></p>
+            </form>
+            <form id="emailForm" class="auth-form">
+              <label
+                >Email address<input
+                  id="email"
+                  type="email"
+                  autocomplete="email"
+                  required
+                  placeholder="you@company.com" /></label
+              ><label
+                >Username for new accounts<input
+                  id="handle"
+                  autocomplete="username"
+                  placeholder="your_username" /></label
+              ><button class="solid" type="submit">Send sign-in code</button>
+              <p class="form-note" id="authNote">
+                Use the email associated with your Poppy account.
+              </p>
+            </form>
+            <form id="codeForm" class="auth-form" hidden>
+              <label
+                >Six-digit code<input
+                  id="code"
+                  inputmode="numeric"
+                  pattern="[0-9]{6}"
+                  maxlength="6"
+                  required
+                  placeholder="000000" /></label
+              ><button class="solid" type="submit">Continue to Poppy</button>
+            </form>
+            <form id="passwordForm" class="auth-form" hidden>
+              <h2>Worker sign in</h2>
+              <label
+                >Email address<input
+                  id="loginEmail"
+                  type="email"
+                  autocomplete="email"
+                  required /></label
+              ><label
+                >Password<input
+                  id="loginPassword"
+                  type="password"
+                  autocomplete="current-password"
+                  required /></label
+              ><button class="solid" type="submit">Sign in</button>
+            </form>
+            <form id="registerForm" class="auth-form" hidden>
+              <h2 id="joinTitle">Join with an office invitation</h2>
+              <p id="joinHelp" hidden>Create your account, then turn on call alerts.</p>
+              <label
+                >Your email<input
+                  id="registerEmail"
+                  type="email"
+                  autocomplete="email"
+                  required /></label
+              ><label
+                >Your worker username<input
+                  id="registerHandle"
+                  autocomplete="username"
+                  required /></label
+              ><label
+                >New password (at least 12 characters)<input
+                  id="registerPassword"
+                  type="password"
+                  autocomplete="new-password"
+                  minlength="12"
+                  required /></label
+              ><label id="inviteCodeField"
+                >Your invitation code<input id="inviteCode" required /></label
+              ><button class="solid" type="submit">Join Poppy</button>
+            </form>
+          </div>
+        </section>
+        <div id="workspace" hidden>
+          <section class="panel browser-calls" id="browserCalls" hidden>
+            <h2>Username calls</h2>
+            <p>
+              Keep this tab open to receive calls here. For alerts when the browser is closed, use
+              the Poppy Worker Android app.
+            </p>
           </section>
-          <section class="visit-demo" aria-labelledby="demoMapTitle">
-            <header class="visit-demo-header">
-              <div><h2 id="demoMapTitle">Demo route</h2><p>Illustrated map · Sample stops in Berlin</p></div>
-              <a id="demoRouteLink" class="visit-link" target="_blank" rel="noopener noreferrer">Preview route in Maps</a>
-            </header>
-            <div class="visit-demo-layout">
-              <div class="visit-map" id="demoMap" role="group" aria-label="Demo map of three Berlin stops">
-                <canvas id="demoMapCanvas" width="720" height="540" aria-hidden="true"></canvas>
-                <span class="visit-map-city" aria-hidden="true">Berlin Mitte</span>
-                <span class="visit-map-compass" aria-hidden="true">↑ N</span>
+          <section id="joinCalls" class="panel join-calls" hidden>
+            <h2>Turn on worker calls</h2>
+            <p id="joinCallStatus">
+              Allow notifications so Poppy can reach you for property tasks.
+            </p>
+            <button class="solid" id="activateWorkerCalls" type="button">Enable calls</button>
+          </section>
+          <section id="homeView" class="view active">
+            <div class="greeting">
+              <h1>Your workday</h1>
+              <p>Check your assigned jobs, plan your visits, or answer a call from Poppy.</p>
+            </div>
+            <section class="voice-card">
+              <div class="voice-top">
+                <span class="live-dot"></span><span id="voiceMode">Connecting to Gradium…</span
+                ><label class="voice-language"
+                  ><span class="sr-only">Recognition language</span
+                  ><select id="voiceLanguage">
+                    <option value="en">English</option>
+                    <option value="de">Deutsch</option>
+                    <option value="fr">Français</option>
+                    <option value="es">Español</option>
+                    <option value="pt">Português</option>
+                    <option value="auto">Auto-detect</option>
+                  </select></label
+                >
               </div>
-              <div class="visit-demo-stops"><ol id="demoStops" class="visit-list" aria-label="Demo stops in appointment order"></ol></div>
+              <button class="orb" id="talkButton" type="button" aria-label="Talk to Poppy">
+                <canvas class="voice-ring" aria-hidden="true"></canvas>
+              </button>
+              <h2 id="voiceTitle">Tap to talk with Poppy</h2>
+              <p id="voiceHint">Try asking “What’s my next visit?”</p>
+              <p class="transcript" id="transcript" aria-live="polite"></p>
+              <div class="voice-actions">
+                <button id="stopVoice" class="soft" type="button" hidden>Stop listening</button>
+                <button id="speakReply" class="soft" type="button" hidden>Read reply aloud</button>
+              </div>
+            </section>
+            <form id="askForm" class="ask-bar">
+              <label for="askInput" class="sr-only">Ask Poppy</label
+              ><input
+                id="askInput"
+                placeholder="Ask about your tasks or visits…"
+                maxlength="600"
+                autocomplete="off"
+              />
+              <button type="submit" aria-label="Send">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="20"
+                  height="20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </button>
+            </form>
+            <div class="pulse">
+              <div class="section-title"><h2>Task overview</h2></div>
+              <div class="summary">
+                <div class="tile red">
+                  <small>Urgent / overdue</small><strong id="redCount">0</strong>
+                </div>
+                <div class="tile yellow">
+                  <small>Awaiting action</small><strong id="yellowCount">0</strong>
+                </div>
+                <div class="tile green">
+                  <small>Confirmed done</small><strong id="greenCount">0</strong>
+                </div>
+              </div>
+            </div>
+            <div class="next-actions">
+              <div class="section-title">
+                <h2>Next actions</h2>
+                <button class="text-button" type="button" data-tab="issues">See all</button>
+              </div>
+              <div id="homeIssues" class="issue-list"></div>
             </div>
           </section>
-        </section>
-        <section id="settingsView" class="view"><div class="page-head"><h1>Call settings</h1><p id="workerSettingsHelp">Manage incoming Poppy calls.</p></div><div class="panel permission"><h2>Agent calls</h2><p>Allow Poppy to call you by username with a task summary. You choose whether to accept each call.</p><label class="switch-row"><span>Accept Poppy agent calls</span><input id="allowAI" type="checkbox"></label><p id="pushStatus">Closed-app alerts are not enabled on this device.</p><button class="solid" id="enablePush" type="button">Enable closed-app calls</button></div></section>
+          <section id="issuesView" class="view">
+            <div class="page-head">
+              <h1>Assigned tasks</h1>
+              <p>Review the work assigned to you and record your progress.</p>
+            </div>
+            <div class="legend">
+              <span class="red">Urgent / overdue</span>
+              <span class="yellow">Awaiting action</span>
+              <span class="green">Confirmed done</span>
+            </div>
+            <div id="allIssues" class="issue-list"></div>
+          </section>
+          <section id="updatesView" class="view">
+            <div class="page-head">
+              <h1>Messages</h1>
+              <p>Read messages about your assigned tasks.</p>
+            </div>
+            <div id="updateList" class="updates"></div>
+          </section>
+          <section id="mapView" class="view" aria-labelledby="workerMapTitle">
+            <div class="page-head">
+              <h1 id="workerMapTitle">Plan your visits</h1>
+              <p>See which property is next and leave time to travel between appointments.</p>
+            </div>
+            <section class="panel visit-schedule" aria-labelledby="visitScheduleTitle">
+              <h2 id="visitScheduleTitle">Your scheduled visits</h2>
+              <p id="visitScheduleNote">No visits scheduled yet.</p>
+              <ol id="workerVisitSchedule" class="visit-list"></ol>
+            </section>
+            <section class="visit-demo" aria-labelledby="demoMapTitle">
+              <header class="visit-demo-header">
+                <div>
+                  <h2 id="demoMapTitle">Demo route</h2>
+                  <p>Illustrated map · Sample stops in Berlin</p>
+                </div>
+                <a id="demoRouteLink" class="visit-link" target="_blank" rel="noopener noreferrer"
+                  >Preview route in Maps</a
+                >
+              </header>
+              <div class="visit-demo-layout">
+                <div
+                  class="visit-map"
+                  id="demoMap"
+                  role="group"
+                  aria-label="Demo map of three Berlin stops"
+                >
+                  <canvas id="demoMapCanvas" width="720" height="540" aria-hidden="true"></canvas>
+                  <span class="visit-map-city" aria-hidden="true">Berlin Mitte</span>
+                  <span class="visit-map-compass" aria-hidden="true">↑ N</span>
+                </div>
+                <div class="visit-demo-stops">
+                  <ol
+                    id="demoStops"
+                    class="visit-list"
+                    aria-label="Demo stops in appointment order"
+                  ></ol>
+                </div>
+              </div>
+            </section>
+          </section>
+          <section id="settingsView" class="view">
+            <div class="page-head">
+              <h1>Call settings</h1>
+              <p id="workerSettingsHelp">Manage incoming Poppy calls.</p>
+            </div>
+            <div class="panel permission">
+              <h2>Agent calls</h2>
+              <p>
+                Allow Poppy to call you by username with a task summary. You choose whether to
+                accept each call.
+              </p>
+              <label class="switch-row"
+                ><span>Accept Poppy agent calls</span><input id="allowAI" type="checkbox"
+              /></label>
+              <p id="pushStatus">Closed-app alerts are not enabled on this device.</p>
+              <button class="solid" id="enablePush" type="button">Enable closed-app calls</button>
+            </div>
+          </section>
+        </div>
+      </main>
+      <nav class="bottom-nav" id="bottomNav" aria-label="Worker navigation" hidden>
+        <button class="selected" type="button" data-tab="home" aria-current="page">
+          <span class="nav-icon"
+            ><svg
+              viewBox="0 0 24 24"
+              width="22"
+              height="22"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 10.5 12 4l8 6.5V20h-5.5v-5.5h-5V20H4z" /></svg></span
+          >Home
+        </button>
+        <button type="button" data-tab="issues">
+          <span class="nav-icon"
+            ><svg
+              viewBox="0 0 24 24"
+              width="22"
+              height="22"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="4" y="4" width="16" height="16" rx="2.5" />
+              <path d="M8 9h8M8 12h8M8 15h5" /></svg></span
+          >Tasks
+        </button>
+        <button type="button" data-tab="map">
+          <span class="nav-icon"
+            ><svg
+              viewBox="0 0 24 24"
+              width="22"
+              height="22"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 20s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z" />
+              <circle cx="12" cy="10" r="2.2" /></svg></span
+          >Map
+        </button>
+        <button type="button" data-tab="updates">
+          <span class="nav-icon"
+            ><svg
+              viewBox="0 0 24 24"
+              width="22"
+              height="22"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="8" />
+              <path d="M12 7.5V12l3 2" /></svg></span
+          >Messages
+        </button>
+        <button type="button" data-tab="settings">
+          <span class="nav-icon"
+            ><svg
+              viewBox="0 0 24 24"
+              width="22"
+              height="22"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="9" cy="9" r="3" />
+              <path d="M3.5 19c.9-2.9 3-4.5 5.5-4.5s4.6 1.6 5.5 4.5" />
+              <circle cx="16.5" cy="8" r="2.5" />
+              <path d="M16 12.6c2.2 0 3.9 1.4 4.5 3.9" /></svg></span
+          >Settings
+        </button>
+      </nav>
+    </div>
+    <dialog id="callDialog">
+      <div class="dialog-head">
+        <h2 id="callHeading">Poppy call</h2>
+        <button class="x" type="button" id="closeCall" aria-label="Close">×</button>
       </div>
-    </main>
-    <nav class="bottom-nav" id="bottomNav" aria-label="Worker navigation" hidden>
-      <button class="selected" data-tab="home" aria-current="page"><span aria-hidden="true">⌂</span>Home</button>
-      <button data-tab="issues"><span aria-hidden="true">▤</span>Tasks</button>
-      <button data-tab="map"><span aria-hidden="true">◎</span>Map</button>
-      <button data-tab="updates"><span aria-hidden="true">◷</span>Messages</button>
-      <button data-tab="settings"><span aria-hidden="true">♙</span>Settings</button>
-    </nav>
-  </div>
-  <dialog id="callDialog"><div class="dialog-head"><h2 id="callHeading">Poppy call</h2><button class="x" type="button" id="closeCall" aria-label="Close">×</button></div><div class="dialog-body"><div class="call-symbol">✳</div><h3 id="callState">Connecting…</h3><p id="callContext"></p><p class="transcript" role="status" id="callTranscript"></p><div id="quickReply" class="quick-reply" hidden><button type="button" data-call-reply="resolved">Fixed</button><button type="button" data-call-reply="visit">Set visit time</button><button type="button" data-call-reply="progress">Still working</button></div><label id="replyLabel" hidden>Your reply<textarea id="callReply" maxlength="1000" placeholder="Your update for Poppy"></textarea></label><label id="appointmentLabel" hidden>Confirmed visit time (optional)<input id="callAppointment" type="datetime-local"></label></div><div class="dialog-actions" id="callActions"><button class="soft" id="declineCall" type="button" hidden>Decline</button><button class="solid" id="acceptCall" type="button" hidden>Accept call</button><button class="soft" id="recordReply" type="button" hidden>Speak reply</button><button class="solid" id="sendReply" type="button" hidden>Send update</button><button class="soft" id="endCall" type="button" hidden>End call</button></div></dialog>
-  <div class="toast" id="toast" role="status" hidden></div>
-</body>
+      <div class="dialog-body">
+        <div class="call-status">
+          <p class="kicker">Live call</p>
+          <h3 id="callState">Connecting…</h3>
+          <p id="callContext"></p>
+          <p class="transcript" role="status" id="callTranscript"></p>
+        </div>
+        <div id="quickReply" class="quick-reply" hidden>
+          <button type="button" data-call-reply="resolved">Fixed</button
+          ><button type="button" data-call-reply="visit">Set visit time</button
+          ><button type="button" data-call-reply="progress">Still working</button>
+        </div>
+        <label id="replyLabel" hidden
+          >Your reply<textarea
+            id="callReply"
+            maxlength="1000"
+            placeholder="Your update for Poppy"
+          ></textarea></label
+        ><label id="appointmentLabel" hidden
+          >Confirmed visit time (optional)<input id="callAppointment" type="datetime-local"
+        /></label>
+      </div>
+      <div class="dialog-actions" id="callActions">
+        <button class="soft" id="declineCall" type="button" hidden>Decline</button
+        ><button class="solid" id="acceptCall" type="button" hidden>Accept call</button
+        ><button class="soft" id="recordReply" type="button" hidden>Speak reply</button
+        ><button class="solid" id="sendReply" type="button" hidden>Send update</button
+        ><button class="soft" id="endCall" type="button" hidden>End call</button>
+      </div>
+    </dialog>
+    <div class="toast" id="toast" role="status" hidden></div>
+  </body>
 </html>
