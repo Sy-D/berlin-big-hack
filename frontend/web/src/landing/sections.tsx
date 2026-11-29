@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import styles from "./sections.module.css";
 
 interface LandingSectionsProps {
@@ -147,12 +148,11 @@ export function LandingSections({ onTryGuestFlow }: LandingSectionsProps) {
             Running the building?
           </h2>
           <p className={styles.ctaBody}>
-            The operator board lists every open ticket with the units it covers.
+            The Hausmeister view lights every flat with an open ticket, in 3D.
           </p>
-          {/* A plain link until the /ops route (PR #54) is on main; then a typed router Link. */}
-          <a className={styles.button} href="/ops">
-            Open the operator board
-          </a>
+          <Link className={styles.button} to="/hausmeister">
+            Open the Hausmeister view
+          </Link>
         </article>
       </section>
     </div>

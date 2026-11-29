@@ -166,6 +166,7 @@ export function Chat({
             rotating ? undefined : marks.length > 0 ? "Add a detail (optional)" : "Add a detail"
           }
           allowEmptySubmit={marks.length > 0}
+          answering={turns.at(-1)?.reply === null}
         />
       </div>
     </section>

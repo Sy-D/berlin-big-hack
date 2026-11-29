@@ -121,12 +121,14 @@ test("the sections below the split view render, and the guest call to action ope
   await expect(page.getByTestId("reply")).toBeVisible();
 });
 
-test("the operator call to action goes to the operator board", async ({ page }) => {
+test("the operator call to action opens the Hausmeister view", async ({ page }) => {
+  await page.route("**/brain/api/**", (route) => route.fulfill({ status: 503 }));
   await page.goto("/");
-  const board = page.getByRole("link", { name: "Open the operator board" });
-  await expect(board).toHaveAttribute("href", "/ops");
-  await board.click();
-  await expect(page).toHaveURL(/\/ops$/);
+  const view = page.getByRole("link", { name: "Open the Hausmeister view" });
+  await expect(view).toHaveAttribute("href", "/hausmeister");
+  await view.click();
+  await expect(page).toHaveURL(/\/hausmeister$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 test("full screen hides the sections below the chat", async ({ page }) => {

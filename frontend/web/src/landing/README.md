@@ -33,10 +33,9 @@ name the apartment once one is open, and reports about the marked part once a pa
 
 Below the split view the page scrolls on to four sections (`sections.tsx`): a one-line manifesto, three cards for the
 guest, the operator and the technician, six stat tiles marked "Example data", and two calls to action. "Try the guest
-flow" scrolls back up and puts the cursor in the chat field; "Open the operator board" links to `/ops` (a plain link
-until the route from PR #54 is on `main`). Full screen chat hides the sections.
+flow" scrolls back up and puts the cursor in the chat field; "Open the Hausmeister view" links to `/hausmeister`. Full screen chat hides the sections.
 
-The page follows the Arbio brand, measured from arbio.com. The tokens live in `src/base.css` (`@theme static`): ink
+The page follows the Arbio brand, measured from arbio.com. The values live in `frontend/shared-tokens/arbio.css`, which `src/base.css` maps into Tailwind (`@theme static`): ink
 #121212 on white, greys #f3f3f3, #e2e2e2 and #939393 (large text and non-text only; small muted text uses #666666),
 lime #ddf299 only behind ink (eyebrow tags, selected states) and in the prompt beam. Inter Tight stands in for the
 commercial Neue Haas Grotesk Display at weight 400, Inter is the body face and Geist Mono sets tags, numbers and button

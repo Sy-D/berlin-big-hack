@@ -4,6 +4,8 @@
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/inter-tight";
 @import "@fontsource-variable/geist-mono";
+/* The brand values; shared with the vanilla apps. */
+@import "../../shared-tokens/arbio.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -26,10 +28,10 @@
   --border: var(--color-grey-200);
   --input: var(--color-grey-400);
   --ring: var(--color-grey-400);
-  --chart-1: #121212;
+  --chart-1: var(--arbio-ink);
   --chart-2: #3d3d3d;
-  --chart-3: #666666;
-  --chart-4: #939393;
+  --chart-3: var(--arbio-ink-muted);
+  --chart-4: var(--arbio-grey-400);
   --chart-5: #bdbdbd;
   --radius: 0.5rem;
   --sidebar: var(--color-grey-100);
@@ -41,61 +43,49 @@
   --sidebar-border: var(--color-grey-200);
   --sidebar-ring: var(--color-grey-400);
   /* Section padding: 64px below 1024px, 128px from 1024px. */
-  --spacing-section: 4rem;
+  --spacing-section: var(--arbio-section);
   /* Button hover: a 10% ink overlay drawn inside the button, so the fill colour stays a token. */
-  --overlay-hover: inset 0 0 0 9999px rgb(18 18 18 / 0.1);
-  --overlay-hover-on-ink: inset 0 0 0 9999px rgb(255 255 255 / 0.14);
+  --overlay-hover: var(--arbio-overlay-hover);
+  --overlay-hover-on-ink: var(--arbio-overlay-hover-on-ink);
 }
 
-@media (min-width: 64rem) {
-  :root {
-    --spacing-section: 8rem;
-  }
-}
-
-/* The brand, measured from arbio.com. Static, so CSS modules can read every variable. Light mode only. */
+/* The brand, from frontend/shared-tokens/arbio.css. Static, so CSS modules can read every variable. Light mode only. */
 @theme static {
-  /* Neue Haas Grotesk Display is commercial; Inter Tight stands in at weight 400, no letter-spacing. */
-  --font-display: "Inter Tight Variable", "Inter Variable", sans-serif;
-  /* Eyebrow tags, numbers and button labels. */
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
-  --color-ink: #121212;
-  /* Muted text. #939393 is 3:1 on white, enough only for large text and non-text. */
-  --color-ink-muted: #666666;
-  --color-paper: #ffffff;
-  --color-grey-100: #f3f3f3;
-  --color-grey-200: #e2e2e2;
-  --color-grey-400: #939393;
-  /* A sparse accent: fill behind ink text (eyebrow tag, selected state) and the prompt beam. Never text on white. */
-  --color-lime: #ddf299;
-  /* The head of the prompt beam; plain lime disappears against white. */
-  --color-lime-deep: #b8d65c;
-  /* Mark status, matching the 3D glows in scene.ts. */
-  --color-broken: #e5484d;
-  --color-attention: #f5a524;
-  /* Lit units and the likely source, matching the 3D glows in scene.ts. */
-  --color-lit: #1d4ed8;
-  --color-source: #7c3aed;
-  /* Urgency tags on tickets: a tint behind dark text, 4.5:1 or more. */
-  --color-urgent-bg: #fff1f1;
-  --color-urgent-fg: #b4232a;
-  --color-same-day-bg: #fff7e8;
-  --color-same-day-fg: #8a5300;
+  --font-display: var(--arbio-font-display);
+  --font-mono: var(--arbio-font-mono);
+  --color-ink: var(--arbio-ink);
+  --color-ink-muted: var(--arbio-ink-muted);
+  --color-paper: var(--arbio-paper);
+  --color-grey-100: var(--arbio-grey-100);
+  --color-grey-200: var(--arbio-grey-200);
+  --color-grey-400: var(--arbio-grey-400);
+  --color-lime: var(--arbio-lime);
+  --color-lime-deep: var(--arbio-lime-deep);
+  --color-broken: var(--arbio-broken);
+  --color-attention: var(--arbio-attention);
+  --color-lit: var(--arbio-lit);
+  --color-source: var(--arbio-source);
+  --color-done: var(--arbio-done);
+  --color-urgent-bg: var(--arbio-urgent-bg);
+  --color-urgent-fg: var(--arbio-urgent-fg);
+  --color-same-day-bg: var(--arbio-same-day-bg);
+  --color-same-day-fg: var(--arbio-same-day-fg);
   --radius-sm: 0.25rem;
-  --radius-md: 0.375rem;
-  --radius-lg: 0.5rem;
-  --radius-xl: 0.75rem;
-  --radius-card: 1.25rem;
+  --radius-md: var(--arbio-radius-md);
+  --radius-lg: var(--arbio-radius-lg);
+  --radius-xl: var(--arbio-radius-xl);
+  --radius-card: var(--arbio-radius-card);
   --radius-2xl: 1rem;
-  --radius-3xl: 1.5rem;
+  --radius-3xl: var(--arbio-radius-3xl);
   --radius-4xl: 2rem;
-  --container-page: min(94vw, 1440px);
+  --container-page: var(--arbio-container);
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out-brand: var(--arbio-ease-out);
 }
 
 @theme inline {
   --font-heading: var(--font-display);
-  --font-sans: "Inter Variable", sans-serif;
+  --font-sans: var(--arbio-font-body);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);

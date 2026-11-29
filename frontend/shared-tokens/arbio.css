@@ -1,0 +1,70 @@
+/* Arbio brand tokens, measured from arbio.com (arbio.com/en, November 2026). The single source of the brand
+   values: frontend/web/src/base.css maps them into Tailwind, and the vanilla apps (sparekey-web, brain-dashboard)
+   import this file and read the same properties. Custom properties only, light mode only.
+
+   Fonts are names, not files: each app self-hosts Inter Tight, Inter and Geist Mono (no font CDN). */
+
+:root {
+  /* Type. Neue Haas Grotesk Display is commercial; Inter Tight stands in at weight 400, no letter-spacing. */
+  --arbio-font-display:
+    "Inter Tight Variable", "Inter Tight", "Inter Variable", "Inter", sans-serif;
+  --arbio-font-body: "Inter Variable", "Inter", sans-serif;
+  /* Eyebrow tags, numbers and button labels. */
+  --arbio-font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
+
+  /* Colour. */
+  --arbio-ink: #121212;
+  /* Muted small text: 5.7:1 on white. */
+  --arbio-ink-muted: #666666;
+  --arbio-paper: #ffffff;
+  --arbio-grey-100: #f3f3f3;
+  --arbio-grey-200: #e2e2e2;
+  /* 3:1 on white: large text and non-text only. */
+  --arbio-grey-400: #939393;
+  /* A sparse accent: fill behind ink text (eyebrow tag, selected state) and focus/active glow. Never text on white. */
+  --arbio-lime: #ddf299;
+  /* A deeper lime for strokes and glows; plain lime disappears against white. */
+  --arbio-lime-deep: #b8d65c;
+
+  /* Status, shared with the 3D glows (frontend/web/src/landing/scene.ts). */
+  --arbio-broken: #e5484d;
+  --arbio-attention: #f5a524;
+  --arbio-lit: #1d4ed8;
+  --arbio-source: #7c3aed;
+  --arbio-done: #2f7d4f;
+  /* Urgency tags: a tint behind dark text, 4.5:1 or more. */
+  --arbio-urgent-bg: #fff1f1;
+  --arbio-urgent-fg: #b4232a;
+  --arbio-same-day-bg: #fff7e8;
+  --arbio-same-day-fg: #8a5300;
+
+  /* Radii. Cards are filled: no borders, no shadows. */
+  --arbio-radius-md: 0.375rem;
+  --arbio-radius-lg: 0.5rem;
+  --arbio-radius-xl: 0.75rem;
+  --arbio-radius-card: 1.25rem;
+  --arbio-radius-3xl: 1.5rem;
+
+  /* Layout. */
+  --arbio-container: min(94vw, 1440px);
+  /* Section padding: 64px below 1024px, 128px from 1024px (see the media query below). */
+  --arbio-section: 4rem;
+
+  /* Buttons: 40px, .5rem radius, mono 14px uppercase; hover is a 10% ink overlay drawn inside the button. */
+  --arbio-button-height: 2.5rem;
+  --arbio-overlay-hover: inset 0 0 0 9999px rgb(18 18 18 / 0.1);
+  --arbio-overlay-hover-on-ink: inset 0 0 0 9999px rgb(255 255 255 / 0.14);
+
+  /* Motion: ease-out, 150 to 250ms, press scale .96. Respect prefers-reduced-motion in each component. */
+  --arbio-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --arbio-duration-fast: 150ms;
+  --arbio-duration: 200ms;
+  --arbio-duration-slow: 250ms;
+  --arbio-press-scale: 0.96;
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --arbio-section: 8rem;
+  }
+}
