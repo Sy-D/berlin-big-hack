@@ -1,0 +1,356 @@
+html,
+      body {
+        height: 100%;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+      }
+      main {
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 8px 16px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .stay {
+        display: grid;
+        gap: 4px;
+      }
+      #rsv {
+        width: 100%;
+      }
+
+      /* Conversation */
+      #log {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 4px 0;
+      }
+      .guest-head {
+        display: grid;
+        gap: var(--sp-1);
+        padding: var(--sp-4) 0 var(--sp-2);
+      }
+      .guest-head h1 {
+        font-size: var(--fs-h2);
+      }
+      .guest-head .lead {
+        font-size: var(--fs-body);
+      }
+      /* Empty conversation: three steps that teach the page. */
+      .hint {
+        display: grid;
+        gap: var(--sp-2);
+        margin: auto;
+        max-width: 380px;
+        padding: var(--sp-6);
+        border-radius: var(--radius-card);
+        background: var(--grey-100);
+        color: var(--grey-600);
+        text-wrap: pretty;
+      }
+      .hint b {
+        color: var(--ink);
+        font: 400 var(--fs-h3) / 1.3 var(--font-display);
+      }
+      .hint ol {
+        display: grid;
+        gap: var(--sp-1);
+        margin: 0;
+        padding-left: 20px;
+        color: var(--ink);
+      }
+      .msg {
+        max-width: 85%;
+        padding: 10px 14px;
+        border-radius: var(--radius-card);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .me {
+        align-self: flex-end;
+        background: var(--ink);
+        color: var(--white);
+        border-end-end-radius: var(--radius-md);
+      }
+      .bot {
+        align-self: flex-start;
+        background: var(--grey-100);
+        border-end-start-radius: var(--radius-md);
+      }
+      .msg img,
+      .attach img,
+      .seen img {
+        display: block;
+        max-width: 140px;
+        max-height: 110px;
+        margin-top: 6px;
+        border-radius: var(--radius-lg);
+        object-fit: cover;
+        outline: 1px solid rgb(0 0 0 / 0.1);
+        outline-offset: -1px;
+      }
+      .me img {
+        outline-color: rgb(255 255 255 / 0.1);
+      }
+      .attach img {
+        margin-top: 0;
+      }
+
+      /* What the vision agent read from a photo */
+      .seen {
+        align-self: flex-start;
+        max-width: 92%;
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 12px;
+        padding: 12px;
+        border-radius: var(--radius-card);
+        background: var(--grey-100);
+        font-size: var(--fs-body);
+      }
+      .seen img {
+        margin-top: 0;
+      }
+      .seen b {
+        font-weight: 500;
+      }
+      .seen .warn {
+        color: var(--red);
+        font-weight: 500;
+      }
+      .seen > div > div {
+        margin-top: 4px;
+      }
+      @media (max-width: 480px) {
+        .seen {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* Timing of one turn: thin bars, mono tabular seconds */
+      .tl {
+        align-self: stretch;
+        display: grid;
+        gap: 4px;
+        padding: 10px 2px;
+        border-block: 1px solid var(--grey-200);
+        color: var(--grey-600);
+        font-size: var(--fs-meta);
+      }
+      .tl .sum {
+        margin-bottom: 4px;
+        color: var(--ink);
+      }
+      .tl b {
+        font-weight: 400;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+      .tl .r {
+        display: grid;
+        grid-template-columns: minmax(90px, 36%) 1fr 52px;
+        gap: 10px;
+        align-items: center;
+      }
+      .tl .r.sub {
+        padding-left: 12px;
+        font-size: var(--fs-label);
+      }
+      .tl .lab {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        color: var(--ink);
+      }
+      .tl .r.sub .lab {
+        color: var(--grey-600);
+      }
+      .tl .bar {
+        display: block;
+        height: 4px;
+        border-radius: 99px;
+        background: var(--grey-200);
+        overflow: hidden;
+      }
+      .tl .bar i {
+        display: block;
+        height: 100%;
+        border-radius: 99px;
+        background: var(--ink);
+      }
+      .tl .r.sub .bar i {
+        background: var(--grey-400);
+      }
+      .tl .bar i.slow,
+      .tl .r.sub .bar i.slow {
+        background: var(--amber);
+      }
+      .tl .bar i.vslow,
+      .tl .r.sub .bar i.vslow {
+        background: var(--red);
+      }
+      .tl .ms {
+        color: var(--ink);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+      .tl .note {
+        padding-left: 12px;
+        font-size: var(--fs-label);
+      }
+      .tl .live {
+        color: var(--ink);
+      }
+
+      /* Voice messages SpareKey left for this stay */
+      .vms {
+        display: grid;
+        gap: 8px;
+        padding: 12px 14px;
+        border-radius: var(--radius-xl);
+        background: var(--grey-100);
+        font-size: var(--fs-body);
+      }
+      .vms > b {
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
+        text-transform: uppercase;
+      }
+      .vms audio {
+        display: block;
+        width: 100%;
+        height: 32px;
+        margin-top: 4px;
+      }
+
+      /* Composer: one filled field holding talk, photo, text and send */
+      .composer {
+        --field: var(--white);
+        display: grid;
+        grid-template-columns: auto auto 1fr auto;
+        grid-template-areas: "mic pick text send";
+        gap: 8px;
+        padding: 8px;
+        border-radius: var(--radius-card);
+        background: var(--grey-100);
+      }
+      #mic {
+        grid-area: mic;
+        min-width: 178px;
+        touch-action: none;
+        user-select: none;
+      }
+      #mic::before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--grey-400);
+        transition: background-color var(--dur) var(--ease-out);
+      }
+      #mic.rec {
+        background: var(--red-soft);
+        color: var(--red);
+        box-shadow: 0 0 0 3px var(--red-soft);
+      }
+      #mic.rec::before {
+        background: var(--red);
+        animation: rec-pulse 1s ease-in-out infinite alternate;
+      }
+      @keyframes rec-pulse {
+        to {
+          opacity: 0.35;
+        }
+      }
+      #pick {
+        grid-area: pick;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: var(--btn-h);
+        padding: 0 16px;
+        border-radius: var(--radius-lg);
+        background: var(--grey-200);
+        font: 400 var(--fs-body) / 1.43 var(--font-mono);
+        text-transform: uppercase;
+        white-space: nowrap;
+        cursor: pointer;
+        user-select: none;
+        transition-property: box-shadow, transform;
+        transition-duration: var(--dur);
+        transition-timing-function: var(--ease-out);
+      }
+      #pick:active {
+        transform: scale(0.96);
+      }
+      @media (hover: hover) {
+        #pick:hover {
+          box-shadow: var(--hover-overlay);
+        }
+      }
+      #pick input {
+        display: none;
+      }
+      #text {
+        grid-area: text;
+        min-width: 0;
+      }
+      #send {
+        grid-area: send;
+      }
+      @media (max-width: 560px) {
+        .composer {
+          grid-template-columns: 1fr auto;
+          grid-template-areas:
+            "text send"
+            "mic pick";
+        }
+        #mic {
+          min-width: 0;
+        }
+      }
+
+      /* Attached photo, sample photos, options */
+      .attach {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        color: var(--grey-600);
+        font-size: var(--fs-meta);
+      }
+      .attach[hidden] {
+        display: none;
+      }
+      .opts {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+        color: var(--grey-600);
+        font-size: var(--fs-meta);
+      }
+      .opts label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+      }
+      #status {
+        display: inline-block;
+      }
+      #status::first-letter {
+        text-transform: uppercase;
+      }
+    
