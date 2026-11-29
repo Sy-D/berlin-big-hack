@@ -6,7 +6,14 @@
   position: relative;
   padding: 2px;
   border-radius: calc(var(--radius-3xl) + 2px);
-  overflow: hidden;
+  /* No overflow clipping: the voice ring floats above the frame. The beam turns its gradient angle instead of
+     rotating an oversized layer, so nothing needs clipping. */
+}
+
+@property --beam-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
 }
 
 /* Keyboard focus in the field gets a visible ink ring. */
@@ -18,9 +25,10 @@
 .beamFrame::before {
   content: "";
   position: absolute;
-  inset: -140%;
+  inset: 0;
+  border-radius: inherit;
   background: conic-gradient(
-    from 0deg,
+    from var(--beam-angle),
     transparent 0deg,
     transparent 250deg,
     var(--beam-a) 305deg,
@@ -37,7 +45,7 @@
 
 @keyframes beamSpin {
   to {
-    transform: rotate(360deg);
+    --beam-angle: 360deg;
   }
 }
 

@@ -151,6 +151,7 @@ Source: `backend/case-brain/src/case_brain/interfaces/http/routers/system.py`
 | GET    | `/api/guardrails`       | Current guardrails: budgets, compensation caps, janitor settings.                      |
 | PUT    | `/api/guardrails`       | Change guardrails at runtime (validated).                                              |
 | POST   | `/api/guardrails/reset` | Restore the default guardrails.                                                        |
+| GET    | `/api/guardrails/compliance` | Every guardrail measured over the active version: limit, measured, within or over. |
 
 ### Voice, channels, call-backs, voice messages
 
@@ -267,4 +268,4 @@ Source: `backend/sparekey-api/server/sparekey-public.js`. Rate limited per clien
 | POST   | `/api/sparekey-public/cases/feedback` | The guest confirms the problem is fixed (closes the case) or still there (reopens it and calls the worker again).                                                                                                         |
 | POST   | `/api/sparekey-public/cases/message`  | Add a message to a report.                                                                                                                                                                                                |
 
-Also: `GET /api/health`, `GET /api/status`, pages `/` (public assistant), `/sparekey.html` (office console), `/sparekey-staff.html` (staff app), `/sparekey-guest.html` (guest app).
+Also: `GET /api/health`, `GET /api/status`, pages `/` (public assistant), `/sparekey.html` (office console, with the Stress lab tab), `/sparekey-staff.html` (staff app), `/sparekey-guest.html` (guest app). `/stress/index.json` and `/stress/<batch>.html`: saved stress tests of the case brain, office account only.

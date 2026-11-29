@@ -1,30 +1,37 @@
 import { Link } from "@tanstack/react-router";
+import { RollingNumber } from "@/components/motion/rolling-number";
+import { reveal } from "@/components/motion/reveal";
+import { ScrollWords } from "@/components/motion/scroll-words";
 import styles from "./sections.module.css";
 
-interface LandingSectionsProps {
-  /** Scrolls back to the chat and focuses its field. */
-  readonly onTryGuestFlow: () => void;
+interface Stat {
+  readonly value: number;
+  readonly suffix?: string;
+  readonly label: string;
 }
 
 // Example data for the demo building, labelled as such on the page.
-const STATS = [
-  { value: "9", label: "Apartments in the demo building" },
-  { value: "14", label: "Guest reports" },
-  { value: "6", label: "Tickets opened" },
-  { value: "8", label: "Reports joined to an open ticket" },
-  { value: "41\u00a0min", label: "Average time from report to technician" },
-  { value: "0", label: "Key-box codes shown without 2FA" },
-] as const;
+const STATS: readonly Stat[] = [
+  { value: 9, label: "Apartments in the demo building" },
+  { value: 14, label: "Guest reports" },
+  { value: 6, label: "Tickets opened" },
+  { value: 8, label: "Reports joined to an open ticket" },
+  { value: 41, suffix: "min", label: "Average time from report to technician" },
+  { value: 0, label: "Key-box codes shown without 2FA" },
+];
 
 /** Below the split view: what Spare Key does for each person on a ticket, example numbers and the two ways in. */
-export function LandingSections({ onTryGuestFlow }: LandingSectionsProps) {
+export function LandingSections() {
   return (
     <div className={styles.sections}>
       <section className={styles.manifesto} aria-label="What Spare Key does">
-        <p>
-          Guests know what is broken.{" "}
-          <span>Spare Key finds where it starts and who can fix it.</span>
-        </p>
+        <ScrollWords
+          className={styles.manifestoText}
+          lines={[
+            "Guests know what is broken.",
+            "Spare Key finds where it starts and who can fix it.",
+          ]}
+        />
       </section>
 
       <section className={styles.container} aria-labelledby="roles-heading">
@@ -32,7 +39,7 @@ export function LandingSections({ onTryGuestFlow }: LandingSectionsProps) {
           Who uses Spare Key
         </h2>
         <div className={styles.features}>
-          <article className={styles.feature} aria-labelledby="feature-guest">
+          <article ref={reveal} className={styles.feature} aria-labelledby="feature-guest">
             <div className={styles.featureText}>
               <span className={styles.tag}>Guest</span>
               <h3 id="feature-guest" className={styles.featureTitle}>
@@ -55,7 +62,7 @@ export function LandingSections({ onTryGuestFlow }: LandingSectionsProps) {
             </div>
           </article>
 
-          <article className={styles.feature} aria-labelledby="feature-operator">
+          <article ref={reveal} className={styles.feature} aria-labelledby="feature-operator">
             <div className={styles.featureText}>
               <span className={styles.tag}>Operator</span>
               <h3 id="feature-operator" className={styles.featureTitle}>
@@ -85,7 +92,7 @@ export function LandingSections({ onTryGuestFlow }: LandingSectionsProps) {
             </div>
           </article>
 
-          <article className={styles.feature} aria-labelledby="feature-technician">
+          <article ref={reveal} className={styles.feature} aria-labelledby="feature-technician">
             <div className={styles.featureText}>
               <span className={styles.tag}>Technician</span>
               <h3 id="feature-technician" className={styles.featureTitle}>
@@ -117,31 +124,39 @@ export function LandingSections({ onTryGuestFlow }: LandingSectionsProps) {
       </section>
 
       <section className={styles.container} aria-labelledby="stats-heading">
-        <span className={styles.tag}>Example data</span>
-        <h2 id="stats-heading" className={styles.sectionTitle}>
-          A demo week at Torstrasse 112
-        </h2>
+        <div ref={reveal} className={styles.sectionHead}>
+          <span className={styles.tag}>Example data</span>
+          <h2 id="stats-heading" className={styles.sectionTitle}>
+            A demo week at Torstrasse 112
+          </h2>
+        </div>
         <ul className={styles.stats}>
           {STATS.map((stat) => (
             <li key={stat.label} className={styles.stat}>
-              <span className={styles.statValue}>{stat.value}</span>
+              <span className={styles.statValue}>
+                <RollingNumber value={stat.value} suffix={stat.suffix} />
+              </span>
               <span className={styles.statLabel}>{stat.label}</span>
             </li>
           ))}
         </ul>
       </section>
 
-      <section className={`${styles.container} ${styles.ctas}`} aria-label="Try Spare Key">
+      <section
+        ref={reveal}
+        className={`${styles.container} ${styles.ctas}`}
+        aria-label="Try Spare Key"
+      >
         <article className={styles.cta} aria-labelledby="cta-guest">
           <h2 id="cta-guest" className={styles.ctaTitle}>
             Staying in the demo building?
           </h2>
           <p className={styles.ctaBody}>
-            Mark what is broken and send it. The reply shows the ticket your report joined.
+            Tell SpareKey what broke, then follow a cold shower from the report to the fix.
           </p>
-          <button type="button" className={styles.button} onClick={onTryGuestFlow}>
+          <Link className={styles.button} to="/guest">
             Try the guest flow
-          </button>
+          </Link>
         </article>
         <article className={styles.cta} aria-labelledby="cta-operator">
           <h2 id="cta-operator" className={styles.ctaTitle}>

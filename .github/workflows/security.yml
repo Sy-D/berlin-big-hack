@@ -85,6 +85,8 @@ jobs:
           bun-version: "1.4.5"
           no-cache: true
       - run: bun audit --audit-level=high
+      # yarn.lock is generated from bun.lock for dependency scanners that do not read bun.lock (Aikido).
+      - run: bun run lockfile:yarn && git diff --exit-code yarn.lock
 
   dependency-review:
     name: Dependency Review

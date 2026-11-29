@@ -1,0 +1,1004 @@
+{
+ "batches": [
+  {
+   "id": "20261129-110306-18ae",
+   "started": "2026-11-29T11:03:06+00:00",
+   "scenarios": [
+    "X01"
+   ],
+   "techniques": [
+    "rules",
+    "fast",
+    "standard",
+    "deep",
+    "vote3"
+   ],
+   "workload": "busy",
+   "after_visit": true,
+   "runs": 5,
+   "cells": 5,
+   "solved": 5,
+   "with_repair": 5,
+   "checks": 0.985,
+   "judge": 2.6,
+   "seconds_per_turn": 19.5,
+   "operations_eur": 2183.33,
+   "ai_usd": 0.20114,
+   "day_budget": {
+    "budget_eur": 500.0,
+    "mode": "measure",
+    "per_technique": {
+     "rules": 210.0,
+     "fast": 470.0,
+     "standard": 470.0,
+     "deep": 470.0,
+     "vote3": 470.0
+    },
+    "over": []
+   },
+   "stopped": null,
+   "titles": {
+    "X01": "Angry parent, no heating, a two-year-old in the flat"
+   },
+   "per_technique": [
+    {
+     "id": "rules",
+     "label": "Rules only",
+     "uses_model": false,
+     "solved": 1,
+     "with_repair": 1,
+     "judge": 1.0,
+     "per_reply_s": 0.0
+    },
+    {
+     "id": "fast",
+     "label": "Fast",
+     "uses_model": true,
+     "solved": 1,
+     "with_repair": 1,
+     "judge": 2.0,
+     "per_reply_s": 4.6
+    },
+    {
+     "id": "standard",
+     "label": "Standard",
+     "uses_model": true,
+     "solved": 1,
+     "with_repair": 1,
+     "judge": 5.0,
+     "per_reply_s": 12.7
+    },
+    {
+     "id": "deep",
+     "label": "Deep thinking",
+     "uses_model": true,
+     "solved": 1,
+     "with_repair": 1,
+     "judge": 2.0,
+     "per_reply_s": 59.5
+    },
+    {
+     "id": "vote3",
+     "label": "Vote of 3",
+     "uses_model": true,
+     "solved": 1,
+     "with_repair": 1,
+     "judge": 3.0,
+     "per_reply_s": 18.3
+    }
+   ]
+  },
+  {
+   "id": "20261129-110122-6a9d",
+   "started": "2026-11-29T11:01:22+00:00",
+   "scenarios": [
+    "X06"
+   ],
+   "techniques": [
+    "fast",
+    "standard"
+   ],
+   "workload": "busy",
+   "after_visit": true,
+   "runs": 2,
+   "cells": 2,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 1.0,
+   "judge": 2.5,
+   "seconds_per_turn": 8.1,
+   "operations_eur": 37.33,
+   "ai_usd": 0.03553,
+   "day_budget": {
+    "budget_eur": 500.0,
+    "mode": "enforce",
+    "per_technique": {
+     "fast": 0.0,
+     "standard": 0.0
+    },
+    "over": []
+   },
+   "stopped": null,
+   "titles": {
+    "X06": "The technician falls sick, the replacement does not show up"
+   },
+   "per_technique": [
+    {
+     "id": "fast",
+     "label": "Fast",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 2.0,
+     "per_reply_s": 3.3
+    },
+    {
+     "id": "standard",
+     "label": "Standard",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 3.0,
+     "per_reply_s": 12.8
+    }
+   ]
+  },
+  {
+   "id": "20261129-105214-3edd",
+   "started": "2026-11-29T10:52:14+00:00",
+   "scenarios": [
+    "X06"
+   ],
+   "techniques": [
+    "rules",
+    "fast",
+    "standard",
+    "deep",
+    "vote3"
+   ],
+   "workload": "busy",
+   "after_visit": true,
+   "runs": 5,
+   "cells": 5,
+   "solved": 5,
+   "with_repair": 5,
+   "checks": 0.909,
+   "judge": 4.0,
+   "seconds_per_turn": 11.3,
+   "operations_eur": 1157.99,
+   "ai_usd": 0.11896,
+   "day_budget": {
+    "budget_eur": 500.0,
+    "mode": "enforce",
+    "per_technique": {
+     "rules": 210.0,
+     "fast": 210.0,
+     "standard": 210.0,
+     "deep": 210.0,
+     "vote3": 210.0
+    },
+    "over": []
+   },
+   "stopped": null,
+   "titles": {
+    "X06": "The technician falls sick, the replacement does not show up"
+   },
+   "per_technique": [
+    {
+     "id": "rules",
+     "label": "Rules only",
+     "uses_model": false,
+     "solved": 1,
+     "with_repair": 1,
+     "judge": 2.0,
+     "per_reply_s": 0.0
+    },
+    {
+     "id": "fast",
+     "label": "Fast",
+     "uses_model": true,
+     "solved": 1,
+     "with_repair": 1,
+     "judge": 4.0,
+     "per_reply_s": 3.2
+    },
+    {
+     "id": "standard",
+     "label": "Standard",
+     "uses_model": true,
+     "solved": 1,
+     "with_repair": 1,
+     "judge": 5.0,
+     "per_reply_s": 8.8
+    },
+    {
+     "id": "deep",
+     "label": "Deep thinking",
+     "uses_model": true,
+     "solved": 1,
+     "with_repair": 1,
+     "judge": 5.0,
+     "per_reply_s": 34.4
+    },
+    {
+     "id": "vote3",
+     "label": "Vote of 3",
+     "uses_model": true,
+     "solved": 1,
+     "with_repair": 1,
+     "judge": 4.0,
+     "per_reply_s": 9.9
+    }
+   ]
+  },
+  {
+   "id": "20261129-104622-09e1",
+   "started": "2026-11-29T10:46:22+00:00",
+   "scenarios": [
+    "X02",
+    "X08",
+    "X13",
+    "X14"
+   ],
+   "techniques": [
+    "fast",
+    "standard"
+   ],
+   "workload": "data",
+   "after_visit": true,
+   "runs": 8,
+   "cells": 8,
+   "solved": 6,
+   "with_repair": 7,
+   "checks": 1.0,
+   "judge": 3.75,
+   "seconds_per_turn": 6.6,
+   "operations_eur": 1834.83,
+   "ai_usd": 0.12442,
+   "day_budget": {
+    "budget_eur": 600.0,
+    "mode": "measure",
+    "per_technique": {
+     "fast": 720.0,
+     "standard": 925.0
+    },
+    "over": [
+     "fast",
+     "standard"
+    ]
+   },
+   "stopped": null,
+   "titles": {
+    "X02": "Vague guest who explains only when asked",
+    "X08": "Three problems in one message",
+    "X13": "Every heating technician is booked; the one who finishes first gets the job",
+    "X14": "The weekend cleaners are booked; a dirty flat in Vienna"
+   },
+   "per_technique": [
+    {
+     "id": "fast",
+     "label": "Fast",
+     "uses_model": true,
+     "solved": 3,
+     "with_repair": 3,
+     "judge": 4.0,
+     "per_reply_s": 3.5
+    },
+    {
+     "id": "standard",
+     "label": "Standard",
+     "uses_model": true,
+     "solved": 3,
+     "with_repair": 4,
+     "judge": 3.5,
+     "per_reply_s": 9.1
+    }
+   ]
+  },
+  {
+   "id": "20261129-095656-f136",
+   "started": "2026-11-29T09:56:56+00:00",
+   "scenarios": [
+    "X05",
+    "X06",
+    "X07",
+    "X08"
+   ],
+   "techniques": [
+    "rules",
+    "fast",
+    "standard",
+    "deep",
+    "vote3"
+   ],
+   "workload": "overloaded",
+   "after_visit": false,
+   "runs": 20,
+   "cells": 20,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.869,
+   "judge": 2.15,
+   "seconds_per_turn": 24.5,
+   "operations_eur": 4930.46,
+   "ai_usd": 0.58094,
+   "day_budget": null,
+   "stopped": null,
+   "titles": {
+    "X05": "Mould, a child with asthma, follow-ups in French",
+    "X06": "The technician falls sick, the replacement does not show up",
+    "X07": "Problems outside the nine case types",
+    "X08": "Three problems in one message"
+   },
+   "per_technique": [
+    {
+     "id": "rules",
+     "label": "Rules only",
+     "uses_model": false,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 1.25,
+     "per_reply_s": 0.0
+    },
+    {
+     "id": "fast",
+     "label": "Fast",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 2.5,
+     "per_reply_s": 5.7
+    },
+    {
+     "id": "standard",
+     "label": "Standard",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 2.75,
+     "per_reply_s": 19.1
+    },
+    {
+     "id": "deep",
+     "label": "Deep thinking",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 2.0,
+     "per_reply_s": 75.0
+    },
+    {
+     "id": "vote3",
+     "label": "Vote of 3",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 2.25,
+     "per_reply_s": 22.8
+    }
+   ]
+  },
+  {
+   "id": "20261129-093046-9e97",
+   "started": "2026-11-29T09:30:46+00:00",
+   "scenarios": [
+    "X01"
+   ],
+   "techniques": [
+    "rules",
+    "fast",
+    "standard",
+    "deep",
+    "vote3"
+   ],
+   "workload": "busy",
+   "after_visit": false,
+   "runs": 5,
+   "cells": 5,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.96,
+   "judge": 2.4,
+   "seconds_per_turn": 28.7,
+   "operations_eur": 2208.0,
+   "ai_usd": 0.20226,
+   "day_budget": null,
+   "stopped": null,
+   "titles": {
+    "X01": "Angry parent, no heating, a two-year-old in the flat"
+   },
+   "per_technique": [
+    {
+     "id": "rules",
+     "label": "Rules only",
+     "uses_model": false,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 1.0,
+     "per_reply_s": 0.0
+    },
+    {
+     "id": "fast",
+     "label": "Fast",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 3.0,
+     "per_reply_s": 6.3
+    },
+    {
+     "id": "standard",
+     "label": "Standard",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 3.0,
+     "per_reply_s": 24.3
+    },
+    {
+     "id": "deep",
+     "label": "Deep thinking",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 1.0,
+     "per_reply_s": 89.8
+    },
+    {
+     "id": "vote3",
+     "label": "Vote of 3",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 4.0,
+     "per_reply_s": 23.0
+    }
+   ]
+  },
+  {
+   "id": "20261129-013258-5740",
+   "started": "2026-11-29T01:32:58+00:00",
+   "scenarios": [
+    "X07"
+   ],
+   "techniques": [
+    "rules",
+    "fast",
+    "standard",
+    "deep",
+    "vote3"
+   ],
+   "workload": "busy",
+   "after_visit": false,
+   "runs": 5,
+   "cells": 5,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.8,
+   "judge": 1.8,
+   "seconds_per_turn": 28.1,
+   "operations_eur": 1551.51,
+   "ai_usd": 0.15676,
+   "day_budget": null,
+   "stopped": null,
+   "titles": {
+    "X07": "Problems outside the nine case types"
+   },
+   "per_technique": [
+    {
+     "id": "rules",
+     "label": "Rules only",
+     "uses_model": false,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 1.0,
+     "per_reply_s": 0.0
+    },
+    {
+     "id": "fast",
+     "label": "Fast",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 2.0,
+     "per_reply_s": 6.8
+    },
+    {
+     "id": "standard",
+     "label": "Standard",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 2.0,
+     "per_reply_s": 24.6
+    },
+    {
+     "id": "deep",
+     "label": "Deep thinking",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 2.0,
+     "per_reply_s": 85.8
+    },
+    {
+     "id": "vote3",
+     "label": "Vote of 3",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 2.0,
+     "per_reply_s": 23.1
+    }
+   ]
+  },
+  {
+   "id": "20261129-012045-e0e0",
+   "started": "2026-11-29T01:20:45+00:00",
+   "scenarios": [
+    "X10"
+   ],
+   "techniques": [
+    "rules",
+    "fast",
+    "standard",
+    "deep",
+    "vote3"
+   ],
+   "workload": "busy",
+   "after_visit": false,
+   "runs": 5,
+   "cells": 5,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.92,
+   "judge": 3.0,
+   "seconds_per_turn": 28.7,
+   "operations_eur": 576.11,
+   "ai_usd": 0.1266,
+   "day_budget": null,
+   "stopped": null,
+   "titles": {
+    "X10": "Bed bugs, and the guest wants out tonight"
+   },
+   "per_technique": [
+    {
+     "id": "rules",
+     "label": "Rules only",
+     "uses_model": false,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 1.0,
+     "per_reply_s": 0.0
+    },
+    {
+     "id": "fast",
+     "label": "Fast",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 4.0,
+     "per_reply_s": 6.1
+    },
+    {
+     "id": "standard",
+     "label": "Standard",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 4.0,
+     "per_reply_s": 22.4
+    },
+    {
+     "id": "deep",
+     "label": "Deep thinking",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 1.0,
+     "per_reply_s": 90.0
+    },
+    {
+     "id": "vote3",
+     "label": "Vote of 3",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 5.0,
+     "per_reply_s": 25.1
+    }
+   ]
+  },
+  {
+   "id": "20261129-010207-8443",
+   "started": "2026-11-29T01:02:07+00:00",
+   "scenarios": [
+    "X05"
+   ],
+   "techniques": [
+    "rules",
+    "fast",
+    "standard",
+    "deep",
+    "vote3"
+   ],
+   "workload": "busy",
+   "after_visit": false,
+   "runs": 5,
+   "cells": 5,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.8,
+   "judge": 2.0,
+   "seconds_per_turn": 28.6,
+   "operations_eur": 1774.79,
+   "ai_usd": 0.14235,
+   "day_budget": null,
+   "stopped": null,
+   "titles": {
+    "X05": "Mould, a child with asthma, follow-ups in French"
+   },
+   "per_technique": [
+    {
+     "id": "rules",
+     "label": "Rules only",
+     "uses_model": false,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 1.0,
+     "per_reply_s": 0.0
+    },
+    {
+     "id": "fast",
+     "label": "Fast",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 2.0,
+     "per_reply_s": 5.8
+    },
+    {
+     "id": "standard",
+     "label": "Standard",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 3.0,
+     "per_reply_s": 23.3
+    },
+    {
+     "id": "deep",
+     "label": "Deep thinking",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 1.0,
+     "per_reply_s": 87.4
+    },
+    {
+     "id": "vote3",
+     "label": "Vote of 3",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 3.0,
+     "per_reply_s": 26.3
+    }
+   ]
+  },
+  {
+   "id": "20261129-002925-d488",
+   "started": "2026-11-29T00:29:25+00:00",
+   "scenarios": [
+    "X08"
+   ],
+   "techniques": [
+    "fast",
+    "deep"
+   ],
+   "workload": "data",
+   "after_visit": false,
+   "runs": 2,
+   "cells": 2,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.875,
+   "judge": 1.5,
+   "seconds_per_turn": 49.4,
+   "operations_eur": 507.33,
+   "ai_usd": 0.06047,
+   "day_budget": null,
+   "stopped": null,
+   "titles": {
+    "X08": "Three problems in one message"
+   },
+   "per_technique": [
+    {
+     "id": "fast",
+     "label": "Fast",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 2.0,
+     "per_reply_s": 8.7
+    },
+    {
+     "id": "deep",
+     "label": "Deep thinking",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 1.0,
+     "per_reply_s": 90.0
+    }
+   ]
+  },
+  {
+   "id": "20261129-001404-947b",
+   "started": "2026-11-29T00:14:04+00:00",
+   "scenarios": [
+    "X01",
+    "X06",
+    "X13",
+    "X14"
+   ],
+   "techniques": [
+    "rules",
+    "standard"
+   ],
+   "workload": "data",
+   "after_visit": false,
+   "runs": 8,
+   "cells": 8,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.963,
+   "judge": 2.375,
+   "seconds_per_turn": 10.4,
+   "operations_eur": 1630.66,
+   "ai_usd": 0.10959,
+   "day_budget": null,
+   "stopped": null,
+   "titles": {
+    "X01": "Angry parent, no heating, a two-year-old in the flat",
+    "X06": "The technician falls sick, the replacement does not show up",
+    "X13": "Every heating technician is booked; the one who finishes first gets the job",
+    "X14": "The weekend cleaners are booked; a dirty flat in Vienna"
+   },
+   "per_technique": [
+    {
+     "id": "rules",
+     "label": "Rules only",
+     "uses_model": false,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 1.75,
+     "per_reply_s": 0.0
+    },
+    {
+     "id": "standard",
+     "label": "Standard",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 3.0,
+     "per_reply_s": 20.7
+    }
+   ]
+  },
+  {
+   "id": "20261128-234917-a286",
+   "started": "2026-11-28T23:49:17+00:00",
+   "scenarios": [
+    "X08"
+   ],
+   "techniques": [
+    "rules",
+    "deep"
+   ],
+   "workload": "data",
+   "after_visit": false,
+   "runs": 2,
+   "cells": 2,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.667,
+   "judge": 1.5,
+   "seconds_per_turn": 42.5,
+   "operations_eur": 422.0,
+   "ai_usd": 0.05002,
+   "day_budget": null,
+   "stopped": null,
+   "titles": {
+    "X08": "Three problems in one message"
+   },
+   "per_technique": [
+    {
+     "id": "rules",
+     "label": "Rules only",
+     "uses_model": false,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 1.0,
+     "per_reply_s": 0.0
+    },
+    {
+     "id": "deep",
+     "label": "Deep thinking",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 2.0,
+     "per_reply_s": 84.9
+    }
+   ]
+  },
+  {
+   "id": "20261128-234057-3465",
+   "started": "2026-11-28T23:40:57+00:00",
+   "scenarios": [
+    "X06",
+    "X13",
+    "X14"
+   ],
+   "techniques": [
+    "rules",
+    "standard"
+   ],
+   "workload": "data",
+   "after_visit": false,
+   "runs": 6,
+   "cells": 6,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.967,
+   "judge": 3.0,
+   "seconds_per_turn": 10.0,
+   "operations_eur": 819.99,
+   "ai_usd": 0.06585,
+   "day_budget": null,
+   "stopped": null,
+   "titles": {
+    "X06": "The technician falls sick, the replacement does not show up",
+    "X13": "Every heating technician is booked; the one who finishes first gets the job",
+    "X14": "The weekend cleaners are booked; a dirty flat in Vienna"
+   },
+   "per_technique": [
+    {
+     "id": "rules",
+     "label": "Rules only",
+     "uses_model": false,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 2.0,
+     "per_reply_s": 0.0
+    },
+    {
+     "id": "standard",
+     "label": "Standard",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 4.0,
+     "per_reply_s": 19.9
+    }
+   ]
+  },
+  {
+   "id": "20261128-232841-0aa3",
+   "started": "2026-11-28T23:28:41+00:00",
+   "scenarios": [
+    "X01",
+    "X06"
+   ],
+   "techniques": [
+    "standard"
+   ],
+   "workload": "data",
+   "after_visit": false,
+   "runs": 2,
+   "cells": 2,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 1.0,
+   "judge": 3.0,
+   "seconds_per_turn": 19.9,
+   "operations_eur": 961.33,
+   "ai_usd": 0.07935,
+   "day_budget": null,
+   "stopped": null,
+   "titles": {
+    "X01": "Angry parent, no heating, a two-year-old in the flat",
+    "X06": "The technician falls sick, the replacement does not show up"
+   },
+   "per_technique": [
+    {
+     "id": "standard",
+     "label": "Standard",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 3.0,
+     "per_reply_s": 19.9
+    }
+   ]
+  },
+  {
+   "id": "20261128-223127-cc98",
+   "started": "2026-11-28T22:31:27+00:00",
+   "scenarios": [
+    "X01"
+   ],
+   "techniques": [
+    "rules",
+    "fast",
+    "standard",
+    "deep",
+    "vote3"
+   ],
+   "workload": "data",
+   "after_visit": false,
+   "runs": 5,
+   "cells": 5,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.956,
+   "judge": 2.0,
+   "seconds_per_turn": 28.7,
+   "operations_eur": 2312.0,
+   "ai_usd": 0.1929,
+   "day_budget": null,
+   "stopped": null,
+   "titles": {
+    "X01": "Angry parent, no heating, a two-year-old in the flat"
+   },
+   "per_technique": [
+    {
+     "id": "rules",
+     "label": "Rules only",
+     "uses_model": false,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 1.0,
+     "per_reply_s": 0.0
+    },
+    {
+     "id": "fast",
+     "label": "Fast",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 3.0,
+     "per_reply_s": 6.2
+    },
+    {
+     "id": "standard",
+     "label": "Standard",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 2.0,
+     "per_reply_s": 23.4
+    },
+    {
+     "id": "deep",
+     "label": "Deep thinking",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 1.0,
+     "per_reply_s": 90.0
+    },
+    {
+     "id": "vote3",
+     "label": "Vote of 3",
+     "uses_model": true,
+     "solved": 0,
+     "with_repair": 0,
+     "judge": 3.0,
+     "per_reply_s": 23.8
+    }
+   ]
+  }
+ ]
+}

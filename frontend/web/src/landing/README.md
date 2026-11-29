@@ -33,7 +33,13 @@ name the apartment once one is open, and reports about the marked part once a pa
 
 Below the split view the page scrolls on to four sections (`sections.tsx`): a one-line manifesto, three cards for the
 guest, the operator and the technician, six stat tiles marked "Example data", and two calls to action. "Try the guest
-flow" scrolls back up and puts the cursor in the chat field; "Open the caretaker view" links to `/caretaker`. Full screen chat hides the sections.
+flow" links to `/guest` (`src/guest/README.md`); "Open the caretaker view" links to `/caretaker`. Full screen chat
+hides the sections.
+
+The sections move with the pieces in `src/components/motion/`: the manifesto's words turn from grey to ink as it
+scrolls up (`ScrollWords`), the role cards and calls to action rise out of a blur when they reach the screen
+(`reveal`), and the stat numbers roll up from 0 once per page view (`RollingNumber`). Reduced motion shows the final
+state at once.
 
 The page follows the Arbio brand, measured from arbio.com. The values live in `frontend/shared-tokens/arbio.css`, which `src/base.css` maps into Tailwind (`@theme static`): ink
 #121212 on white, greys #f3f3f3, #e2e2e2 and #939393 (large text and non-text only; small muted text uses #666666),

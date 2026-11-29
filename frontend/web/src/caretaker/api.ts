@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 
 // The case brain's caretaker (Hausmeister) API (backend/case-brain, docs/CARETAKER.md), reached through the /brain prefix: the
 // Vite dev proxy and the host forward it to the case brain. Every response is parsed here, at the boundary.
@@ -49,32 +49,32 @@ const ticketSchema = z.object({
   status: z.enum(STATUSES),
   category: z.string(),
   priority: z.enum(["P1", "P2", "P3", "P4"]),
-  unit_id: z.string().nullable(),
-  case_id: z.string().nullable(),
+  unit_id: z.nullable(z.string()),
+  case_id: z.nullable(z.string()),
   source: z.string(),
   note: z.string(),
   jobs: z.array(
     z.object({
-      job_id: z.string().nullable().optional(),
-      title: z.string().nullable().optional(),
-      vendor: z.string().nullable().optional(),
-      team: z.string().nullable().optional(),
-      eta: z.string().nullable().optional(),
+      job_id: z.optional(z.nullable(z.string())),
+      title: z.optional(z.nullable(z.string())),
+      vendor: z.optional(z.nullable(z.string())),
+      team: z.optional(z.nullable(z.string())),
+      eta: z.optional(z.nullable(z.string())),
     }),
   ),
-  alternatives: z
-    .object({
-      area: z.string().nullable(),
-      trust: z.string().nullable(),
-      results: z.array(webLeadSchema).nullable(),
-    })
-    .nullable(),
+  alternatives: z.nullable(
+    z.object({
+      area: z.nullable(z.string()),
+      trust: z.nullable(z.string()),
+      results: z.nullable(z.array(webLeadSchema)),
+    }),
+  ),
   removed: z.boolean(),
   archived: z.boolean(),
   updated_at: z.string(),
 });
 export type Ticket = z.infer<typeof ticketSchema>;
-const ticketDetailSchema = ticketSchema.extend({ history: z.array(traceSchema) });
+const ticketDetailSchema = z.extend(ticketSchema, { history: z.array(traceSchema) });
 export type TicketDetail = z.infer<typeof ticketDetailSchema>;
 export type TraceEntry = z.infer<typeof traceSchema>;
 
@@ -91,7 +91,7 @@ const transitionsSchema = z.object({
   transitions: z.record(z.string(), z.array(z.enum(STATUSES))),
 });
 
-async function get<T>(path: string, schema: z.ZodType<T>): Promise<T> {
+async function get<T>(path: string, schema: z.ZodMiniType<T>): Promise<T> {
   const response = await fetch(BASE + path, { headers: { accept: "application/json" } });
   if (!response.ok) throw new Error(`The case brain answered ${response.status}`);
   return schema.parse(await response.json());

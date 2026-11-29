@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { MAP_PREFIX, mapProxy } from "../../../backend/api/src/map-proxy";
 
 const caddyfile = readFileSync(
   new URL("../../../deploy/gcp-vm/host/Caddyfile", import.meta.url),
@@ -25,6 +26,8 @@ if (import.meta.main) {
       }),
   );
 
+  // The map tiles go through the API's own proxy, as in production, so the CSP sees the same requests.
+  const map = mapProxy();
   Bun.serve({
     hostname: "127.0.0.1",
     port: Number(process.env.PORT ?? 4173),
@@ -32,6 +35,7 @@ if (import.meta.main) {
       const { pathname } = new URL(request.url);
       const headers = { "Content-Security-Policy": csp };
       if (request.method !== "GET") return new Response(null, { status: 404, headers });
+      if (pathname.startsWith(MAP_PREFIX)) return map(pathname.slice(MAP_PREFIX.length));
       const file = files.get(pathname);
       if (file) return new Response(file, { headers });
       if (request.headers.get("accept")?.includes("text/html")) {

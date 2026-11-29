@@ -18,7 +18,7 @@ const navLink = buttonVariants({
   className: "aria-[current=page]:bg-lime",
 });
 // Pages that bring their own full-bleed layout and landmarks.
-const BARE = new Set(["/", "/caretaker"]);
+const BARE = new Set(["/", "/caretaker", "/guest", "/hausmeister", "/proto/explore"]);
 
 function Shell() {
   const bare = useLocation({ select: (location) => BARE.has(location.pathname) });

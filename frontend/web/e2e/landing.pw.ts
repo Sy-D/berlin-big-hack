@@ -8,6 +8,15 @@ import { layout } from "../src/landing/building/building-layout";
 import { partLabel, partsOfUnit } from "../src/landing/parts";
 import { CAMERA_DISTANCE, FILL, MODEL_OF, MODELS, NODE_OF, VIEW } from "../src/landing/scene";
 import { watchConsole } from "./watch-console";
+import { shownDigits } from "./rolling-number";
+
+declare global {
+  interface Window {
+    reportCspViolation?: (directive: string) => void;
+  }
+}
+
+// The built app is served with the production CSP from deploy/gcp-vm/host/Caddyfile (scripts/serve.ts).
 
 // Every test fails on a CSP message, a CSP violation or a page error.
 const test = base.extend<{ cleanConsole: void }>({
@@ -72,7 +81,7 @@ for (const viewport of [
   });
 }
 
-test("the sections below the split view render, and the guest call to action opens the chat", async ({
+test("the sections below the split view render, and the guest call to action opens /guest", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -89,17 +98,42 @@ test("the sections below the split view render, and the guest call to action ope
   await expect(stats).toContainText("Example data");
   await expect(stats.getByRole("listitem")).toHaveCount(6);
 
-  // The guest call to action brings the chat back into view with the cursor in its field.
-  const tryIt = page.getByRole("button", { name: "Try the guest flow" });
-  await tryIt.scrollIntoViewIfNeeded();
-  await expect(page.getByLabel("Describe the apartment problem")).not.toBeInViewport();
+  // The guest call to action opens the guest flow.
+  const tryIt = page.getByRole("link", { name: "Try the guest flow" });
+  await expect(tryIt).toHaveAttribute("href", "/guest");
   await tryIt.click();
-  const field = page.getByLabel("Describe the apartment problem");
-  await expect(field).toBeFocused();
-  await expect(field).toBeInViewport();
-  await page.keyboard.type("The key box code is wrong");
-  await page.keyboard.press("Enter");
-  await expect(page.getByTestId("reply")).toBeVisible();
+  await expect(page).toHaveURL(/\/guest$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Hi, what needs fixing in your apartment?" }),
+  ).toBeVisible();
+});
+
+test("the example numbers roll up once scrolled into view, and the manifesto inks as it scrolls", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const minutes = page
+    .getByRole("listitem")
+    .filter({ hasText: "Average time from report to technician" });
+  expect(await shownDigits(minutes)).toBe("00");
+  await expect(minutes).toContainText("41 min");
+  await minutes.scrollIntoViewIfNeeded();
+  await expect.poll(() => shownDigits(minutes)).toBe("41");
+
+  const manifesto = page.getByRole("region", { name: "What Spare Key does" }).locator("p");
+  await manifesto.scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 400);
+  await expect
+    .poll(() => manifesto.locator("[data-inked]").count())
+    .toBe(await manifesto.locator("[data-word]").count());
+});
+
+test("reduced motion shows the example numbers at once", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const reports = page.getByRole("listitem").filter({ hasText: "Guest reports" });
+  expect(await shownDigits(reports)).toBe("14");
+  await expect(page.locator("[data-reveal]")).toHaveCount(0);
 });
 
 test("the operator call to action opens the caretaker view", async ({ page }) => {
@@ -118,9 +152,9 @@ test("full screen hides the sections below the chat", async ({ page }) => {
   await expect(page.getByTestId("reply")).toBeVisible();
   await page.getByRole("button", { name: "Full screen" }).click();
   await expect(page.getByRole("region", { name: "The building" })).toBeHidden();
-  await expect(page.getByRole("button", { name: "Try the guest flow" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Try the guest flow" })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Try the guest flow" })).toBeAttached();
+  await expect(page.getByRole("link", { name: "Try the guest flow" })).toBeAttached();
 });
 
 test("a chip removed from the field clears the mark in the list", async ({ page }) => {
@@ -265,6 +299,9 @@ test("marks go out with an empty field, by Enter and by Send", async ({ page }) 
 });
 
 test("every part marked at once is sent and answered", async ({ page }) => {
+  // 39 marks across nine apartments: reduced motion skips the camera moves, and the test gets twice the default time.
+  test.setTimeout(60_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const picker = page.getByRole("combobox", { name: "Apartment" });
   let marked = 0;
