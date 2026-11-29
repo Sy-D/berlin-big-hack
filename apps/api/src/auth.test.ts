@@ -63,6 +63,10 @@ const app = createApp({
   countries: ["DE"],
   limits,
   screen: async () => false,
+  mapFetch: Object.assign(
+    async () => new Response("{}", { headers: { "Content-Type": "application/json" } }),
+    { preconnect: fetch.preconnect },
+  ),
   provider: {
     async start(_phone, chosen) {
       channel = chosen;
@@ -294,6 +298,11 @@ test("only eligible mobile destinations reach provider", async () => {
     expect((await start()).status).toBe(422);
   }
   expect(calls).toBe(0);
+});
+test("the map proxy is mounted behind the global middleware with its own cache header", async () => {
+  const response = await fetch(new URL("/api/map/styles/positron", server.url));
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("public, max-age=86400");
 });
 test("login and logout require the configured Origin", async () => {
   for (const route of ["/auth/login", "/auth/logout"])

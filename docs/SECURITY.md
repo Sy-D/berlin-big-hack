@@ -81,18 +81,33 @@ CSP for the map if it needed that. It does not: the Caddyfile policy is unchange
 | Marker and canvas size | `style-src-attr 'unsafe-inline'`            | Not needed: MapLibre sets these through the CSSOM, which the policy allows.                                                |
 
 `GET /api/map/*` (`apps/api/src/map-proxy.ts`) is the only route that fetches from outside. It accepts one host,
-`tiles.openfreemap.org`, and only the path shapes that the positron style loads. These are the style, the TileJSON,
-dated vector tiles, shaded-relief PNGs, glyph ranges and the sprite. It returns 404 for any other path, including
-`..` and encoded slashes, and never calls the upstream for them. The proxy also:
+`tiles.openfreemap.org`, and only what the positron style loads:
 
-- percent-decodes each path once and validates it with zod
-- times out after 8 s
-- rejects redirects and bodies over 2 MB
-- caches at most 64 MB in memory, oldest entries first
+- the style and the TileJSON
+- vector tiles at zoom 0–14 and shaded-relief PNGs at zoom 0–6, with x and y below 2^z. Out of range, OpenFreeMap
+  answers 200 with an empty body.
+- vector tiles only under the timestamp that the current TileJSON names. An invented timestamp still returns a full
+  tile upstream, so every invented one would be a forced miss.
+- glyphs for the three Noto Sans stacks the style uses, in 256-code-point blocks
+- the sprite
+
+A raw `%2F` is refused before decoding. The path is then percent-decoded once and matched by zod against anchored
+patterns. Anything else is a 404 with `no-store`, and the upstream is never called. The proxy also:
+
+- times out after 8 s, including a body that stalls; that is a 502 with `no-store`
+- rejects redirects, any status but 200, and content types outside the resource's list (for example `text/html`)
+- reads at most 2 MB of a body and stops there
+- shares one upstream fetch among parallel misses for the same path
+- spends a global budget of 120 upstream fetches, regaining 30 per second. Past it the answer is a 503 with `no-store`.
+- caches at most 64 MB in memory, oldest entries first. Each entry counts its body, its key and 256 bytes of
+  overhead, so empty tiles cannot grow the cache without bound.
 - sets its own `Content-Type` and `Cache-Control`, and passes no upstream header on
 
 It rewrites no response body, so no `Host` or forwarded header can steer a URL. `apps/api/src/map-proxy.test.ts`
-covers the allowlist, the cache and the failure paths with an injected `fetch`.
+covers the allowlist, the ranges, the timestamp, the cache, the shared misses, the budget and the failure paths with
+an injected `fetch`. `auth.test.ts` checks the route through `createApp`: 200 with `public, max-age=86400` behind the
+global `no-store` middleware. On 2026-11-29, with the route line deleted from `app.ts`, that test exited 1 (404
+instead of 200); with the line restored, all 37 tests passed.
 
 `apps/web/e2e/explore.pw.ts` serves the built app under the Caddyfile CSP with this proxy in front of the real
 OpenFreeMap. It fails on any of these:
