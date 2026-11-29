@@ -14,4 +14,9 @@ test("the server validates the trusted edge header and daily quotas at startup",
   for (const header of ["forwarded", "x-forwarded-for", "x-client,xff"])
     expect(configSchema.safeParse({ ...env, EDGE_IP_HEADER: header }).success).toBe(false);
   expect(configSchema.safeParse({ ...env, SMS_GLOBAL_CAP: "0" }).success).toBe(false);
+  expect(configSchema.parse({ ...env, STAFF_2FA_MOCK_CODE: "123456" }).STAFF_2FA_MOCK_CODE).toBe(
+    "123456",
+  );
+  for (const bad of ["12345", "1234567", "abcdef", ""])
+    expect(configSchema.safeParse({ ...env, STAFF_2FA_MOCK_CODE: bad }).success).toBe(false);
 });
