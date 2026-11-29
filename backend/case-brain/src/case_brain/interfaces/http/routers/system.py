@@ -78,6 +78,21 @@ def put_guardrails(body: GuardrailPatch) -> dict:
         raise HTTPException(422, str(exc)[:400]) from exc
 
 
+@router.get("/api/guardrails/compliance")
+def get_compliance(request: Request) -> dict:
+    """Every guardrail measured over the events of the active graph version: limit, measured, within or over."""
+    from case_brain.application.compliance import compliance
+    from case_brain.domain.playbook import playbook
+    from case_brain.infrastructure.data_pack import snapshot_now
+
+    return compliance(
+        request.app.state.store.list(),
+        guardrails(),
+        snapshot_now().date().isoformat(),
+        float(playbook()["compensation_limit_eur"]),
+    )
+
+
 @router.post("/api/guardrails/reset")
 def post_guardrails_reset() -> dict:
     return reset_guardrails().model_dump()

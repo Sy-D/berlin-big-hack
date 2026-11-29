@@ -66,6 +66,7 @@ class GuardrailPatch(BaseModel):
     prices_usd_per_million: dict[str, dict[str, float]] | None = None
     tickets: dict | None = None
     graph_policy: dict | None = None
+    spend: dict | None = None
 
 
 # ---------------- knowledge graph hygiene ----------------
