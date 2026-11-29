@@ -14,8 +14,7 @@ if (policies.length !== 1 || !policy) {
 }
 export const csp = policy;
 
-if (import.meta.main) {
-  const output = Bun.argv[2] ?? "dist";
+export function staticSite(output: string) {
   const files = new Map<string, ReturnType<typeof Bun.file>>(
     readdirSync(output, { recursive: true, withFileTypes: true })
       .filter((file) => file.isFile())
@@ -24,20 +23,23 @@ if (import.meta.main) {
         return [`/${relative(output, path)}`, Bun.file(path)] as const;
       }),
   );
+  return (request: Request) => {
+    const { pathname } = new URL(request.url);
+    const headers = { "Content-Security-Policy": csp };
+    if (request.method !== "GET") return new Response(null, { status: 404, headers });
+    const file = files.get(pathname);
+    if (file) return new Response(file, { headers });
+    if (request.headers.get("accept")?.includes("text/html")) {
+      return new Response(files.get("/index.html"), { headers });
+    }
+    return new Response(null, { status: 404, headers });
+  };
+}
 
+if (import.meta.main) {
   Bun.serve({
     hostname: "127.0.0.1",
     port: Number(process.env.PORT ?? 4173),
-    fetch(request) {
-      const { pathname } = new URL(request.url);
-      const headers = { "Content-Security-Policy": csp };
-      if (request.method !== "GET") return new Response(null, { status: 404, headers });
-      const file = files.get(pathname);
-      if (file) return new Response(file, { headers });
-      if (request.headers.get("accept")?.includes("text/html")) {
-        return new Response(files.get("/index.html"), { headers });
-      }
-      return new Response(null, { status: 404, headers });
-    },
+    fetch: staticSite(Bun.argv[2] ?? "dist"),
   });
 }

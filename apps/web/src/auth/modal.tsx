@@ -1,0 +1,92 @@
+import { useRef, useState } from "react";
+import type * as React from "react";
+import { buttonVariants } from "@/components/ui/button-variants";
+
+/**
+ * A button and the modal dialog it opens, on the native <dialog>: the browser keeps focus inside
+ * and closes on Escape. Used instead of the React Aria dialog because the landing page does not
+ * load React Aria and the route budgets have no room for it.
+ *
+ * The content exists only while the dialog is open, so every opening starts from its first state
+ * and nothing it held (a released code) outlives the dialog.
+ */
+export function Modal({
+  trigger,
+  label,
+  wide = false,
+  onOpenChange,
+  children,
+}: {
+  trigger: string;
+  /** The dialog's accessible name. */
+  label: string;
+  /** Room for the split sign-in layout on large screens. */
+  wide?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  children: (close: () => void) => React.ReactNode;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const close = () => dialog.current?.close();
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className={buttonVariants({ variant: "outline", size: "lg" })}
+        onClick={() => {
+          setOpen(true);
+          onOpenChange?.(true);
+          dialog.current?.showModal();
+        }}
+      >
+        {trigger}
+      </button>
+      <dialog
+        ref={dialog}
+        aria-label={label}
+        className={`m-auto max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] overflow-y-auto overscroll-contain rounded-xl bg-background text-foreground ring-1 ring-foreground/10 backdrop:bg-black/10 backdrop:backdrop-blur-xs sm:max-w-md ${wide ? "lg:max-w-4xl" : ""}`}
+        onClose={() => {
+          setOpen(false);
+          onOpenChange?.(false);
+          // Explicit: Safari does not focus a button on click, so the browser's own return of
+          // focus would have nowhere to go.
+          button.current?.focus();
+        }}
+        onClick={(event) => {
+          // A click on the backdrop lands on the dialog element itself.
+          if (event.target === event.currentTarget) close();
+        }}
+      >
+        {open && (
+          <div className="relative">
+            {children(close)}
+            <button
+              type="button"
+              aria-label="Close"
+              className={buttonVariants({
+                variant: "ghost",
+                size: "icon-lg",
+                className: "absolute top-2 right-2 bg-background/80",
+              })}
+              onClick={close}
+            >
+              {/* Inline: one icon is not worth an icon library on the landing. */}
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        )}
+      </dialog>
+    </>
+  );
+}
