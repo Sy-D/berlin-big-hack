@@ -229,6 +229,9 @@ for (const viewport of [
     await mockBrain(page);
     await page.setViewportSize(viewport);
     await page.goto("/caretaker");
+    // The search's collections are built on hooks because React Aria Components collections crash under redact
+    // (AGENTS.md); this suite only guards that while the build uses redact.
+    await expect(page.locator("[data-renderer]")).toHaveAttribute("data-renderer", "redact");
     await expect(buildingTab(page, front.name)).toHaveAttribute("aria-pressed", "true");
 
     await field(page).click();

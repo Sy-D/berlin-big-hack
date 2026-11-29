@@ -30,6 +30,24 @@ event from the case brain's stream. Without WebGL 2 the flat list does the same 
 the case brain's API with one caretaker and one ticket, and checks under the production CSP that the textured
 apartment loads with no failed fetch and that a tap on the model selects the flat.
 
+### Search and filters
+
+Above the buildings, one field searches the caretaker's buildings, flats and tickets
+(`frontend/web/src/components/search/`, fed by `src/caretaker/search.ts`). Four filter menus narrow the results, each
+option with the number of tickets it would leave:
+
+| Filter   | Values                                                                                  |
+| -------- | --------------------------------------------------------------------------------------- |
+| Building | the caretaker's buildings                                                               |
+| Status   | the seven statuses below                                                                |
+| Problem  | the ticket categories present (`hausmeister.yaml` search queries name the known ones)   |
+| Urgency  | P1 Immediately, P2 Within 2 hours, P3 Within 8 hours, P4 Within a day (`playbook.yaml`) |
+
+Choosing a flat or a ticket selects its building and flat, so the camera frames the flat; a ticket also opens. Each
+flat in the list has a hover card with its open tickets (also on keyboard focus and long press), and the pointer over
+a flat in the model shows the same card. `e2e/caretaker.pw.ts` covers the redirect, typing a flat, filtering Open and
+picking a result at 1440 and 390 px, the keyboard-only path, the hover card, axe, and zero CSP violations.
+
 Layouts are generated ahead of time from the Arbio data pack, like the landing's demo building, so zod and the data
 pack stay out of the browser: `cd frontend/web && ARBIO_DATA_DIR=/path/to/data bun
 src/caretaker/generate-buildings.ts && bun run fmt` writes `buildings-layout.ts` (unit ids, floors and listing
