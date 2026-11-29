@@ -699,7 +699,7 @@
   <body>
     <div id="stage">
       <!-- ============================================================ 1 · LANDING: problem, promise -->
-      <section class="slide" data-pane="landing" data-budget="18" data-title="Problem and promise">
+      <section class="slide" data-pane="landing" data-budget="19" data-title="Introduction">
         <div class="top">
           <div class="brand">
             <img src="assets/sparekey-logo.svg" alt="" />SpareKey
@@ -759,10 +759,9 @@
           </div>
         </div>
         <aside class="notes">
-          Arbio runs over two thousand flats. When a guest's heating fails on a Saturday, one person
-          has to read the chat, open tickets and chase technicians, the owner and the building
-          management. SpareKey changes that: Poppy talks to the guest, our case brain plans the fix,
-          books the team and keeps every party in sync until the guest says it works.
+          This is SpareKey for Arbio. Today one broken boiler means someone reading chats and
+          chasing technicians. With SpareKey, Poppy talks to the guest, our case brain plans and
+          books the fix, and the case closes only when the guest says it works.
         </aside>
       </section>
 
@@ -770,22 +769,24 @@
       <section
         class="slide"
         data-pane="guest"
-        data-budget="12"
-        data-title="Guest opens SpareKey and calls Poppy"
+        data-budget="13"
+        data-title="Guest opens the SpareKey Terminal and calls"
       >
         <div class="top">
           <div class="brand">
             <img src="assets/sparekey-logo.svg" alt="" />SpareKey <small>for Arbio</small>
           </div>
-          <div><span class="step">02</span><span class="pane" data-k="guest">Guest UI</span></div>
+          <div>
+            <span class="step">02</span><span class="pane" data-k="guest">Guest interface</span>
+          </div>
         </div>
         <div class="body">
           <div class="copy">
             <div class="eyebrow">Saturday 10:20 · Lindenhof Loft 31, Berlin</div>
             <h2>Anna's heating is out.<br /><em>She calls Poppy.</em></h2>
             <p class="lead">
-              Two adults and a two-year-old, 15 °C in the flat. Anna opens the SpareKey guest
-              terminal on her phone and taps Call Poppy.
+              Two adults and a two-year-old, 15 °C in the flat. Anna opens the SpareKey Terminal on
+              her phone and taps Call Poppy.
             </p>
             <ul class="points lime">
               <li>
@@ -807,7 +808,7 @@
               </li>
             </ul>
             <div class="chips">
-              <span class="chip l">Guest terminal (PWA)</span
+              <span class="chip l">SpareKey Terminal (PWA)</span
               ><span class="chip l">Hold to talk</span><span class="chip l">5 languages</span
               ><span class="chip l">Photo evidence</span>
             </div>
@@ -820,7 +821,7 @@
               </div>
               <div class="view">
                 <iframe
-                  title="SpareKey guest terminal"
+                  title="SpareKey Terminal"
                   allow="microphone; autoplay; camera; clipboard-write"
                 ></iframe>
                 <div class="fallback">
@@ -835,19 +836,20 @@
           </div>
         </div>
         <aside class="notes">
-          Anna is in Loft 31 with her partner and their two-year-old son. The boiler shows F.28
-          again. She opens the SpareKey guest terminal and calls Poppy. No phone number needed, any
-          of five languages.
+          Anna is in Loft 31 with her partner and their two-year-old. The boiler shows F.28 again.
+          She opens the SpareKey Terminal and calls Poppy, no phone number needed.
         </aside>
       </section>
 
       <!-- ============================================================ 3 · GUEST: the call -->
-      <section class="slide" data-pane="guest" data-budget="25" data-title="The call itself">
+      <section class="slide" data-pane="guest" data-budget="20" data-title="The call itself">
         <div class="top">
           <div class="brand">
             <img src="assets/sparekey-logo.svg" alt="" />SpareKey <small>for Arbio</small>
           </div>
-          <div><span class="step">03</span><span class="pane" data-k="guest">Guest UI</span></div>
+          <div>
+            <span class="step">03</span><span class="pane" data-k="guest">Guest interface</span>
+          </div>
         </div>
         <div class="body">
           <div class="copy">
@@ -917,26 +919,26 @@
           </div>
         </div>
         <aside class="notes">
-          Anna just talks. Poppy recognises her stay, sees that this boiler already failed two weeks
-          ago and tells her a technician is coming today at four, with a second heater for the
-          bedroom before that. She can interrupt any time, and Poppy offers to call her back when
-          there is news.
+          [Let the call play for about 8 s.] Poppy recognises her stay, knows this boiler failed two
+          weeks ago, and promises a technician at four, with a heater before that. She can interrupt
+          any time.
         </aside>
       </section>
 
       <!-- ============================================================ 4 · TECHNICAL: the brain plans the fix -->
-      <section class="slide" data-pane="tech" data-budget="20" data-title="The brain plans the fix">
+      <section class="slide" data-pane="tech" data-budget="28" data-title="The brain plans the fix">
         <div class="top">
           <div class="brand">
             <img src="assets/sparekey-logo.svg" alt="" />SpareKey <small>case brain</small>
           </div>
           <div>
-            <span class="step">04</span><span class="pane" data-k="tech">Technical UI</span>
+            <span class="step">04</span
+            ><span class="pane" data-k="tech">Arbio Customer Service</span>
           </div>
         </div>
         <div class="body" style="grid-template-columns: 600px minmax(0, 1fr)">
           <div class="copy">
-            <div class="eyebrow">Behind the call</div>
+            <div class="eyebrow">What the customer service team sees</div>
             <h2>The brain<br /><em>plans the fix.</em></h2>
             <div class="pipe">
               <div class="p">
@@ -949,27 +951,36 @@
               <div class="p">
                 <div class="n">2</div>
                 <div>
-                  <b>Investigate</b
+                  <b>Investigator</b
                   ><span>past jobs, building, ops mailbox, knowledge via MCP tools</span>
                 </div>
                 <em>evidence</em>
               </div>
               <div class="p">
                 <div class="n">3</div>
-                <div><b>Plan</b><span>only steps the Arbio playbook allows</span></div>
+                <div><b>Planner</b><span>only steps the Arbio playbook allows</span></div>
                 <em>playbook</em>
               </div>
               <div class="p">
                 <div class="n">4</div>
                 <div>
-                  <b>Guard and act</b
-                  ><span>budget, compensation caps, safety; books Haustechnik 16:00</span>
+                  <b>Guards</b><span>budget, compensation caps, safety, checked in code</span>
                 </div>
                 <em>guards</em>
               </div>
               <div class="p">
                 <div class="n">5</div>
-                <div><b>Write</b><span>reply checked against the evidence, leak filter</span></div>
+                <div>
+                  <b>Dispatcher</b><span>books who finishes first: Haustechnik today 16:00</span>
+                </div>
+                <em>booking</em>
+              </div>
+              <div class="p">
+                <div class="n">6</div>
+                <div>
+                  <b>Writer</b
+                  ><span>reply checked by a reviewer against the evidence, leak filter</span>
+                </div>
                 <em>writer</em>
               </div>
             </div>
@@ -999,11 +1010,11 @@
           </div>
         </div>
         <aside class="notes">
-          Behind the call, the case brain runs five steps. Triage sets the case type and urgency.
-          The investigator collects evidence: the repair two weeks ago, the building, the ops
-          mailbox. The planner may only choose steps from Arbio's playbook, guards check budget and
-          safety, and then it books the technician. The writer's reply is checked against the
-          evidence before Anna hears it.
+          This is what Arbio's customer service team sees. One: triage sets the case type and
+          urgency. Two: the investigator finds the evidence, like the repair two weeks ago. Three:
+          the planner picks only steps Arbio's playbook allows. Four: guards check budget and
+          safety. Five: the dispatcher books the technician who finishes first. Six: the writer
+          replies, and a reviewer checks it against the evidence.
         </aside>
       </section>
 
@@ -1011,8 +1022,8 @@
       <section
         class="slide"
         data-pane="technician"
-        data-budget="20"
-        data-title="Job appears on the technician's device"
+        data-budget="15"
+        data-title="Job on the Hausmeister's phone"
       >
         <div class="top">
           <div class="brand">
@@ -1020,7 +1031,7 @@
           </div>
           <div>
             <span class="step">05</span
-            ><span class="pane" data-k="technician">Technician ticket</span>
+            ><span class="pane" data-k="technician">Technician interface</span>
           </div>
         </div>
         <div class="body" style="grid-template-columns: 520px minmax(0, 1fr)">
@@ -1082,9 +1093,9 @@
           </div>
         </div>
         <aside class="notes">
-          The job lands with the Hausmeister. Klaus sees his buildings in 3D and Loft 31 lights up
-          the moment the job is booked. His ticket has the flat history and an access window. If the
-          vendor cancels, the ticket turns blocked and SpareKey finds alternatives nearby.
+          The job lands with Klaus, the Hausmeister. Loft 31 lights up in his 3D view, and his phone
+          shows the ticket with the flat's history. If the vendor cancels, SpareKey finds
+          alternatives nearby.
         </aside>
       </section>
 
@@ -1093,13 +1104,16 @@
         class="slide"
         data-pane="guest"
         data-budget="12"
-        data-title="Fixed, and the guest confirms"
+        data-title="Fixed, and validation request to the guest"
       >
         <div class="top">
           <div class="brand">
             <img src="assets/sparekey-logo.svg" alt="" />SpareKey <small>for Arbio</small>
           </div>
-          <div><span class="step">06</span><span class="pane" data-k="guest">Guest UI</span></div>
+          <div>
+            <span class="step">06</span
+            ><span class="pane" data-k="guest">Technician + guest interface</span>
+          </div>
         </div>
         <div class="body">
           <div class="copy">
@@ -1162,8 +1176,8 @@
           </div>
         </div>
         <aside class="notes">
-          When the technician is done, Poppy asks Anna if the heating works. "It's fixed" closes the
-          case. "Still cold" reopens it and sends the worker back, with the full history.
+          Klaus marks it done, and Poppy asks Anna if the heating works. "It's fixed" closes the
+          case. "Still cold" reopens it, with the full history.
         </aside>
       </section>
 
@@ -1173,7 +1187,9 @@
           <div class="brand">
             <img src="assets/sparekey-logo.svg" alt="" />SpareKey <small>architecture</small>
           </div>
-          <div><span class="step">07</span><span class="pane" data-k="graph">Graph</span></div>
+          <div>
+            <span class="step">07</span><span class="pane" data-k="graph">How it is built</span>
+          </div>
         </div>
         <div
           style="
@@ -1200,8 +1216,8 @@
               ><span style="color: var(--arbio)">Guest confirms · case closes</span>
             </div>
             <div class="col">
-              <div class="who" style="color: var(--arbio)">Guest UI</div>
-              <h3>Poppy guest terminal</h3>
+              <div class="who" style="color: var(--arbio)">Guest interface</div>
+              <h3>SpareKey Terminal</h3>
               <p style="color: var(--ink-2)">
                 Chat, calls, photos, live progress, confirm the fix. Installable app and Android
                 launcher.
@@ -1215,7 +1231,7 @@
               <a data-link="guestApp"></a>
             </div>
             <div class="col">
-              <div class="who" style="color: #c9b2f0">Technical UI</div>
+              <div class="who" style="color: #c9b2f0">Arbio Customer Service interface</div>
               <h3>Case brain dashboard</h3>
               <p style="color: var(--ink-2)">
                 Decision tree, trace, ticket board, knowledge graph, timings and cost per agent.
@@ -1228,7 +1244,7 @@
               <a data-link="brain"></a>
             </div>
             <div class="col">
-              <div class="who" style="color: #a9c1f7">Technician UI</div>
+              <div class="who" style="color: #a9c1f7">Technician interface</div>
               <h3>Hausmeister 3D + staff app</h3>
               <p style="color: var(--ink-2)">
                 Buildings lit by live tickets, jobs on the phone, alternatives when a vendor drops
@@ -1246,9 +1262,9 @@
               <div>
                 <div class="eyebrow" style="color: #c9b2f0">One case brain underneath</div>
                 <p style="font-size: 19px; color: var(--ink-2); margin-top: 8px">
-                  Event-sourced cases · triage, investigator, planner, guards, writer · Arbio
-                  playbook and guardrails · knowledge graph with provenance · every step traced and
-                  timed
+                  Event-sourced cases · triage, investigator, planner, guards, dispatcher, writer ·
+                  Arbio playbook and guardrails · knowledge graph with provenance · every step
+                  traced and timed
                 </p>
               </div>
               <div class="tools">
@@ -1265,10 +1281,9 @@
           </div>
         </div>
         <aside class="notes">
-          Three panes on one case brain: the guest terminal, the technical dashboard, and the
-          Hausmeister's 3D view and app. Gemini agents on Google ADK, Gradium for voice, a Neo4j
-          knowledge graph, MCP tools, traced in Phoenix. Others automate replies. SpareKey automates
-          the next move.
+          Three interfaces, one case brain: Gemini agents on Google ADK, Gradium voice, a Neo4j
+          knowledge graph, MCP tools and Phoenix tracing. Others automate replies. SpareKey
+          automates the next move.
         </aside>
       </section>
     </div>
