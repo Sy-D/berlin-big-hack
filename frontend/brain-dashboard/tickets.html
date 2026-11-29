@@ -5,323 +5,426 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/static/sparekey-logo.svg" />
     <title>SpareKey · tickets</title>
+    <link rel="stylesheet" href="/static/common.css" />
     <style>
-      :root {
-        --bg: #f4f4f1;
-        --card: #fff;
-        --ink: #121212;
-        --mut: #6b6b6b;
-        --line: #e2e2dc;
-        --brand: #ddf299;
-        --red: #c8372d;
-        --amber: #c27c0e;
-        --green: #16794f;
-        --blue: #2f6fed;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        font:
-          13px/1.45 Inter,
-          system-ui,
-          sans-serif;
-        background: var(--bg);
-        color: var(--ink);
-      }
-      header {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        padding: 10px 16px;
-        border-bottom: 1px solid var(--line);
-        background: var(--card);
-        flex-wrap: wrap;
-      }
-      header h1 {
-        font-size: 17px;
-        margin: 0;
-      }
-      header h1 span {
-        background: var(--brand);
-        border-radius: 6px;
-        padding: 0 6px;
-      }
-      main {
-        padding: 12px 16px 40px;
-        display: grid;
-        gap: 12px;
-      }
-      .tiles {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-        gap: 8px;
-      }
-      .tile {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 10px 12px;
-        display: grid;
-        gap: 2px;
-      }
-      .tile .v {
-        font-size: 22px;
-        font-weight: 700;
+      #asof {
         font-variant-numeric: tabular-nums;
       }
+
+      /* KPI tiles: filled, mono tabular values. Alert fills red, warn tints the value amber. */
+      /* Two labelled groups: the ticket states first, then the brain's quality and cost. */
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+        gap: var(--sp-2);
+      }
+      .tiles-h {
+        grid-column: 1 / -1;
+        padding-top: var(--sp-2);
+      }
+      .tiles-h:not(:first-child) {
+        padding-top: var(--sp-4);
+      }
+      .tile {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: var(--sp-3);
+        min-height: 92px;
+        padding: var(--sp-3) var(--sp-4);
+        border-radius: var(--radius-xl);
+        background: var(--grey-100);
+      }
+      .tile .v {
+        font: 400 var(--fs-figure) / 1 var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
       .tile .k {
-        font-size: 11.5px;
-        color: var(--mut);
+        display: block;
+        font: 400 var(--fs-meta) / 1.35 var(--font-display);
+        color: var(--grey-600);
+      }
+      @media (max-width: 640px) {
+        .tiles {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .tile {
+          min-height: 80px;
+          padding: 10px 12px;
+        }
+        .tile .v {
+          font-size: var(--fs-h3);
+        }
+      }
+      /* The script writes labels in lower case; show them in sentence case. */
+      .tile .k::first-letter {
+        text-transform: uppercase;
       }
       .tile.alert {
-        border-color: var(--red);
+        background: var(--red-soft);
       }
-      .tile.alert .v {
+      .tile.alert .v,
+      .tile.alert .k {
         color: var(--red);
       }
       .tile.warn .v {
         color: var(--amber);
       }
-      .card {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        padding: 12px;
+
+      /* Ticket board: on the white page, so the row hairlines read clearly. */
+      .board {
         display: grid;
-        gap: 8px;
+        gap: var(--sp-3);
         min-width: 0;
+        padding-top: var(--sp-6);
       }
-      h2 {
-        font-size: 14px;
-        margin: 0;
+      .board-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--sp-1) var(--sp-4);
       }
-      .small {
-        font-size: 12px;
-        color: var(--mut);
+      #rules,
+      #actMsg {
+        font-variant-numeric: tabular-nums;
       }
+      #rules::first-letter {
+        text-transform: uppercase;
+      }
+      #actMsg:empty {
+        display: none;
+      }
+
+      /* Filters: one segmented control, the pressed segment in ink. */
       .filters {
         display: flex;
-        gap: 6px;
         flex-wrap: wrap;
+        gap: 2px;
+        justify-self: start;
+        max-width: 100%;
+        padding: 3px;
+        border-radius: var(--radius-lg);
+        background: var(--grey-100);
       }
-      .filters button,
-      .act button {
-        font: inherit;
-        border: 1px solid var(--line);
-        background: #fff;
-        border-radius: 999px;
-        padding: 3px 10px;
-        cursor: pointer;
+      .filters button {
+        min-height: 30px;
+        padding: 0 10px;
+        border-radius: var(--radius-md);
+        background: transparent;
+        font-size: var(--fs-meta);
+        font-variant-numeric: tabular-nums;
       }
       .filters button[aria-pressed="true"] {
         background: var(--ink);
-        color: #fff;
-        border-color: var(--ink);
+        color: var(--white);
       }
-      .act button {
-        border-radius: 6px;
-        padding: 2px 8px;
-        font-size: 12px;
-      }
+
       .tbl {
         overflow-x: auto;
+        min-width: 0;
       }
-      table {
-        border-collapse: collapse;
-        width: 100%;
-        min-width: 1100px;
+      #tbl {
+        min-width: 1240px;
       }
-      th,
-      td {
+      #tbl td {
+        padding: 10px 6px;
+      }
+      #tbl th {
+        padding: 8px 6px;
+        white-space: normal;
+      }
+      #tbl th:nth-child(n + 5):nth-child(-n + 7) {
+        text-align: right;
+      }
+      #tbl td:nth-child(10) {
         text-align: left;
-        padding: 7px 8px;
-        border-bottom: 1px solid var(--line);
-        vertical-align: top;
       }
-      th {
-        font-size: 11px;
-        color: var(--mut);
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        font-weight: 600;
+      #tbl td:nth-child(2) {
+        min-width: 180px;
       }
-      td.num {
+      #tbl td:nth-child(2) b {
+        font-weight: 500;
+      }
+      #tbl td:nth-child(2) a {
+        font-family: var(--font-mono);
         font-variant-numeric: tabular-nums;
-        white-space: nowrap;
       }
-      .prio {
-        font-weight: 700;
-        border-radius: 5px;
-        padding: 1px 6px;
-        border: 1px solid var(--line);
+      #tbl td:nth-child(9) {
+        min-width: 210px;
+      }
+      #tbl td:nth-child(9) > div + div {
+        margin-top: 6px;
+      }
+      #tbl tbody tr {
+        transition: background-color var(--dur) var(--ease-out);
+      }
+      @media (hover: hover) {
+        #tbl tbody tr:hover {
+          background: var(--grey-100);
+        }
+      }
+
+      /* Priority and state: filled chips, one tone each. */
+      .prio,
+      .state {
+        display: inline-flex;
+        align-items: center;
+        min-height: 22px;
+        padding: 0 8px;
+        border-radius: var(--radius-md);
+        background: var(--grey-200);
+        color: var(--ink);
+        font: 400 var(--fs-label) / 1 var(--font-mono);
+        text-transform: uppercase;
+        white-space: nowrap;
       }
       .prio.P1 {
-        background: #fde8e6;
-        border-color: var(--red);
-        color: var(--red);
+        background: var(--ink);
+        color: var(--white);
       }
       .prio.P2 {
-        background: #fff3df;
-        border-color: var(--amber);
+        background: var(--amber-soft);
         color: var(--amber);
-      }
-      .state {
-        display: inline-block;
-        border-radius: 999px;
-        padding: 1px 8px;
-        font-size: 11.5px;
-        font-weight: 600;
-        border: 1px solid;
-        white-space: nowrap;
       }
       .s-stuck {
+        background: var(--red-soft);
         color: var(--red);
-        border-color: var(--red);
-        background: #fde8e6;
       }
       .s-needs_human {
+        background: var(--amber-soft);
         color: var(--amber);
-        border-color: var(--amber);
-        background: #fff3df;
       }
       .s-waiting_guest {
+        background: var(--blue-soft);
         color: var(--blue);
-        border-color: var(--blue);
-        background: #eaf1fe;
       }
       .s-waiting_team {
-        color: #6b4fbf;
-        border-color: #6b4fbf;
-        background: #f0ebff;
+        background: var(--violet-soft);
+        color: var(--violet);
       }
       .s-active {
+        background: var(--grey-200);
         color: var(--ink);
-        border-color: var(--line);
       }
       .s-resolved {
+        background: var(--green-soft);
         color: var(--green);
-        border-color: var(--green);
-        background: #e6f6ee;
       }
+
+      /* SLA and budget: a thin track over a mono figure. */
       .sla {
-        width: 120px;
+        width: 116px;
         display: grid;
-        gap: 2px;
+        gap: 6px;
       }
       .sla .track {
-        height: 7px;
-        background: #ecece6;
-        border-radius: 99px;
-        overflow: hidden;
+        height: 3px;
       }
-      .sla .track i {
-        display: block;
-        height: 100%;
+      .sla .small {
+        font-family: var(--font-mono);
+        font-size: var(--fs-label);
+        font-variant-numeric: tabular-nums;
+      }
+      .sla b {
+        font-weight: 400;
       }
       .why {
-        max-width: 280px;
-        font-size: 12px;
-        color: var(--mut);
+        min-width: 160px;
+        max-width: 240px;
+        font-size: var(--fs-meta);
+        color: var(--grey-600);
       }
-      .grid2 {
+
+      /* Row actions: compact buttons, stacked. */
+      #tbl td.act {
+        min-width: 120px;
+      }
+      .act button {
+        display: flex;
+        justify-content: flex-start;
+        width: 100%;
+        min-height: 32px;
+        padding: 4px 8px;
+        white-space: normal;
+        text-align: left;
+        margin-bottom: 4px;
+        border-radius: var(--radius-md);
+        font-size: var(--fs-label);
+      }
+      button.mini {
+        min-height: 28px;
+        padding: 0 6px;
+        margin-left: 4px;
+        border-radius: var(--radius-md);
+        font-size: var(--fs-label);
+        vertical-align: middle;
+      }
+      .gone {
+        text-decoration: line-through;
+        opacity: 0.6;
+      }
+
+      /* Side panels under the board. */
+      .side {
         display: grid;
-        grid-template-columns: 2fr 1fr;
-        gap: 12px;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: var(--sp-4);
+        align-items: start;
+        padding-top: var(--sp-6);
       }
-      @media (max-width: 1000px) {
-        .grid2 {
-          grid-template-columns: 1fr;
-        }
+      .side .card {
+        display: grid;
+        gap: var(--sp-3);
+      }
+      .side .card h2 {
+        margin: 0;
       }
       .team {
         display: grid;
-        grid-template-columns: 1fr repeat(3, 56px);
-        gap: 4px 8px;
-        font-size: 12px;
-        align-items: center;
+        grid-template-columns: 1fr repeat(3, 48px);
+        column-gap: 8px;
+        font-size: var(--fs-body);
       }
-      button:focus-visible {
-        outline: 2px solid #5a7a00;
-        outline-offset: 2px;
+      .team > * {
+        padding: 6px 0;
+      }
+      .team > :nth-child(n + 5) {
+        border-top: 1px solid var(--grey-200);
+      }
+      .team > b {
+        padding-top: 0;
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1.3 var(--font-mono);
+        text-transform: uppercase;
+      }
+      .team > :not(:nth-child(4n + 1)) {
+        text-align: right;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+      #evalBox {
+        display: grid;
+        gap: 6px;
+        font-variant-numeric: tabular-nums;
+      }
+      #evalBox b {
+        font-weight: 500;
+      }
+      .badtag {
+        background: var(--red-soft);
+        color: var(--red);
       }
       .qbtns {
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
-        margin: 8px 0;
       }
-      button.mini {
-        font-size: 10.5px;
-        padding: 0 5px;
-        margin-left: 3px;
+      .qbtns button {
+        min-height: 32px;
+        padding: 0 10px;
+        font-size: var(--fs-meta);
       }
-      .gone {
-        text-decoration: line-through;
-        opacity: 0.7;
+      #qMsg:empty {
+        display: none;
       }
-      .badtag {
-        background: #fbe9e7;
+      dl.rules {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 0 12px;
+        margin: 0;
+        font-size: var(--fs-meta);
+      }
+      dl.rules dt,
+      dl.rules dd {
+        padding: 8px 0;
+        border-top: 1px solid var(--grey-200);
+      }
+      dl.rules dt {
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1.6 var(--font-mono);
+        text-transform: uppercase;
+      }
+      dl.rules dd {
+        margin: 0;
       }
     </style>
-    <link rel="stylesheet" href="/static/common.css" />
     <script src="/static/common.js"></script>
   </head>
   <body>
-    <header>
-      <h1><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" style="margin-right: 6px; vertical-align: -5px" /><span>SpareKey</span> tickets</h1>
-      <span id="nav"></span>
-      <span class="small" id="asof"></span>
+    <header class="bar">
+      <a class="brand" href="/"
+        ><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" /><span
+          >SpareKey</span
+        ></a
+      >
+      <nav class="navs" id="nav" aria-label="Pages"></nav>
+      <div class="bar-end"><span class="label" id="asof"></span></div>
     </header>
-    <main>
+    <main class="page">
+      <div class="page-head">
+        <h1>Tickets</h1>
+        <p class="lead">Every guest problem, by state and SLA. The numbers refresh live.</p>
+      </div>
       <div class="tiles" id="tiles"></div>
-      <div class="grid2">
-        <section class="card">
-          <h2>Tickets</h2>
+      <section class="board" aria-labelledby="boardTitle">
+        <div class="board-head">
+          <h2 id="boardTitle">Ticket board</h2>
           <div class="small" id="rules"></div>
-          <div class="filters" id="filters" role="group" aria-label="Filter tickets by state"></div>
-          <div class="tbl"><table id="tbl"></table></div>
-          <div class="small" id="actMsg"></div>
-        </section>
-        <div style="display: grid; gap: 12px; align-content: start">
-          <section class="card">
-            <h2>Load by team</h2>
-            <div class="team" id="teams"></div>
-          </section>
-          <section class="card">
-            <h2>Quality and graph hygiene</h2>
-            <div class="small">
-              Golden eval: 12 scenarios with the expected behaviour (docs/GOLDEN.md). A low score
-              runs the graph janitor and memory compaction.
-            </div>
-            <div id="evalBox" class="small">loading…</div>
-            <div class="qbtns">
-              <button type="button" id="evalRun">Run golden eval</button>
-              <button type="button" id="janDry">Janitor: preview</button>
-              <button type="button" id="janRun">Janitor: prune now</button>
-              <button type="button" id="compact">Compact memory</button>
-            </div>
-            <div id="qMsg" class="small"></div>
-          </section>
-          <section class="card">
-            <h2>How states are decided</h2>
-            <div class="small">
-              <b>stuck</b>: not resolved and nothing happened for the stuck limit, unless we wait
-              for the guest.<br />
-              <b>needs human</b>: a step was blocked because it needs approval (money, relocation,
-              night team).<br />
-              <b>waiting team</b>: a job is open with a team.<br />
-              <b>waiting guest</b>: we asked the guest for photos or details.<br />
-              <b>SLA</b>: due = opened + the playbook time for the priority; P1 uses the first-reply
-              target.<br />
-              <b>budget</b>: estimated cost of booked jobs and compensation against the ticket
-              budget; vendor search books only options that fit.<br />
-              <b>vendor dropped out</b>: the brain books an alternative within budget, tells the
-              supervisor and updates the guest; with no alternative the ticket needs a human.
-            </div>
-          </section>
         </div>
+        <div class="filters" id="filters" role="group" aria-label="Filter tickets by state"></div>
+        <div class="tbl"><table class="data" id="tbl"></table></div>
+        <div class="small" id="actMsg"></div>
+      </section>
+      <div class="side">
+        <section class="card">
+          <h2>Load by team</h2>
+          <div class="team" id="teams"></div>
+        </section>
+        <section class="card">
+          <h2>Quality and graph hygiene</h2>
+          <div class="small">
+            Golden eval: 12 scenarios with the expected behaviour (docs/GOLDEN.md). A low score runs
+            the graph janitor and memory compaction.
+          </div>
+          <div id="evalBox" class="small">loading…</div>
+          <div class="qbtns">
+            <button type="button" class="primary" id="evalRun">Run golden eval</button>
+            <button type="button" id="janDry">Janitor: preview</button>
+            <button type="button" id="janRun">Janitor: prune now</button>
+            <button type="button" id="compact">Compact memory</button>
+          </div>
+          <div id="qMsg" class="small"></div>
+        </section>
+        <section class="card">
+          <h2>How states are decided</h2>
+          <dl class="rules">
+            <dt>stuck</dt>
+            <dd>
+              Not resolved and nothing happened for the stuck limit, unless we wait for the guest.
+            </dd>
+            <dt>needs human</dt>
+            <dd>A step was blocked because it needs approval (money, relocation, night team).</dd>
+            <dt>waiting team</dt>
+            <dd>A job is open with a team.</dd>
+            <dt>waiting guest</dt>
+            <dd>We asked the guest for photos or details.</dd>
+            <dt>SLA</dt>
+            <dd>
+              Due = opened + the playbook time for the priority; P1 uses the first-reply target.
+            </dd>
+            <dt>budget</dt>
+            <dd>
+              Estimated cost of booked jobs and compensation against the ticket budget; vendor
+              search books only options that fit.
+            </dd>
+            <dt>vendor dropped out</dt>
+            <dd>
+              The brain books an alternative within budget, tells the supervisor and updates the
+              guest; with no alternative the ticket needs a human.
+            </dd>
+          </dl>
+        </section>
       </div>
     </main>
     <script>
@@ -358,6 +461,7 @@
         const tile = (v, label, cls = "") =>
           `<div class="tile ${cls}"><span class="v">${v ?? "–"}</span><span class="k">${label}</span></div>`;
         $("tiles").innerHTML = [
+          '<h3 class="tiles-h label">Tickets now</h3>',
           tile(k.open, "open tickets"),
           tile(k.p1_open, "P1 open", k.p1_open ? "alert" : ""),
           tile(k.stuck, "stuck", k.stuck ? "alert" : ""),
@@ -367,6 +471,7 @@
           tile(k.waiting_guest, "waiting on the guest"),
           tile(k.resolved, "resolved"),
           tile(fmtMin(k.median_first_reply_min), "median first reply"),
+          '<h3 class="tiles-h label">Brain quality and cost</h3>',
           tile(
             k.reference_coverage_pct == null ? "–" : k.reference_coverage_pct + "%",
             "decisions with references",

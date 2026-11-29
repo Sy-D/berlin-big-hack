@@ -5,239 +5,318 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/static/sparekey-logo.svg" />
     <title>SpareKey · decision trace</title>
+    <link rel="stylesheet" href="/static/common.css" />
     <style>
-      :root {
-        --bg: #f4f4f1;
-        --card: #fff;
-        --ink: #121212;
-        --mut: #6b6b6b;
-        --line: #e2e2dc;
-        --brand: #ddf299;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        font:
-          13px/1.45 Inter,
-          system-ui,
-          sans-serif;
-        background: var(--bg);
-        color: var(--ink);
-      }
-      header {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        padding: 10px 16px;
-        border-bottom: 1px solid var(--line);
-        background: var(--card);
-        flex-wrap: wrap;
-      }
-      header h1 {
-        font-size: 17px;
-        margin: 0;
-      }
-      header h1 span {
-        background: var(--brand);
-        border-radius: 6px;
-        padding: 0 6px;
-      }
-      main {
+      .trace {
         display: grid;
-        grid-template-columns: 290px minmax(0, 1fr) 380px;
-        gap: 12px;
-        padding: 12px;
+        grid-template-columns: 280px minmax(0, 1fr) 340px;
+        gap: 16px;
         align-items: start;
       }
       @media (max-width: 1200px) {
-        main {
-          grid-template-columns: 1fr;
+        .trace {
+          grid-template-columns: minmax(0, 1fr);
         }
       }
-      .card {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        padding: 12px;
+      .col {
         display: grid;
-        gap: 8px;
+        gap: 16px;
         min-width: 0;
       }
-      h2 {
-        font-size: 14px;
+      .trace .card {
+        display: grid;
+        gap: var(--sp-3);
+      }
+      .trace .card h2 {
         margin: 0;
       }
-      .small {
-        font-size: 12px;
-        color: var(--mut);
+      /* The meter title carries the guest message: two lines at most. */
+      #runTitle {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
       }
+      .detail-card {
+        position: sticky;
+        top: 80px;
+      }
+      @media (max-width: 1200px) {
+        .detail-card {
+          position: static;
+        }
+      }
+
+      /* Runs: white rows on the card, the current one in lime. */
       .runs {
         display: grid;
+        grid-auto-rows: max-content;
         gap: 4px;
         max-height: 46vh;
         overflow: auto;
+        overscroll-behavior: contain;
       }
       .run {
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        padding: 6px 8px;
-        cursor: pointer;
-        background: #fff;
+        display: block;
+        width: 100%;
+        min-height: 0;
+        padding: var(--sp-2) var(--sp-3);
+        border-radius: var(--radius-xl);
+        background: var(--white);
+        font: 400 var(--fs-body) / 1.4 var(--font-sans);
         text-align: left;
-        font: inherit;
-      }
-      .run.cur {
-        border-color: var(--ink);
-        box-shadow: 0 0 0 1px var(--ink);
+        text-transform: none;
+        white-space: normal;
+        overflow-wrap: anywhere;
       }
       .run b {
-        font-size: 12px;
+        font-weight: 500;
+      }
+      .run .small {
+        margin-top: 2px;
+        font-family: var(--font-mono);
+        font-size: var(--fs-label);
+        font-variant-numeric: tabular-nums;
+      }
+      .run.cur,
+      .run.cur:hover {
+        background: var(--lime);
+      }
+      .run.cur .small {
+        color: var(--ink);
+      }
+
+      /* Decision path: lanes keep their data colours on a plain white tile. */
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+        font-size: var(--fs-body);
+      }
+      .controls label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+      }
+      #laneLegend {
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        text-transform: uppercase;
       }
       .scroll {
         overflow: auto;
         max-height: 70vh;
-        border: 1px solid var(--line);
-        border-radius: 8px;
+        border-radius: var(--radius-xl);
+        background: var(--white);
       }
       svg text {
-        font-family: Inter, system-ui, sans-serif;
+        font-family: var(--font-sans);
+        font-variant-numeric: tabular-nums;
       }
       .row-hit {
         cursor: pointer;
       }
-      .row-hit:hover rect.bg {
-        fill: #f3f6e8;
+      .row-hit rect.bg {
+        transition: fill var(--dur) var(--ease-out);
       }
-      .row-hit.sel rect.bg {
-        fill: #e9f4c4;
+      @media (hover: hover) {
+        .row-hit:hover rect.bg {
+          fill: var(--grey-100);
+        }
       }
+      .row-hit.sel rect.bg,
+      .row-hit.sel:hover rect.bg {
+        fill: var(--lime);
+      }
+
+      /* Decisions: same table language as the ticket board. */
+      table.dec {
+        width: 100%;
+        min-width: 520px;
+        border-collapse: collapse;
+        font-size: var(--fs-body);
+        color: var(--ink);
+      }
+      table.dec th {
+        padding: 8px 10px 8px 0;
+        text-align: left;
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1.3 var(--font-mono);
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+      table.dec td {
+        padding: 10px 10px 10px 0;
+        text-align: left;
+        vertical-align: top;
+        border-top: 1px solid var(--grey-200);
+      }
+      table.dec td:first-child b {
+        font: 400 var(--fs-meta) / 1.5 var(--font-mono);
+      }
+      table.dec td:nth-child(2) {
+        font: 400 var(--fs-label) / 1.6 var(--font-mono);
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+      .ok {
+        color: var(--green);
+      }
+      #decisions,
+      #meter {
+        overflow-x: auto;
+      }
+
+      /* Guardrails: filled fields, mono figures. */
       form.rails {
         display: grid;
-        grid-template-columns: 1fr 100px;
-        gap: 6px 8px;
+        grid-template-columns: 1fr 112px;
+        gap: 6px 12px;
         align-items: center;
       }
       form.rails label {
-        font-size: 12px;
+        font-size: var(--fs-body);
       }
       form.rails input,
       form.rails select {
-        font: inherit;
-        padding: 3px 6px;
-        border: 1px solid var(--line);
-        border-radius: 6px;
         width: 100%;
+        min-height: 36px;
+        padding: 4px 10px;
+        font-family: var(--font-mono);
+        font-size: var(--fs-body);
+        font-variant-numeric: tabular-nums;
+      }
+      form.rails input {
+        text-align: right;
+      }
+      @media (pointer: coarse) {
+        form.rails input,
+        form.rails select {
+          font-size: 16px;
+        }
       }
       form.rails h3 {
         grid-column: 1 / -1;
-        font-size: 12px;
-        margin: 6px 0 0;
-        color: var(--mut);
+        margin-top: 8px;
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
         text-transform: uppercase;
-        letter-spacing: 0.05em;
       }
-      button {
-        font: inherit;
-        border: 1px solid var(--line);
-        background: #fff;
-        border-radius: 7px;
-        padding: 4px 10px;
+      .rails + .controls button {
+        min-height: 32px;
+        padding: 0 10px;
+        font-size: var(--fs-meta);
+      }
+      form.rails h3:first-child {
+        margin-top: 0;
+      }
+      #railsMsg,
+      #detTitle .small {
+        font-family: var(--font-mono);
+        font-size: var(--fs-label);
+        text-transform: uppercase;
+      }
+      #detail {
+        display: grid;
+        gap: 8px;
+        overflow-wrap: anywhere;
+      }
+      #detail summary {
         cursor: pointer;
       }
-      button.primary {
-        background: var(--ink);
-        color: #fff;
-        border-color: var(--ink);
-      }
-      .controls {
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-        align-items: center;
-        font-size: 12px;
-      }
-      table.dec {
-        border-collapse: collapse;
-        width: 100%;
-        font-size: 12px;
-      }
-      table.dec th,
-      table.dec td {
-        border-bottom: 1px solid var(--line);
-        padding: 5px 6px;
-        text-align: left;
-        vertical-align: top;
-      }
-      .ok {
-        color: #16794f;
-      }
-      button:focus-visible,
-      .run:focus-visible {
-        outline: 2px solid #5a7a00;
-        outline-offset: 2px;
-      }
     </style>
-    <link rel="stylesheet" href="/static/common.css" />
     <script src="/static/common.js"></script>
   </head>
   <body>
-    <header>
-      <h1><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" style="margin-right: 6px; vertical-align: -5px" /><span>SpareKey</span> decision trace</h1>
-      <span id="nav"></span>
-      <a class="nav" href="http://localhost:6006" target="_blank" rel="noopener">Phoenix spans ↗</a>
+    <header class="bar">
+      <a class="brand" href="/"
+        ><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" /><span
+          >SpareKey</span
+        ></a
+      >
+      <nav class="navs" id="nav" aria-label="Pages"></nav>
+      <div class="bar-end">
+        <a class="ext" href="http://localhost:6006" target="_blank" rel="noopener"
+          >Phoenix spans ↗</a
+        >
+      </div>
     </header>
-    <main>
-      <div style="display: grid; gap: 12px">
-        <section class="card">
-          <h2>Runs</h2>
-          <div class="small">Newest first. Pick one to see its decision path.</div>
-          <div class="runs" id="runs"></div>
-        </section>
-        <section class="card">
-          <h2>Guardrails</h2>
-          <div class="small">
-            Boundaries for every run. When one is reached the step falls back to its rule and the
-            trace shows <b>guardrail.tripped</b>.
-          </div>
-          <form class="rails" id="rails"></form>
-          <div class="controls">
-            <button class="primary" id="saveRails" type="button">Save</button>
-            <button id="resetRails" type="button">Back to defaults</button>
-            <span class="small" id="railsMsg"></span>
+    <main class="page">
+      <div class="page-head">
+        <h1>Decision trace</h1>
+        <p class="lead">What each run decided, and what backs it.</p>
+      </div>
+      <div class="trace">
+        <div class="col">
+          <section class="card">
+            <h2>Runs</h2>
+            <div class="small">Newest first. Pick one to see its decision path.</div>
+            <div class="runs" id="runs"></div>
+          </section>
+          <section class="card">
+            <h2>Guardrails</h2>
+            <div class="small">
+              Boundaries for every run. When one is reached the step falls back to its rule and the
+              trace shows <b>guardrail.tripped</b>.
+            </div>
+            <form class="rails" id="rails"></form>
+            <div class="controls">
+              <button class="primary" id="saveRails" type="button">Save</button>
+              <button id="resetRails" type="button">Back to defaults</button>
+              <span class="small" id="railsMsg"></span>
+            </div>
+          </section>
+        </div>
+
+        <div class="col">
+          <section class="card">
+            <h2 id="runTitle">Token and cost meter</h2>
+            <div id="meter" class="small">
+              <div class="empty">
+                <b>No run picked</b
+                ><span>Pick a run on the left to see its time, tokens and cost.</span>
+              </div>
+            </div>
+          </section>
+          <section class="card">
+            <h2>Decision path</h2>
+            <div class="small">
+              One row per event, one column per component. An arrow is a handoff: what one agent or
+              rule passed to the next. Click a row for the readable payload.
+            </div>
+            <div class="controls">
+              <label><input type="checkbox" id="showMeter" /> meter events</label>
+              <label><input type="checkbox" id="showTools" checked /> tool calls</label>
+              <span id="laneLegend"></span>
+            </div>
+            <div class="scroll" id="pathBox"></div>
+          </section>
+          <section class="card">
+            <h2>Decisions and what backs them</h2>
+            <div id="decisions" class="small">
+              <div class="empty">
+                <b>No decisions yet</b
+                ><span>The decisions of the picked run and the facts behind them.</span>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section class="card detail-card">
+          <h2 id="detTitle">Event details</h2>
+          <div id="detail" class="small">
+            <div class="empty">
+              <b>Nothing selected</b
+              ><span
+                >Click a row in the decision path to read what was passed, in plain words.</span
+              >
+            </div>
           </div>
         </section>
       </div>
-
-      <div style="display: grid; gap: 12px; min-width: 0">
-        <section class="card">
-          <h2 id="runTitle">Token and cost meter</h2>
-          <div id="meter" class="small">Pick a run.</div>
-        </section>
-        <section class="card">
-          <h2>Decision path</h2>
-          <div class="small">
-            One row per event, one column per component. An arrow is a handoff: what one agent or
-            rule passed to the next. Click a row for the readable payload.
-          </div>
-          <div class="controls">
-            <label><input type="checkbox" id="showMeter" /> meter events</label>
-            <label><input type="checkbox" id="showTools" checked /> tool calls</label>
-            <span id="laneLegend"></span>
-          </div>
-          <div class="scroll" id="pathBox"></div>
-        </section>
-        <section class="card">
-          <h2>Decisions and what backs them</h2>
-          <div id="decisions" class="small">–</div>
-        </section>
-      </div>
-
-      <section class="card" style="position: sticky; top: 12px">
-        <h2 id="detTitle">Event details</h2>
-        <div id="detail" class="small">Click a row in the decision path.</div>
-      </section>
     </main>
     <script>
       let current = null,

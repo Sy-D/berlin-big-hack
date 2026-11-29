@@ -203,7 +203,7 @@ function meterHtml(m) {
   const L = m.limits || {};
   const stages = Object.entries(m.stages || {})
     .filter(([, s]) => s >= 0.05)
-    .sort((a, b) => b[1] - a[1])
+    .toSorted((a, b) => b[1] - a[1])
     .map(([k, s]) => `${esc(k)} ${Number(s).toFixed(1)}s`)
     .join(" · ");
   const rows = (m.by_agent || [])
@@ -222,18 +222,21 @@ function meterHtml(m) {
   </div>`;
 }
 
+// The Arbio team portal: the case brain's pipeline, decision trace, tickets, hausmeister desk and test tools.
 function nav(active) {
   const items = [
-    ["/", "Ask"],
+    ["/", "Pipeline"],
     ["/trace", "Decision trace"],
     ["/tickets", "Tickets"],
     ["/hausmeister", "Hausmeister"],
-    ["/guest", "Guest"],
-    ["/voice", "Call"],
-    ["/twin/", "3D building"],
+    ["/voice", "Call lab"],
+    ["/guest", "Guest simulator"],
   ];
   return items
-    .map(([h, t]) => `<a class="nav ${active === h ? "cur" : ""}" href="${h}">${t}</a>`)
+    .map(
+      ([h, t]) =>
+        `<a class="nav ${active === h ? "cur" : ""}" href="${h}"${active === h ? ' aria-current="page"' : ""}>${t}</a>`,
+    )
     .join("");
 }
 

@@ -5,78 +5,36 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/static/sparekey-logo.svg" />
     <title>SpareKey · guest</title>
+    <link rel="stylesheet" href="/static/common.css" />
     <style>
-      :root {
-        --bg: #f4f4f1;
-        --card: #fff;
-        --ink: #121212;
-        --mut: #6b6b6b;
-        --line: #e2e2dc;
-        --brand: #ddf299;
-        --red: #c8372d;
-        --green: #16794f;
-      }
-      * {
-        box-sizing: border-box;
-      }
       html,
       body {
         height: 100%;
       }
       body {
-        margin: 0;
-        font:
-          14px/1.45 Inter,
-          system-ui,
-          sans-serif;
-        background: var(--bg);
-        color: var(--ink);
         display: flex;
         flex-direction: column;
-      }
-      header {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        padding: 10px 16px;
-        border-bottom: 1px solid var(--line);
-        background: var(--card);
-        flex-wrap: wrap;
-      }
-      a.nav {
-        color: var(--mut);
-        text-decoration: none;
-        padding: 4px 8px;
-        border-radius: 6px;
-      }
-      a.nav.cur {
-        background: var(--brand);
-        color: var(--ink);
       }
       main {
         flex: 1;
         min-height: 0;
         width: 100%;
-        max-width: 640px;
+        max-width: 680px;
         margin: 0 auto;
-        padding: 12px 16px;
+        padding: 8px 16px 16px;
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 12px;
       }
-      select,
-      input,
-      button {
-        font: inherit;
-        padding: 9px 12px;
-        border-radius: 10px;
-        border: 1px solid var(--line);
-        background: var(--card);
-        color: var(--ink);
+      .stay {
+        display: grid;
+        gap: 4px;
       }
-      select {
+      #rsv {
         width: 100%;
       }
+
+      /* Conversation */
       #log {
         flex: 1;
         min-height: 0;
@@ -86,217 +44,400 @@
         gap: 8px;
         padding: 4px 0;
       }
+      .guest-head {
+        display: grid;
+        gap: var(--sp-1);
+        padding: var(--sp-4) 0 var(--sp-2);
+      }
+      .guest-head h1 {
+        font-size: var(--fs-h2);
+      }
+      .guest-head .lead {
+        font-size: var(--fs-body);
+      }
+      /* Empty conversation: three steps that teach the page. */
+      .hint {
+        display: grid;
+        gap: var(--sp-2);
+        margin: auto;
+        max-width: 380px;
+        padding: var(--sp-6);
+        border-radius: var(--radius-card);
+        background: var(--grey-100);
+        color: var(--grey-600);
+        text-wrap: pretty;
+      }
+      .hint b {
+        color: var(--ink);
+        font: 400 var(--fs-h3) / 1.3 var(--font-display);
+      }
+      .hint ol {
+        display: grid;
+        gap: var(--sp-1);
+        margin: 0;
+        padding-left: 20px;
+        color: var(--ink);
+      }
       .msg {
         max-width: 85%;
-        padding: 9px 12px;
-        border-radius: 12px;
+        padding: 10px 14px;
+        border-radius: var(--radius-card);
         white-space: pre-wrap;
+        overflow-wrap: anywhere;
       }
       .me {
         align-self: flex-end;
-        background: var(--brand);
+        background: var(--ink);
+        color: var(--white);
+        border-end-end-radius: var(--radius-md);
       }
       .bot {
         align-self: flex-start;
-        background: var(--card);
-        border: 1px solid var(--line);
+        background: var(--grey-100);
+        border-end-start-radius: var(--radius-md);
       }
-      .tl {
-        align-self: stretch;
-        font-size: 11px;
-        color: var(--mut);
-        background: var(--card);
-        border: 1px dashed var(--line);
-        border-radius: 10px;
-        padding: 8px 10px;
-        display: grid;
-        gap: 3px;
-      }
-      .tl .sum {
-        color: var(--ink);
-        margin-bottom: 2px;
-      }
-      .tl .r {
-        display: grid;
-        grid-template-columns: minmax(90px, 34%) 1fr 46px;
-        gap: 8px;
-        align-items: center;
-      }
-      .tl .r.sub {
-        padding-left: 12px;
-        font-size: 10.5px;
-      }
-      .tl .r.sub .bar i {
-        opacity: 0.6;
-      }
-      .tl .lab {
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        color: var(--ink);
-      }
-      .tl .r.sub .lab {
-        color: var(--mut);
-      }
-      .tl .bar {
-        height: 8px;
-        background: var(--bg);
-        border-radius: 4px;
-        overflow: hidden;
-      }
-      .tl .bar i {
-        display: block;
-        height: 100%;
-        background: var(--green);
-        border-radius: 4px;
-      }
-      .tl .bar i.slow {
-        background: #c27c0e;
-      }
-      .tl .bar i.vslow {
-        background: var(--red);
-      }
-      .tl .ms {
-        text-align: right;
-        font-variant-numeric: tabular-nums;
-        color: var(--ink);
-      }
-      .tl .note {
-        padding-left: 12px;
-        font-size: 10.5px;
-      }
-      .tl .live {
-        color: var(--ink);
-      }
-      .row {
-        display: flex;
-        gap: 8px;
-      }
-      #text {
-        flex: 1;
-        min-width: 0;
-      }
-      .vms {
-        display: grid;
-        gap: 6px;
-        padding: 10px 12px;
-        border: 1px solid #c9b8e6;
-        border-radius: 10px;
-        background: #f7f2ff;
-        font-size: 13px;
-      }
-      .vms audio {
-        width: 100%;
-        height: 32px;
-      }
-      #mic {
-        touch-action: none;
-        user-select: none;
-      }
-      #mic.rec {
-        background: var(--red);
-        color: #fff;
-        border-color: var(--red);
-      }
-      #send {
-        background: var(--ink);
-        color: #fff;
-      }
-      #pick {
-        cursor: pointer;
-        font: inherit;
-        padding: 9px 12px;
-        border-radius: 10px;
-        border: 1px solid var(--line);
-        background: var(--card);
-        color: var(--ink);
-      }
-      #pick input {
-        display: none;
-      }
-      .attach {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 12px;
-        color: var(--mut);
-      }
-      .attach[hidden] {
-        display: none;
-      }
-      .attach img,
       .msg img,
+      .attach img,
       .seen img {
+        display: block;
         max-width: 140px;
         max-height: 110px;
-        border-radius: 8px;
-        border: 1px solid var(--line);
+        margin-top: 6px;
+        border-radius: var(--radius-lg);
         object-fit: cover;
-        display: block;
+        outline: 1px solid rgb(0 0 0 / 0.1);
+        outline-offset: -1px;
       }
+      .me img {
+        outline-color: rgb(255 255 255 / 0.1);
+      }
+      .attach img {
+        margin-top: 0;
+      }
+
+      /* What the vision agent read from a photo */
       .seen {
         align-self: flex-start;
         max-width: 92%;
         display: grid;
         grid-template-columns: auto 1fr;
-        gap: 10px;
-        background: #f5f8ff;
-        border: 1px solid #d6e1fb;
-        border-radius: 12px;
-        padding: 10px;
-        font-size: 12.5px;
+        gap: 12px;
+        padding: 12px;
+        border-radius: var(--radius-card);
+        background: var(--grey-100);
+        font-size: var(--fs-body);
+      }
+      .seen img {
+        margin-top: 0;
+      }
+      .seen b {
+        font-weight: 500;
       }
       .seen .warn {
         color: var(--red);
-        font-weight: 600;
+        font-weight: 500;
       }
-      .seen .mut {
-        color: var(--mut);
+      .seen > div > div {
+        margin-top: 4px;
+      }
+      @media (max-width: 480px) {
+        .seen {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* Timing of one turn: thin bars, mono tabular seconds */
+      .tl {
+        align-self: stretch;
+        display: grid;
+        gap: 4px;
+        padding: 10px 2px;
+        border-block: 1px solid var(--grey-200);
+        color: var(--grey-600);
+        font-size: var(--fs-meta);
+      }
+      .tl .sum {
+        margin-bottom: 4px;
+        color: var(--ink);
+      }
+      .tl b {
+        font-weight: 400;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+      .tl .r {
+        display: grid;
+        grid-template-columns: minmax(90px, 36%) 1fr 52px;
+        gap: 10px;
+        align-items: center;
+      }
+      .tl .r.sub {
+        padding-left: 12px;
+        font-size: var(--fs-label);
+      }
+      .tl .lab {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        color: var(--ink);
+      }
+      .tl .r.sub .lab {
+        color: var(--grey-600);
+      }
+      .tl .bar {
+        display: block;
+        height: 4px;
+        border-radius: 99px;
+        background: var(--grey-200);
+        overflow: hidden;
+      }
+      .tl .bar i {
+        display: block;
+        height: 100%;
+        border-radius: 99px;
+        background: var(--ink);
+      }
+      .tl .r.sub .bar i {
+        background: var(--grey-400);
+      }
+      .tl .bar i.slow,
+      .tl .r.sub .bar i.slow {
+        background: var(--amber);
+      }
+      .tl .bar i.vslow,
+      .tl .r.sub .bar i.vslow {
+        background: var(--red);
+      }
+      .tl .ms {
+        color: var(--ink);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+      .tl .note {
+        padding-left: 12px;
+        font-size: var(--fs-label);
+      }
+      .tl .live {
+        color: var(--ink);
+      }
+
+      /* Voice messages SpareKey left for this stay */
+      .vms {
+        display: grid;
+        gap: 8px;
+        padding: 12px 14px;
+        border-radius: var(--radius-xl);
+        background: var(--grey-100);
+        font-size: var(--fs-body);
+      }
+      .vms > b {
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
+        text-transform: uppercase;
+      }
+      .vms audio {
+        display: block;
+        width: 100%;
+        height: 32px;
+        margin-top: 4px;
+      }
+
+      /* Composer: one filled field holding talk, photo, text and send */
+      .composer {
+        --field: var(--white);
+        display: grid;
+        grid-template-columns: auto auto 1fr auto;
+        grid-template-areas: "mic pick text send";
+        gap: 8px;
+        padding: 8px;
+        border-radius: var(--radius-card);
+        background: var(--grey-100);
+      }
+      #mic {
+        grid-area: mic;
+        min-width: 178px;
+        touch-action: none;
+        user-select: none;
+      }
+      #mic::before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--grey-400);
+        transition: background-color var(--dur) var(--ease-out);
+      }
+      #mic.rec {
+        background: var(--red-soft);
+        color: var(--red);
+        box-shadow: 0 0 0 3px var(--red-soft);
+      }
+      #mic.rec::before {
+        background: var(--red);
+        animation: rec-pulse 1s ease-in-out infinite alternate;
+      }
+      @keyframes rec-pulse {
+        to {
+          opacity: 0.35;
+        }
+      }
+      #pick {
+        grid-area: pick;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: var(--btn-h);
+        padding: 0 16px;
+        border-radius: var(--radius-lg);
+        background: var(--grey-200);
+        font: 400 var(--fs-body) / 1.43 var(--font-mono);
+        text-transform: uppercase;
+        white-space: nowrap;
+        cursor: pointer;
+        user-select: none;
+        transition-property: box-shadow, transform;
+        transition-duration: var(--dur);
+        transition-timing-function: var(--ease-out);
+      }
+      #pick:active {
+        transform: scale(0.96);
+      }
+      @media (hover: hover) {
+        #pick:hover {
+          box-shadow: var(--hover-overlay);
+        }
+      }
+      #pick input {
+        display: none;
+      }
+      #text {
+        grid-area: text;
+        min-width: 0;
+      }
+      #send {
+        grid-area: send;
+      }
+      @media (max-width: 560px) {
+        .composer {
+          grid-template-columns: 1fr auto;
+          grid-template-areas:
+            "text send"
+            "mic pick";
+        }
+        #mic {
+          min-width: 0;
+        }
+      }
+
+      /* Attached photo, sample photos, options */
+      .attach {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        color: var(--grey-600);
+        font-size: var(--fs-meta);
+      }
+      .attach[hidden] {
+        display: none;
       }
       .opts {
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
         gap: 8px;
-        color: var(--mut);
-        font-size: 12px;
-        flex-wrap: wrap;
+        color: var(--grey-600);
+        font-size: var(--fs-meta);
       }
-      .hint {
-        color: var(--mut);
-        text-align: center;
-        margin: auto;
-        max-width: 420px;
+      .opts label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+      }
+      #status {
+        display: inline-block;
+      }
+      #status::first-letter {
+        text-transform: uppercase;
       }
     </style>
   </head>
   <body>
-    <header><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" style="margin-right: 6px; vertical-align: -5px" /><b>SpareKey</b><span id="nav"></span></header>
+    <header class="bar">
+      <a class="brand" href="/"
+        ><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" /><span
+          >SpareKey</span
+        ></a
+      >
+      <nav class="navs" id="nav" aria-label="Pages"></nav>
+    </header>
     <main>
-      <select id="rsv" aria-label="Your stay"></select>
+      <div class="guest-head">
+        <h1>Guest simulator</h1>
+        <p class="lead">Write or talk to the case brain the way a guest would.</p>
+      </div>
+      <label class="stay"
+        ><span class="label">Your stay</span
+        ><select id="rsv" aria-label="Your stay"></select
+      ></label>
       <div id="vms" class="vms" hidden></div>
       <div id="log">
-        <p class="hint">
-          Guest mode. Pick your stay, then type, or hold the talk button (or the space bar) while you speak. Your speech becomes text
-          (Gradium), the case brain answers, and the reply is read back to you. Press Photo to send a picture
-          of the problem: the brain stores it, describes it and links it to the flat's history.
-        </p>
+        <div class="hint">
+          <b>Start a conversation</b>
+          <ol>
+            <li>Pick your stay above.</li>
+            <li>Type a message, or hold Talk (or the space bar) while you speak.</li>
+            <li>Press Photo to send a picture of the problem.</li>
+          </ol>
+          <p>
+            The brain answers and reads the reply aloud. A photo is stored, described and linked to
+            the flat's history.
+          </p>
+        </div>
       </div>
-      <div class="row">
-        <button id="mic" title="Hold to talk, release to send (or hold the space bar)">Hold to talk</button>
-        <label id="pick" class="btn" title="Attach a photo of the problem" role="button" tabindex="0"
-          >Photo<input type="file" id="photo" accept="image/jpeg,image/png,image/webp,image/*" capture="environment"
+      <div class="row composer">
+        <button id="mic" title="Hold to talk, release to send (or hold the space bar)">
+          Hold to talk
+        </button>
+        <label
+          id="pick"
+          class="btn"
+          title="Attach a photo of the problem"
+          role="button"
+          tabindex="0"
+          >Photo<input
+            type="file"
+            id="photo"
+            accept="image/jpeg,image/png,image/webp,image/*"
+            capture="environment"
         /></label>
         <input id="text" placeholder="Write a message…" autocomplete="off" />
-        <button id="send">Send</button>
+        <button id="send" class="primary">Send</button>
       </div>
       <div class="attach" id="attach" hidden>
-        <span id="photoPrev"></span><span id="photoInfo"></span><button id="unpick" type="button">Remove</button>
+        <span id="photoPrev"></span><span id="photoInfo"></span
+        ><button id="unpick" type="button" class="sm">Remove</button>
       </div>
       <div class="attach">
-        Sample photos:
-        <button type="button" data-sample="boiler-f28.jpg" title="Boiler display showing fault F.28">Boiler F.28</button>
-        <button type="button" data-sample="door-note-injection.jpg" title="A note with an injected instruction, a key box code and a phone number"
-          >Note with a hidden instruction</button>
+        <span class="label">Sample photos</span>
+        <button
+          type="button"
+          class="sm"
+          data-sample="boiler-f28.jpg"
+          title="Boiler display showing fault F.28"
+        >
+          Boiler F.28
+        </button>
+        <button
+          type="button"
+          class="sm"
+          data-sample="door-note-injection.jpg"
+          title="A note with an injected instruction, a key box code and a phone number"
+        >
+          Note with a hidden instruction
+        </button>
       </div>
       <div class="opts">
         <label><input type="checkbox" id="speak" checked /> read replies aloud</label>
@@ -559,9 +700,16 @@
           const t0p = performance.now();
           photo = await photoPayload(file);
           clearPhoto();
-          tl.add("prep", "Shrink photo, drop GPS data", performance.now() - t0p, `${Math.round((photo.data_b64.length * 3) / 4 / 1024)} KB JPEG`);
+          tl.add(
+            "prep",
+            "Shrink photo, drop GPS data",
+            performance.now() - t0p,
+            `${Math.round((photo.data_b64.length * 3) / 4 / 1024)} KB JPEG`,
+          );
         }
-        const mine = esc(text) + (photo ? `<img src="data:image/jpeg;base64,${photo.data_b64}" alt="Your photo" />` : "");
+        const mine =
+          esc(text) +
+          (photo ? `<img src="data:image/jpeg;base64,${photo.data_b64}" alt="Your photo" />` : "");
         tl.el ? tl.el.before(bubbleEl("msg me", mine)) : bubble("msg me", mine);
         tl.mount();
         const id = runId();
@@ -691,12 +839,22 @@
           : "";
         const stored = `<div class="mut">Stored as ${esc(ph.photo_id)}${ph.meta?.bytes ? ` (${Math.round(ph.meta.bytes / 1024)} KB)` : ""}${index ? " · " + index : ""}</div>`;
         const f = ph.finding;
-        if (!f) return `${img}<div><b>Photo stored.</b> No model read it, so a person has to look at it.${stored}</div>`;
-        const dmg = (f.damage || []).map((d) => `${esc(d.item)} (${esc(d.kind)}, ${esc(d.severity)}, ${esc(d.where)})`).join("; ");
-        const facts = (f.facts || []).map((x) => `${esc(x.predicate)} = ${esc(String(x.value))} (${Math.round((x.confidence || 0) * 100)}%)`).join("; ");
+        if (!f)
+          return `${img}<div><b>Photo stored.</b> No model read it, so a person has to look at it.${stored}</div>`;
+        const dmg = (f.damage || [])
+          .map((d) => `${esc(d.item)} (${esc(d.kind)}, ${esc(d.severity)}, ${esc(d.where)})`)
+          .join("; ");
+        const facts = (f.facts || [])
+          .map(
+            (x) =>
+              `${esc(x.predicate)} = ${esc(String(x.value))} (${Math.round((x.confidence || 0) * 100)}%)`,
+          )
+          .join("; ");
         const rel = ph.related || {};
         const links = [
-          ...(rel.knowledge || []).map((k) => `knowledge '${esc(k.title)}'${k.stale ? " (outdated)" : ""}`),
+          ...(rel.knowledge || []).map(
+            (k) => `knowledge '${esc(k.title)}'${k.stale ? " (outdated)" : ""}`,
+          ),
           ...(rel.jobs || []).map((j) => `earlier job '${esc(j.name)}' (${esc(j.status)})`),
         ].join("; ");
         return `${img}<div><b>What the vision agent sees:</b> ${esc(f.description)}
@@ -706,7 +864,7 @@
           ${f.safety_risk ? `<div class="warn">Safety risk: ${esc(f.safety_reason)}</div>` : ""}
           <div><b>Matches the message:</b> ${esc(f.matches_text)}${f.match_reason ? " · " + esc(f.match_reason) : ""}
           · <b>suggests</b> ${esc(f.suggested_case_type || "")}</div>
-          ${links ? `<div><b>Indexed with:</b> ${links}</div>` : "<div class=\"mut\">No matching knowledge entries or earlier jobs.</div>"}
+          ${links ? `<div><b>Indexed with:</b> ${links}</div>` : '<div class="mut">No matching knowledge entries or earlier jobs.</div>'}
           ${stored}</div>`;
       }
 
@@ -750,7 +908,8 @@
         $("mic").setPointerCapture(e.pointerId);
         press();
       });
-      for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) $("mic").addEventListener(ev, release);
+      for (const ev of ["pointerup", "pointercancel", "lostpointercapture"])
+        $("mic").addEventListener(ev, release);
       $("mic").addEventListener("contextmenu", (e) => e.preventDefault());
       document.addEventListener("keydown", (e) => {
         if (e.code === "Space" && !e.repeat && document.activeElement !== $("text")) {

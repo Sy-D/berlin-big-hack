@@ -5,63 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/static/sparekey-logo.svg" />
     <title>SpareKey · call</title>
+    <link rel="stylesheet" href="/static/common.css" />
     <style>
-      :root {
-        --bg: #f4f4f1;
-        --card: #fff;
-        --ink: #121212;
-        --mut: #6b6b6b;
-        --line: #e2e2dc;
-        --brand: #ddf299;
-        --red: #c8372d;
-        --green: #16794f;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        font:
-          13px/1.45 Inter,
-          system-ui,
-          sans-serif;
-        background: var(--bg);
-        color: var(--ink);
-      }
-      header {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        padding: 10px 16px;
-        border-bottom: 1px solid var(--line);
-        background: var(--card);
-        flex-wrap: wrap;
-      }
-      header b {
-        margin-right: 8px;
-      }
-      a.nav {
-        color: var(--mut);
-        text-decoration: none;
-        padding: 4px 8px;
-        border-radius: 6px;
-      }
-      a.nav.cur {
-        background: var(--brand);
-        color: var(--ink);
-      }
       main {
-        max-width: 760px;
-        margin: 16px auto;
-        padding: 0 16px;
+        width: min(94vw, 760px);
+        margin: 0 auto;
+        padding: var(--sp-6) 0 64px;
         display: grid;
-        gap: 12px;
+        gap: var(--sp-3);
       }
       .card {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 14px;
+        display: grid;
+        gap: var(--sp-4);
+      }
+      .card > p {
+        margin: 0;
       }
       .row {
         display: flex;
@@ -69,80 +27,172 @@
         align-items: center;
         flex-wrap: wrap;
       }
-      select,
-      button {
-        font: inherit;
-        padding: 7px 10px;
-        border-radius: 8px;
-        border: 1px solid var(--line);
-        background: var(--card);
-      }
       select {
         flex: 1;
         min-width: 0;
       }
-      button.talk {
-        width: 100%;
-        padding: 16px;
-        font-size: 16px;
-        margin-top: 10px;
-        touch-action: none;
-        user-select: none;
-      }
-      button.talk.on {
-        background: var(--green);
-        color: #fff;
-      }
       button.call {
-        background: var(--green);
-        color: #fff;
-        border-color: var(--green);
+        background: var(--ink);
+        color: var(--white);
       }
       button.hang {
         background: var(--red);
-        color: #fff;
-        border-color: var(--red);
+        color: var(--white);
+      }
+      @media (hover: hover) {
+        button.call:hover,
+        button.hang:hover {
+          box-shadow: var(--hover-overlay-dark);
+        }
       }
       #state {
-        color: var(--mut);
+        color: var(--grey-600);
+        text-wrap: pretty;
+      }
+      .ring {
+        display: none;
+        justify-self: center;
+        width: 260px;
+        height: 260px;
+        margin: -16px 0;
+        pointer-events: none;
+        user-select: none;
+      }
+      /* The ring shows while the call is live, which is when the talk button is visible. */
+      .card:has(#talk:not([hidden])) .ring {
+        display: block;
+      }
+      button.talk {
+        width: 100%;
+        min-height: 56px;
+        font-size: var(--fs-h3);
+        background: var(--ink);
+        color: var(--white);
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      button.talk.on {
+        background: var(--lime);
+        color: var(--ink);
+        box-shadow: 0 0 0 6px rgb(221 242 153 / 0.45);
+      }
+      .chan {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        padding-top: var(--sp-3);
+        border-top: 1px solid var(--grey-200);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+      }
+      .chan:empty {
+        display: none;
+      }
+      .chan span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 22px;
+        padding: 0 8px;
+        border-radius: var(--radius-md);
+        background: var(--white);
+        color: var(--grey-600);
+      }
+      .chan span::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--grey-400);
+      }
+      .chan span.on {
+        background: var(--green-soft);
+        color: var(--green);
+      }
+      .chan span.on::before {
+        background: currentColor;
+      }
+      #sparekeyCard h2 + p {
+        margin: -6px 0 0;
+      }
+      .invite:has(> a[hidden]),
+      #sparekeyState:empty,
+      #cbs:empty {
+        display: none;
+      }
+      #sparekeyState,
+      #inviteLink {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      #cbs {
+        display: grid;
+        gap: 8px;
+        padding: 12px 14px;
+        border-radius: var(--radius-xl);
+        background: var(--white);
+        color: var(--ink);
+      }
+      #cbs b {
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
+        text-transform: uppercase;
+        color: var(--grey-600);
+      }
+      #cbs div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      #cbs button {
+        min-height: 32px;
+        padding: 0 10px;
+        font-size: var(--fs-meta);
+      }
+      .card:has(#log:empty) {
+        display: none;
       }
       #log {
         display: grid;
         gap: 6px;
         max-height: 55vh;
         overflow: auto;
+        overscroll-behavior: contain;
       }
       .line {
-        padding: 8px 10px;
-        border-radius: 8px;
+        padding: 8px 12px;
+        border-radius: var(--radius-xl);
         max-width: 85%;
+        text-wrap: pretty;
       }
       .guest {
-        background: var(--brand);
+        background: var(--ink);
+        color: var(--white);
         justify-self: end;
       }
       .agent {
-        background: var(--bg);
-        border: 1px solid var(--line);
-      }
-      .mut {
-        color: var(--mut);
-      }
-      .chan span {
-        display: inline-block;
-        margin: 2px 6px 2px 0;
-        padding: 2px 6px;
-        border-radius: 6px;
-        border: 1px solid var(--line);
-      }
-      .chan .on {
-        background: var(--brand);
+        background: var(--white);
       }
     </style>
   </head>
   <body>
-    <header><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" style="margin-right: 6px; vertical-align: -5px" /><b>SpareKey</b><span id="nav"></span></header>
+    <header class="bar">
+      <a class="brand" href="/"
+        ><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" /><span
+          >SpareKey</span
+        ></a
+      >
+      <nav class="navs" id="nav" aria-label="Pages"></nav>
+    </header>
     <main>
+      <div class="page-head">
+        <h1>Call lab</h1>
+        <p class="lead">Call the guest line from the browser, the way a phone would.</p>
+      </div>
       <div class="card">
         <div class="row">
           <select id="rsv" aria-label="Reservation">
@@ -153,26 +203,29 @@
         <p id="state">
           Idle. The browser calls the guest line like a phone would, over the open media protocol.
         </p>
+        <canvas class="ring" id="voiceRing" width="260" height="260" aria-hidden="true"></canvas>
         <button id="talk" class="talk" hidden>Hold to talk (or hold the space bar)</button>
         <div class="chan mut" id="chan"></div>
       </div>
       <div class="card" id="sparekeyCard" hidden>
-        <b>Guest app (username calls, no phone number)</b>
+        <h2>Guest app (username calls, no phone number)</h2>
         <p class="mut">
-          Invite the selected guest to the SpareKey app, then call them there. The brain only sends the reservation;
-          the SpareKey app knows the username and rings the guest's phone over the internet.
+          Invite the selected guest to the SpareKey app, then call them there. The brain only sends
+          the reservation; the SpareKey app knows the username and rings the guest's phone over the
+          internet.
         </p>
         <div class="row">
           <button id="invite">Invite guest to the app</button>
           <button id="ring" class="call">Call guest in the app</button>
         </div>
         <p id="sparekeyState" class="mut"></p>
-        <p><a id="inviteLink" target="_blank" rel="noopener" hidden></a></p>
+        <p class="invite"><a id="inviteLink" target="_blank" rel="noopener" hidden></a></p>
         <div id="cbs" class="mut"></div>
       </div>
       <div class="card"><div id="log"></div></div>
     </main>
     <script src="/static/common.js"></script>
+    <script src="/static/voice-ring.js"></script>
     <script>
       const RATE = 16000;
       const FRAME = 320; // samples per 20 ms at 16 kHz
@@ -181,7 +234,11 @@
         mic = null,
         node = null,
         playAt = 0,
-        sources = [];
+        sources = [],
+        micTap = null,
+        outTap = null,
+        voiceRing = null,
+        ringTimer = 0;
 
       $("nav").innerHTML = nav("/voice");
 
@@ -233,6 +290,14 @@
         }
         registerProcessor("tap", Tap);`;
 
+      // The voice ring follows the microphone while the button is held and the agent's voice while it answers.
+      function ringState(next) {
+        if (!voiceRing) return;
+        clearTimeout(ringTimer);
+        voiceRing.set(next, next === "listening" ? micTap : next === "speaking" ? outTap : null);
+        if (next === "processing") ringTimer = setTimeout(() => ringState("idle"), 10000);
+      }
+
       function play(buf) {
         const pcm = new Int16Array(buf);
         const audio = ctx.createBuffer(1, pcm.length, RATE);
@@ -241,11 +306,14 @@
         const src = ctx.createBufferSource();
         src.buffer = audio;
         src.connect(ctx.destination);
+        src.connect(outTap);
         playAt = Math.max(playAt, ctx.currentTime + 0.03);
         src.start(playAt);
         playAt += audio.duration;
         sources.push(src);
         src.onended = () => (sources = sources.filter((s) => s !== src));
+        src.addEventListener("ended", () => !sources.length && !holding && ringState("idle"));
+        if (!holding) ringState("speaking");
       }
 
       function clearPlayback() {
@@ -274,7 +342,12 @@
           URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })),
         );
         node = new AudioWorkletNode(ctx, "tap");
-        ctx.createMediaStreamSource(mic).connect(node);
+        const micSource = ctx.createMediaStreamSource(mic);
+        micSource.connect(node);
+        micTap = ctx.createAnalyser();
+        micSource.connect(micTap);
+        outTap = ctx.createAnalyser();
+        voiceRing = createVoiceRing($("voiceRing"));
         const proto = location.protocol === "https:" ? "wss:" : "ws:";
         ws = new WebSocket(`${proto}//${location.host}${s.ws_path}`);
         ws.binaryType = "arraybuffer";
@@ -283,7 +356,10 @@
           // push-to-talk: only audio while the button is held counts; silence keeps the stream's clock running
           node.port.onmessage = (e) => ws.readyState === 1 && ws.send(holding ? e.data : SILENCE);
           $("talk").hidden = false;
-          state(`In call ${s.call_id}. Hold the button while you speak; release to send. Pressing interrupts the agent.`);
+          ringState("idle");
+          state(
+            `In call ${s.call_id}. Hold the button while you speak; release to send. Pressing interrupts the agent.`,
+          );
         };
         ws.onmessage = (e) => {
           if (typeof e.data !== "string") return play(e.data);
@@ -307,6 +383,9 @@
         ws = null;
         if (mic) mic.getTracks().forEach((t) => t.stop());
         if (ctx) ctx.close();
+        clearTimeout(ringTimer);
+        voiceRing?.destroy();
+        voiceRing = micTap = outTap = null;
         mic = ctx = node = null;
         sources = [];
         talk(false);
@@ -322,8 +401,11 @@
         if (holding === down) return;
         holding = down;
         $("talk").classList.toggle("on", down);
-        $("talk").textContent = down ? "Listening… release to send" : "Hold to talk (or hold the space bar)";
+        $("talk").textContent = down
+          ? "Listening… release to send"
+          : "Hold to talk (or hold the space bar)";
         if (down) clearPlayback();
+        ringState(down ? "listening" : "processing");
         if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "talk", down }));
       }
       $("talk").addEventListener("pointerdown", (e) => {
@@ -348,7 +430,9 @@
 
       // Booked call-backs (the guest said yes to "shall we call you back?"), with a button to ring one now
       async function loadCallbacks() {
-        const data = await fetch("/api/callbacks").then((r) => r.json()).catch(() => ({ pending: [] }));
+        const data = await fetch("/api/callbacks")
+          .then((r) => r.json())
+          .catch(() => ({ pending: [] }));
         const box = $("cbs");
         box.replaceChildren();
         if (!data.pending.length) return;
@@ -357,11 +441,15 @@
         box.append(title);
         for (const c of data.pending) {
           const row = document.createElement("div");
-          const name = $("rsv").querySelector(`option[value="${c.reservation_id}"]`)?.textContent.split(" · ")[0] || c.reservation_id;
+          const name =
+            $("rsv")
+              .querySelector(`option[value="${c.reservation_id}"]`)
+              ?.textContent.split(" · ")[0] || c.reservation_id;
           row.textContent = `${name}: rings in ${Math.ceil(c.due_in_s / 60)} min `;
           const now = document.createElement("button");
           now.textContent = "Ring now";
-          now.onclick = () => fetch(`/api/callbacks/${c.callback_id}/now`, { method: "POST" }).then(loadCallbacks);
+          now.onclick = () =>
+            fetch(`/api/callbacks/${c.callback_id}/now`, { method: "POST" }).then(loadCallbacks);
           row.append(now);
           box.append(row);
         }
@@ -395,7 +483,11 @@
           .catch((e) => ($("sparekeyState").textContent = "Invite failed: " + e.message));
       $("ring").onclick = () =>
         sparekeyAction("/api/calls/outbound", { channel: "sparekey" }, "Ringing the guest's app…")
-          .then((out) => ($("sparekeyState").textContent = "Ringing the guest. Answer on their phone; the case and events update live."))
+          .then(
+            (out) =>
+              ($("sparekeyState").textContent =
+                "Ringing the guest. Answer on their phone; the case and events update live."),
+          )
           .catch((e) => ($("sparekeyState").textContent = "Call failed: " + e.message));
 
       $("go").onclick = () =>

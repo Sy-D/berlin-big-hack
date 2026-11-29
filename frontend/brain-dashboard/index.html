@@ -37,427 +37,326 @@
     <script src="/static/common.js"></script>
     <style>
       :root {
-        --bg: #f4f4f1;
-        --card: #fff;
-        --ink: #121212;
-        --mut: #6b6b6b;
-        --line: #e2e2dc;
-        --brand: #ddf299;
-        --ok: #1f8a5b;
-        --no: #c8372d;
-        --warn: #c98a12;
-        --r: 12px;
+        /* Status colours the page script writes into inline styles and SVG. */
+        --ok: var(--green);
+        --no: var(--red);
+        --warn: var(--amber);
       }
-      * {
-        box-sizing: border-box;
-      }
-      .limits {
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 8px 10px;
-        margin: 8px 0;
-      }
-      .limits summary {
-        cursor: pointer;
+      b,
+      strong {
         font-weight: 600;
       }
-      .limits[open] {
-        max-height: 340px;
-        overflow: auto;
-      }
-      #limitsBadge {
-        font-weight: 600;
-        margin-left: 6px;
-      }
-      .limits .lrow {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px 14px;
-        align-items: end;
-        margin: 6px 0;
-      }
-      .limits .lrow label {
-        display: flex;
-        flex-direction: column;
-        font-size: 12px;
-        color: var(--mut);
-      }
-      .limits .lrow input {
-        width: 110px;
-      }
-      .comp {
-        display: grid;
-        grid-template-columns: auto 1fr auto;
-        gap: 3px 10px;
-        font-size: 12px;
-        margin-top: 6px;
-      }
-      .comp .tag {
-        font-weight: 600;
-        white-space: nowrap;
-      }
-      .comp .ok {
-        color: var(--ok);
-      }
-      .comp .no {
-        color: var(--no);
-      }
-      .comp .by {
-        color: var(--mut);
-        white-space: nowrap;
-      }
-      .dayMeter {
-        height: 6px;
-        border-radius: 3px;
-        background: var(--line);
-        position: relative;
-        margin: 4px 0 2px;
-        max-width: 320px;
-      }
-      .dayMeter i {
-        position: absolute;
-        inset: 0 auto 0 0;
-        border-radius: 3px;
-      }
-      body {
-        margin: 0;
-        font:
-          13px/1.45 Inter,
-          system-ui,
-          sans-serif;
-        background: var(--bg);
-        color: var(--ink);
-      }
-      header {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        padding: 10px 16px;
-        border-bottom: 1px solid var(--line);
-        background: var(--card);
-        flex-wrap: wrap;
-        position: sticky;
-        top: 0;
-        z-index: 5;
-      }
-      header h1 {
-        font-size: 17px;
-        margin: 0;
-      }
-      header h1 span {
-        background: var(--brand);
-        border-radius: 6px;
-        padding: 0 6px;
-      }
-      .pill {
-        border: 1px solid var(--line);
-        border-radius: 999px;
-        padding: 1px 8px;
-        font-size: 11px;
-      }
-      .on {
-        background: #e6f6ee;
-        border-color: #9fd8bd;
-      }
-      .off {
-        background: #fbecec;
-        border-color: #efb8b8;
-      }
-      main {
-        display: grid;
-        gap: 12px;
-        padding: 12px;
-        max-width: 1900px;
-        margin: 0 auto;
-      }
-      .row-main,
-      .row-low {
-        display: grid;
-        grid-template-columns: 440px minmax(0, 1.2fr) minmax(0, 1fr);
-        gap: 12px;
-      }
+
+      /* Layout: the workflow reads top to bottom. 01 scenarios, then 02 run beside 03 branches, then 04 the
+         graph across the full width, then the quieter inspection row. */
       .row-main {
-        height: 760px;
+        display: grid;
+        grid-template-columns: 420px minmax(0, 1fr);
+        grid-template-rows: 720px minmax(800px, auto);
+        gap: var(--sp-4);
+      }
+      /* The map view sets its own canvas height, so the graph card grows with it instead of scrolling inside. */
+      .row-main > .graphcard {
+        grid-column: 1 / -1;
+        overflow: visible;
       }
       .row-low {
-        height: 520px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+        gap: var(--sp-4);
+        align-items: start;
       }
-      .card {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: var(--r);
-        padding: 12px;
+      /* Long lists keep their own scroll, so an empty card stays short and a full one stays in view. */
+      .row-low > .card,
+      #evo {
+        max-height: 640px;
+      }
+      .row-main > .card,
+      .row-low .card {
         overflow: auto;
         min-height: 0;
+      }
+      .section-head {
+        display: grid;
+        gap: var(--sp-1);
+        padding-top: var(--sp-6);
+      }
+      .card > .step {
+        margin-bottom: var(--sp-4);
+      }
+      .key {
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+      }
+      .stack {
+        display: flex;
+        flex-direction: column;
       }
       .col {
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: 16px;
         min-height: 0;
       }
-      h2 {
-        font-size: 13px;
-        margin: 0 0 8px;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: var(--mut);
+      .col > .card {
+        flex-shrink: 0;
+      }
+      .grow {
+        flex: 1 0 auto;
+      }
+      .card h2 {
+        margin: 0 0 var(--sp-3);
       }
       .head {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        gap: 8px;
+        gap: var(--sp-2) var(--sp-3);
         flex-wrap: wrap;
+        margin-bottom: var(--sp-4);
       }
-      textarea,
-      select,
-      button {
-        font: inherit;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        padding: 6px 8px;
-        background: #fff;
-        color: var(--ink);
+      .head h2 {
+        margin: 0;
+      }
+      .head.next {
+        margin-top: var(--sp-6);
+        margin-bottom: var(--sp-3);
+        align-items: baseline;
+      }
+      .row {
+        display: flex;
+        gap: var(--sp-2);
+        flex-wrap: wrap;
+        align-items: center;
+        margin-top: var(--sp-3);
       }
       textarea {
         width: 100%;
-        min-height: 64px;
       }
-      select {
+      input[type="range"] {
         width: 100%;
       }
-      button {
+      details > summary {
         cursor: pointer;
       }
-      button:disabled {
-        opacity: 0.5;
-        cursor: default;
-      }
-      button.primary {
-        background: var(--ink);
-        color: #fff;
-        border-color: var(--ink);
-      }
+
+      /* Segmented control: a grey track, the selected option sits on white. */
       .seg {
-        display: flex;
-        gap: 4px;
+        display: inline-flex;
+        gap: 2px;
+        padding: 2px;
+        border-radius: var(--radius-lg);
+        background: var(--grey-200);
+      }
+      .seg button {
+        min-height: 32px;
+        padding: 0 10px;
+        border-radius: var(--radius-md);
+        background: transparent;
+        font-size: var(--fs-meta);
       }
       .seg button.sel {
-        background: var(--brand);
-        border-color: #b9d36a;
+        background: var(--white);
       }
-      .small {
-        font-size: 11px;
-        color: var(--mut);
-      }
-      /* golden scenario strip */
+
+      /* Scenario cards */
       .gold {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-        gap: 8px;
+        grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+        gap: var(--sp-2);
       }
       .gcard {
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 8px 10px;
-        cursor: pointer;
-        background: #fafaf7;
         display: flex;
         flex-direction: column;
-        gap: 4px;
-        text-align: left;
-      }
-      .gcard:hover {
-        border-color: #b9d36a;
-      }
-      .gcard.sel {
-        background: #f3fadf;
-        border-color: #9fb94d;
-        box-shadow: 0 0 0 2px #ddf299;
-      }
-      .gcard .gid {
-        font-weight: 700;
-      }
-      .gcard .gtitle {
-        font-size: 12px;
-      }
-      .gscore {
-        font-size: 11px;
-        font-weight: 600;
-      }
-      .gscore.ok {
-        color: var(--ok);
-      }
-      .gscore.no {
-        color: var(--no);
-      }
-      /* story list under the graph */
-      .story {
-        list-style: none;
-        margin: 0 0 6px;
-        padding: 0;
-        max-height: 170px;
-        min-height: 90px;
-        flex: none;
-        overflow: auto;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        font-size: 12px;
-      }
-      .story:empty {
-        display: none;
-      }
-      .story li {
-        display: grid;
-        grid-template-columns: 2.6em 1fr;
         gap: 6px;
-        padding: 4px 8px;
-        border-bottom: 1px solid var(--line);
+        padding: var(--sp-3) var(--sp-4);
+        border-radius: var(--radius-xl);
+        background: var(--white);
+        text-align: left;
         cursor: pointer;
+        transition-property: box-shadow, background-color;
+        transition-duration: var(--dur);
+        transition-timing-function: var(--ease-out);
       }
-      .story li:hover {
-        background: #fafaf4;
-      }
-      .story li.turn {
-        display: block;
-        background: #f1f1ea;
-        font-weight: 700;
-        font-size: 11px;
-        color: #555;
-        cursor: default;
-      }
-      .story li.cur {
-        background: #f3fadf;
-        font-weight: 600;
-      }
-      .story li.done {
-        color: #333;
-      }
-      .story li.todo {
-        color: #9a9a92;
-      }
-      .story .n {
-        color: var(--mut);
+      /* Meta line: id, turns and guest in one quiet mono row above the title. */
+      .gcard > span:first-child {
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
         font-variant-numeric: tabular-nums;
       }
-      .legend button.fam {
-        border: 1px solid var(--line);
-        border-radius: 999px;
-        padding: 1px 8px;
-        font-size: 11px;
-        background: #fff;
+      .gcard > span:first-child .small {
+        font-size: inherit;
       }
-      .legend button.fam.off {
-        opacity: 0.4;
-        text-decoration: line-through;
-      }
-      .explain {
-        border-left: 3px solid #9fb94d;
-        padding: 4px 8px;
-        margin: 4px 0;
-        background: #fbfdf4;
-      }
-      .explain ul {
-        margin: 4px 0 0;
-        padding-left: 16px;
-      }
-      /* graph player */
-      .player {
-        display: grid;
-        grid-template-columns: auto auto auto 1fr auto auto;
-        gap: 6px;
-        align-items: center;
-        margin: 4px 0 6px;
-      }
-      .player #pNow {
-        grid-column: 1 / -1;
-        min-height: 2.6em;
-      }
-      .player #pNow b {
-        font-family: ui-monospace, monospace;
-      }
-      .player button,
-      .player select {
-        padding: 4px 8px;
-      }
-      .player input[type="range"] {
-        width: 100%;
-      }
-      /* follow-ups and versions */
-      .fup {
-        display: block;
-        width: 100%;
-        text-align: left;
-        margin: 4px 0;
-        background: #fafaf7;
-      }
-      .fup .good {
-        display: block;
-        font-size: 11px;
-        color: var(--mut);
-      }
-      .fup.sel {
-        border-color: #9fb94d;
-        background: #f3fadf;
-      }
-      #versions table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 11.5px;
-      }
-      #versions td,
-      #versions th {
-        border-bottom: 1px solid var(--line);
-        padding: 3px 5px;
-        text-align: left;
-      }
-      #versions tr.act {
-        background: #f3fadf;
-      }
-      #gvLabel {
+      .gcard .gtitle {
         flex: 1;
-        font: inherit;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        padding: 6px 8px;
+        line-height: 1.4;
+        text-wrap: pretty;
       }
-      /* chat */
+      @media (hover: hover) {
+        .gcard:hover {
+          box-shadow: inset 0 0 0 9999px rgb(18 18 18 / 0.04);
+        }
+      }
+      .gcard.sel {
+        background: var(--lime);
+      }
+      .gcard.sel .small {
+        color: var(--ink);
+      }
+      #mine > .small {
+        grid-column: 1 / -1;
+      }
+      .gcard .gid {
+        color: var(--ink);
+        font-weight: 500;
+      }
+      .gscore {
+        font: 400 var(--fs-label) / 1.5 var(--font-mono);
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        font-variant-numeric: tabular-nums;
+      }
+      .gscore.ok {
+        color: var(--green);
+      }
+      .gscore.no {
+        color: var(--red);
+      }
+      .gcard .del {
+        align-self: flex-end;
+        min-height: 32px;
+        padding: 0 8px;
+        font-size: var(--fs-label);
+        background: var(--grey-100);
+      }
+
+      /* Scenario builder */
+      .builder {
+        margin-top: var(--sp-4);
+        padding-top: var(--sp-4);
+        border-top: 1px solid var(--grey-200);
+      }
+      .builder > summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--sp-2);
+      }
+      .bgrid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+        margin: 12px 0;
+      }
+      .bgrid label,
+      label.blk {
+        display: grid;
+        gap: 4px;
+        font-size: var(--fs-meta);
+        color: var(--grey-600);
+      }
+      label.blk {
+        margin-top: 12px;
+      }
+      .bgrid input,
+      .bgrid select,
+      label.blk textarea,
+      .composer textarea,
+      #gvLabel {
+        width: 100%;
+        font-size: var(--fs-body);
+        color: var(--ink);
+      }
+      .bturn {
+        display: grid;
+        grid-template-columns: 28px minmax(0, 1fr) auto;
+        gap: 8px;
+        align-items: start;
+        margin: 8px 0;
+        padding: 12px;
+        border-radius: var(--radius-xl);
+        background: var(--white);
+        --field: var(--grey-100);
+      }
+      .bturn .n {
+        color: var(--grey-600);
+        font: 400 var(--fs-meta) / 40px var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+      .bturn .f {
+        display: grid;
+        gap: 8px;
+      }
+      .bturn .f > * {
+        width: 100%;
+        font-size: var(--fs-body);
+      }
+      .bturn button {
+        min-height: 32px;
+        padding: 0 10px;
+        font-size: var(--fs-meta);
+      }
+
+      /* Chat */
       .chatcard {
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: var(--sp-3);
+      }
+      .chatcard > .step {
+        margin-bottom: 0;
       }
       .chat-head {
         display: flex;
-        gap: 10px;
+        gap: 12px;
         align-items: center;
       }
       .chat-head .who {
         flex: 1;
         min-width: 0;
       }
+      .chat-head #cName {
+        font-weight: 500;
+      }
+      #runBtn {
+        flex: none;
+      }
+      /* An empty chat says what fills it. */
+      .chat:empty::before {
+        content: "The conversation plays here once you run a scenario.";
+        margin: auto;
+        max-width: 28ch;
+        color: var(--grey-600);
+        text-align: center;
+        text-wrap: balance;
+      }
       .avatar {
+        display: grid;
+        place-items: center;
+        flex: none;
         width: 36px;
         height: 36px;
         border-radius: 50%;
-        background: var(--brand);
-        display: grid;
-        place-items: center;
-        font-weight: 700;
-        flex: none;
+        background: var(--white);
+        font: 400 16px/1 var(--font-display);
+      }
+      .fresh {
+        display: flex;
+        gap: 8px;
+        align-items: center;
       }
       .chat {
         flex: 1;
-        min-height: 260px;
-        overflow: auto;
-        background: #f6f6f1;
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        padding: 12px 10px;
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: var(--sp-2);
+        min-height: 220px;
+        overflow: auto;
+        padding: 12px;
+        border-radius: var(--radius-xl);
+        background: var(--white);
       }
       .msg {
         display: flex;
@@ -473,97 +372,118 @@
         align-items: flex-end;
       }
       .msg .bubble {
-        padding: 8px 11px;
+        padding: 8px 12px;
         border-radius: 16px;
         white-space: pre-wrap;
-        font-size: 13px;
+        font-size: var(--fs-body);
         line-height: 1.45;
       }
       .msg.guest .bubble {
-        background: #fff;
-        border: 1px solid var(--line);
+        background: var(--grey-100);
         border-bottom-left-radius: 4px;
       }
       .msg.brain .bubble {
-        background: #24301a;
-        color: #f2f7e3;
+        background: var(--ink);
+        color: var(--white);
         border-bottom-right-radius: 4px;
       }
       .msg.op .bubble {
-        background: #e5ecfb;
+        background: var(--blue-soft);
         border-bottom-right-radius: 4px;
       }
       .msg.ops {
         align-self: center;
-        max-width: 94%;
         align-items: center;
+        max-width: 94%;
       }
       .msg.ops .bubble {
-        background: #fbf0d6;
-        border: 1px solid #ecd59b;
-        border-radius: 10px;
-        font-size: 12px;
+        background: var(--amber-soft);
+        border-radius: var(--radius-lg);
+        font-size: var(--fs-body);
       }
       .msg .meta {
-        font-size: 10.5px;
-        color: var(--mut);
-        margin-top: 3px;
         display: flex;
-        gap: 5px;
         flex-wrap: wrap;
         align-items: center;
+        gap: 4px;
+        margin-top: 4px;
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
+        font-variant-numeric: tabular-nums;
       }
       .msg.sys {
         align-self: center;
         max-width: 96%;
-        font-size: 11px;
-        color: #4d4d47;
-        background: #e9e9e2;
-        border-radius: 999px;
-        padding: 2px 10px;
+        padding: 3px 10px;
+        border-radius: var(--radius-md);
+        background: var(--grey-100);
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1.5 var(--font-mono);
         text-align: center;
       }
       .msg.sys.warn {
-        background: #fbe5e2;
-        color: #9b2c22;
+        background: var(--red-soft);
+        color: var(--red);
       }
       .msg.sys.divider {
-        background: none;
-        border-top: 1px solid var(--line);
-        border-radius: 0;
         align-self: stretch;
         max-width: 100%;
-        padding-top: 6px;
+        margin-top: 4px;
+        padding: 8px 0 0;
+        border-top: 1px solid var(--grey-200);
+        border-radius: 0;
+        background: none;
+        text-transform: uppercase;
+      }
+      .msg.sys.photo {
+        background: none;
+        padding: 0;
+        font: inherit;
+        color: var(--ink);
       }
       .msg.brief,
       .msg.check {
         align-self: stretch;
         max-width: 100%;
-        background: #fff;
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 8px 10px;
-        font-size: 12px;
+        padding: 10px 12px;
+        border-radius: var(--radius-lg);
+        background: var(--grey-100);
+        font-size: var(--fs-body);
       }
-      .msg.brief {
-        border-style: dashed;
+      .msg.brief ul,
+      .explain ul {
+        margin: 4px 0 0;
+        padding-left: 16px;
       }
       .badge {
-        font-size: 10px;
-        border: 1px solid var(--line);
-        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        min-height: 18px;
         padding: 0 6px;
-        color: var(--mut);
+        border-radius: var(--radius-md);
+        background: var(--grey-100);
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1 var(--font-mono);
+        text-transform: uppercase;
         text-decoration: none;
-        background: #fff;
+        white-space: nowrap;
       }
       .badge.ok {
-        color: var(--ok);
-        border-color: #9fd8bd;
+        background: var(--green-soft);
+        color: var(--green);
       }
       .badge.no {
-        color: var(--no);
-        border-color: #efb8b8;
+        background: var(--red-soft);
+        color: var(--red);
+      }
+      a.badge {
+        transition: box-shadow var(--dur) var(--ease-out);
+      }
+      @media (hover: hover) {
+        a.badge:hover {
+          color: var(--ink);
+          box-shadow: var(--hover-overlay);
+        }
       }
       .dots {
         display: inline-flex;
@@ -575,7 +495,7 @@
         width: 6px;
         height: 6px;
         border-radius: 50%;
-        background: #cfe08e;
+        background: var(--grey-400);
         animation: blink 1.2s infinite ease-in-out;
       }
       .dots i:nth-child(2) {
@@ -604,325 +524,635 @@
         gap: 6px;
         flex-wrap: wrap;
       }
+      .suggest:empty {
+        display: none;
+      }
       .chip-s {
-        font-size: 11.5px;
-        border-radius: 999px;
-        padding: 3px 10px;
-        background: #f3fadf;
-        border: 1px solid #cfe08e;
+        min-height: 32px;
+        padding: 6px 12px;
+        border-radius: var(--radius-lg);
+        background: var(--white);
+        font: 400 var(--fs-body) / 1.4 var(--font-sans);
+        text-transform: none;
         text-align: left;
+        white-space: normal;
       }
       .composer {
         display: grid;
         grid-template-columns: auto 1fr auto;
-        gap: 6px;
+        gap: 8px;
         align-items: end;
       }
       .composer textarea {
-        min-height: 42px;
-        resize: vertical;
+        min-height: 40px;
       }
-      /* builder and scenario strips */
-      .gcard .del {
-        align-self: flex-end;
-        font-size: 11px;
-        padding: 1px 6px;
-      }
-      .builder {
-        margin-top: 10px;
-        border-top: 1px solid var(--line);
-        padding-top: 8px;
-      }
-      .builder summary {
-        cursor: pointer;
-      }
-      .bgrid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        gap: 8px;
-        margin: 8px 0;
-      }
-      .bgrid label,
-      label.blk {
-        display: grid;
-        gap: 3px;
-        font-size: 12px;
-        color: var(--mut);
-      }
-      .bgrid input {
-        font: inherit;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        padding: 6px 8px;
-      }
-      .bturn {
-        display: grid;
-        grid-template-columns: 28px 1fr auto;
-        gap: 8px;
-        align-items: start;
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 8px;
-        margin: 6px 0;
-        background: #fafaf7;
-      }
-      .bturn .n {
-        font-weight: 700;
-        color: var(--mut);
-      }
-      .bturn .f {
-        display: grid;
-        gap: 6px;
-      }
-      /* run panel */
-      .turn {
-        display: grid;
-        grid-template-columns: 20px 1fr;
-        gap: 6px;
-        padding: 5px 0;
-        border-bottom: 1px solid var(--line);
-        font-size: 12px;
-      }
-      .dot {
-        width: 12px;
-        height: 12px;
-        border-radius: 50%;
-        background: #ddd;
-        margin-top: 3px;
-      }
-      .dot.run {
-        background: var(--warn);
-      }
-      .dot.done {
-        background: var(--ok);
-      }
-      .dot.err {
-        background: var(--no);
+      .composer .seg {
+        align-self: end;
       }
       .photoRow {
         display: flex;
+        flex-wrap: wrap;
         gap: 8px;
         align-items: center;
-        margin: 4px 0;
+      }
+      .photoRow label {
+        display: flex;
         flex-wrap: wrap;
+        gap: 4px 8px;
+        align-items: center;
+      }
+      #photo::file-selector-button {
+        min-height: 32px;
+        margin-right: 8px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: var(--radius-lg);
+        background: var(--grey-200);
+        color: var(--ink);
+        font: 400 var(--fs-meta) / 1 var(--font-mono);
+        text-transform: uppercase;
+        cursor: pointer;
       }
       .photoRow img,
       .seen img {
         max-width: 120px;
         max-height: 90px;
-        border-radius: 6px;
-        border: 1px solid var(--line);
+        border-radius: var(--radius-md);
+        outline: 1px solid rgb(0 0 0 / 0.1);
+        outline-offset: -1px;
         object-fit: cover;
       }
       .seen {
         display: grid;
         grid-template-columns: auto 1fr;
         gap: 8px;
-        background: #f5f8ff;
-        border: 1px solid #d6e1fb;
-        border-radius: 8px;
-        padding: 8px;
-        font-size: 12px;
         margin: 4px 0;
-      }
-      .msg.photo .seen {
+        padding: 10px 12px;
+        border-radius: var(--radius-lg);
+        background: var(--blue-soft);
+        font-size: var(--fs-body);
         text-align: left;
       }
       .seen .warn {
-        color: #b3261e;
-        font-weight: 600;
+        color: var(--red);
       }
-      .reply {
-        white-space: pre-wrap;
-        background: #fafaf7;
-        border-radius: 8px;
-        padding: 8px;
-        font-size: 12px;
+      .best,
+      .explain {
         margin: 4px 0;
-      }
-      .best {
-        border-left: 3px solid #9fb94d;
-        padding: 4px 8px;
-        font-size: 12px;
-        background: #fbfdf4;
+        padding: 8px 10px;
+        border-radius: var(--radius-md);
+        background: var(--white);
+        font-size: var(--fs-body);
       }
       .checks {
         list-style: none;
-        padding: 0;
         margin: 4px 0;
-        font-size: 12px;
+        padding: 0;
+        font-size: var(--fs-body);
       }
       .checks li {
         padding: 1px 0;
       }
       .ok {
-        color: var(--ok);
+        color: var(--green);
       }
       .no {
-        color: var(--no);
+        color: var(--red);
       }
-      /* decision branches */
+
+      /* Decision branches */
+      .sum {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-bottom: 12px;
+      }
+      .sum span {
+        display: inline-flex;
+        align-items: center;
+        min-height: 22px;
+        padding: 0 8px;
+        border-radius: var(--radius-md);
+        background: var(--white);
+        font: 400 var(--fs-label) / 1 var(--font-mono);
+        text-transform: uppercase;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .sum span b {
+        font-weight: 500;
+      }
       #branches svg {
+        display: block;
         width: 100%;
         height: auto;
-        display: block;
       }
       #branches .node {
         cursor: pointer;
       }
       #branches text {
-        font-family: inherit;
+        font-family: var(--font-sans);
       }
-      .sum {
+      /* The script asks for 700; Inter ships up to 600 here. */
+      #branches text[font-weight="700"] {
+        font-weight: 600;
+      }
+
+      /* Knowledge graph */
+      .legend {
         display: flex;
         flex-wrap: wrap;
-        gap: 6px;
+        gap: 4px 8px;
+        align-items: center;
+        margin-bottom: 8px;
+        font-size: var(--fs-meta);
+      }
+      .legend:empty {
+        display: none;
+      }
+      .legend i {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        margin-right: 4px;
+        border-radius: 50%;
+        vertical-align: 0;
+      }
+      .legend button.fam {
+        min-height: 28px;
+        gap: 0;
+        padding: 0 8px;
+        border-radius: var(--radius-md);
+        background: var(--white);
+        font-size: var(--fs-label);
+        font-variant-numeric: tabular-nums;
+      }
+      .legend button.fam.off {
+        opacity: 0.4;
+        text-decoration: line-through;
+      }
+      .player {
+        display: grid;
+        grid-template-columns: auto auto auto 1fr auto auto;
+        gap: 8px;
+        align-items: center;
         margin-bottom: 8px;
       }
-      .sum span {
-        border: 1px solid var(--line);
-        border-radius: 999px;
-        padding: 1px 8px;
-        font-size: 11px;
-        background: #fafaf7;
+      .player button,
+      .player select {
+        min-height: 32px;
+        padding: 0 10px;
+        font-size: var(--fs-meta);
       }
-      /* graph */
+      .player select {
+        padding-right: 4px;
+      }
+      .player #pNow {
+        grid-column: 1 / -1;
+        min-height: 2.6em;
+      }
+      .player #pNow b {
+        font: 500 var(--fs-meta) / 1.5 var(--font-mono);
+      }
+      .story {
+        flex: none;
+        list-style: none;
+        min-height: 90px;
+        max-height: 170px;
+        margin: 0 0 8px;
+        padding: 0;
+        overflow: auto;
+        border-radius: var(--radius-xl);
+        background: var(--white);
+        font-size: var(--fs-meta);
+      }
+      .story:empty {
+        display: none;
+      }
+      .story li {
+        display: grid;
+        grid-template-columns: 2.6em 1fr;
+        gap: 6px;
+        padding: 5px 12px;
+        border-top: 1px solid var(--grey-200);
+        cursor: pointer;
+        transition: background-color var(--dur) var(--ease-out);
+      }
+      .story li:first-child {
+        border-top: 0;
+      }
+      @media (hover: hover) {
+        .story li:hover {
+          background: var(--grey-100);
+        }
+      }
+      .story li.turn {
+        display: block;
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1.5 var(--font-mono);
+        text-transform: uppercase;
+        cursor: default;
+      }
+      .story li.turn:hover {
+        background: none;
+      }
+      .story li.cur,
+      .story li.cur:hover {
+        background: var(--lime);
+      }
+      .story li.done {
+        color: var(--ink);
+      }
+      .story li.todo {
+        color: var(--grey-600);
+      }
+      .story .n {
+        color: var(--grey-600);
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
       #cy,
       #g3dbox {
-        width: 100%;
         flex: 1;
-        min-height: 360px;
+        width: 100%;
+        min-height: 340px;
+        border-radius: var(--radius-xl);
       }
+      #cy {
+        background: var(--white);
+      }
+      /* The 3D view sizes its canvas to the card width minus 24px: give the box that same width. */
       #g3dbox {
         position: relative;
-        border-radius: 6px;
         overflow: hidden;
+        width: calc(100% + 2 * var(--card-pad) - 24px);
+        margin-inline: calc((24px - 2 * var(--card-pad)) / 2);
       }
       #g3dbox > * {
         position: absolute;
         inset: 0;
       }
-      .legend {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        font-size: 11px;
-        margin-bottom: 4px;
+      #gsel {
+        margin-top: 8px;
       }
-      .legend i {
-        display: inline-block;
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        margin-right: 3px;
-        vertical-align: -1px;
+
+      /* Cases, route of events, evolution, versions */
+      #cases [data-case] {
+        transition: background-color var(--dur) var(--ease-out);
       }
-      /* events */
+      @media (hover: hover) {
+        #cases [data-case]:hover {
+          background: rgb(18 18 18 / 0.04);
+        }
+      }
+      #cases b,
+      #versions td b {
+        font: 500 var(--fs-meta) / 1.5 var(--font-mono);
+      }
       #route {
         display: flex;
         flex-wrap: wrap;
         gap: 4px;
         align-items: center;
-        margin-bottom: 8px;
+        margin-bottom: 12px;
       }
+      /* Actor chips: grey, with the actor's lane colour as a dot (set as --c by the script). */
       .chip {
-        border-radius: 999px;
-        padding: 1px 8px;
-        font-size: 11px;
-        color: #fff;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 22px;
+        padding: 0 8px;
+        border-radius: var(--radius-md);
+        background: var(--white);
+        color: var(--ink);
+        font: 400 var(--fs-label) / 1 var(--font-mono);
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
         white-space: nowrap;
       }
+      .chip::before {
+        content: "";
+        flex: none;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--c, var(--grey-400));
+      }
+      .hint-ev {
+        margin-top: var(--sp-1);
+      }
+      .card:has(#events:not(:empty)) .hint-ev {
+        display: none;
+      }
+      .case-row {
+        padding: var(--sp-2);
+        border-radius: var(--radius-lg);
+        color: var(--ink);
+        font-size: var(--fs-body);
+        cursor: pointer;
+      }
+      .case-row + .case-row {
+        margin-top: 2px;
+      }
       .arrow {
-        color: var(--mut);
+        color: var(--grey-400);
       }
       .ev {
         display: grid;
-        grid-template-columns: 38px 150px 1fr;
-        gap: 6px;
-        padding: 5px 4px;
-        border-bottom: 1px solid var(--line);
-        cursor: pointer;
+        grid-template-columns: 40px 150px 1fr;
+        gap: 8px;
         align-items: start;
+        padding: 8px 6px;
+        border-top: 1px solid var(--grey-200);
+        cursor: pointer;
+        transition: background-color var(--dur) var(--ease-out);
       }
-      .ev:hover,
-      .ev.sel {
-        background: #f7fbe9;
+      @media (hover: hover) {
+        .ev:hover {
+          background: rgb(18 18 18 / 0.04);
+        }
+      }
+      .ev.sel,
+      .ev.sel:hover {
+        background: var(--lime);
       }
       .ev .seq {
-        color: var(--mut);
-        font-size: 11px;
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 22px var(--font-mono);
+        font-variant-numeric: tabular-nums;
       }
       .ev .type {
-        font-family: ui-monospace, monospace;
-        font-size: 11px;
+        margin-top: 4px;
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1.4 var(--font-mono);
+        overflow-wrap: anywhere;
       }
+      #versions,
+      #evo {
+        overflow-x: auto;
+      }
+      #versions table,
       #evo table {
         width: 100%;
         border-collapse: collapse;
-        font-size: 11.5px;
+        font-size: var(--fs-meta);
+        color: var(--ink);
       }
-      #evo td,
+      #versions th,
       #evo th {
-        border-bottom: 1px solid var(--line);
-        padding: 3px 5px;
+        padding: 6px 8px 6px 0;
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1.3 var(--font-mono);
+        text-align: left;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+      #versions td,
+      #evo td {
+        padding: 6px 8px 6px 0;
+        border-top: 1px solid var(--grey-200);
         text-align: left;
         vertical-align: top;
       }
-      #evo tr.cur {
-        background: #f7fbe9;
+      #versions td:nth-child(n + 3):nth-child(-n + 5),
+      #versions td .mut,
+      #evo td:first-child,
+      #evo td:last-child {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
       }
-      input[type="range"] {
-        width: 100%;
+      #versions td .mut {
+        font-size: var(--fs-label);
       }
-      .row {
-        display: flex;
-        gap: 6px;
-        flex-wrap: wrap;
-        margin-top: 6px;
+      #versions tr.act td,
+      #evo tr.cur td {
+        background: var(--white);
       }
+      #versions button {
+        min-height: 28px;
+        padding: 4px 8px;
+        font-size: var(--fs-label);
+        line-height: 1.2;
+        white-space: normal;
+      }
+      #versions tr.act button {
+        background: var(--grey-100);
+      }
+      #evo input[type="range"] {
+        margin: 4px 0 8px;
+      }
+      #scrubv {
+        margin-bottom: 12px;
+        font-size: var(--fs-body);
+      }
+      #gvLabel {
+        flex: 1;
+        min-width: 160px;
+      }
+
       @media (max-width: 1250px) {
         .row-main,
         .row-low {
-          grid-template-columns: 1fr;
-          height: auto;
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: none;
         }
-        .row-main > *,
-        .row-low > * {
-          min-height: 420px;
+        .row-main > .chatcard {
+          min-height: 560px;
         }
+        .row-main > .graphcard {
+          min-height: 620px;
+        }
+      }
+      /* Phones: the twelve scenarios scroll sideways, so step 02 is one swipe away instead of two screens. */
+      @media (max-width: 640px) {
+        #gold {
+          grid-template-columns: none;
+          grid-auto-flow: column;
+          grid-auto-columns: 78%;
+          margin: 0 calc(-1 * var(--card-pad));
+          padding: 0 var(--card-pad) 4px;
+          overflow-x: auto;
+          scroll-snap-type: x mandatory;
+          scroll-padding: 0 var(--card-pad);
+        }
+        #gold .gcard {
+          scroll-snap-align: start;
+        }
+        .row-main > .graphcard {
+          min-height: 560px;
+        }
+      }
+      @media (max-width: 560px) {
+        .composer {
+          grid-template-columns: 1fr auto;
+        }
+        .composer .seg {
+          grid-column: 1 / -1;
+          justify-self: start;
+        }
+        .player {
+          grid-template-columns: auto auto auto 1fr;
+        }
+        .ev {
+          grid-template-columns: 32px minmax(0, 1fr);
+        }
+        .ev > :last-child {
+          grid-column: 2;
+        }
+      }
+      /* The page sets 12-14px text in some fields; keep 16px on touch so iOS Safari does not zoom. */
+      @media (pointer: coarse) {
+        .bgrid input,
+        .bgrid select,
+        label.blk textarea,
+        .composer textarea,
+        #gvLabel,
+        .bturn .f > *,
+        .player select,
+        .limits .lrow input {
+          font-size: 16px;
+        }
+        .seg button,
+        .player button,
+        .player select,
+        .legend button.fam,
+        .bturn button,
+        #versions button {
+          min-height: var(--btn-h);
+        }
+      }
+      .limits {
+        background: var(--surf-2);
+        border-radius: var(--r-sm);
+        padding: 10px 12px;
+        margin: 8px 0;
+      }
+      .limits summary {
+        cursor: pointer;
+        font-weight: 600;
+        font-size: var(--t-sm);
+      }
+      .limits[open] {
+        max-height: 360px;
+        overflow: auto;
+      }
+      #limitsBadge {
+        font-weight: 600;
+        margin-left: 6px;
+      }
+      .limits .lrow {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        align-items: end;
+        margin: 8px 0;
+      }
+      .limits .lrow label {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: var(--t-xs);
+        color: var(--mut);
+      }
+      .limits .lrow input {
+        width: 116px;
+      }
+      .comp {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 4px 10px;
+        font-size: var(--t-xs);
+        margin-top: 8px;
+      }
+      .comp .tag {
+        font-family: var(--font-mono);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .comp .ok {
+        color: var(--ok);
+      }
+      .comp .no {
+        color: var(--no);
+      }
+      .comp .by {
+        color: var(--mut);
+        white-space: nowrap;
+      }
+      .dayMeter {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--line);
+        position: relative;
+        margin: 4px 0 2px;
+        max-width: 320px;
+      }
+      .dayMeter i {
+        position: absolute;
+        inset: 0 auto 0 0;
+        border-radius: 3px;
       }
     </style>
   </head>
   <body>
-    <header>
-      <h1><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" style="margin-right: 6px; vertical-align: -5px" /><span>SpareKey</span> case brain</h1>
-      <span id="nav"></span>
-      <span id="status"></span>
-      <a class="pill" href="http://localhost:6006" target="_blank" rel="noopener"
-        >Traces (Phoenix) ↗</a
+    <header class="bar">
+      <a class="brand" href="/"
+        ><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" /><span
+          >SpareKey</span
+        ></a
       >
-      <a class="pill" href="http://localhost:7474" target="_blank" rel="noopener"
-        >Neo4j browser ↗</a
-      >
+      <nav class="navs" id="nav" aria-label="Pages"></nav>
+      <div class="bar-end">
+        <details class="sysmenu">
+          <summary>
+            <span class="dot" id="statusDot"></span><span class="sr-only">System status: </span
+            ><span id="statusSum">System</span>
+          </summary>
+          <div class="sysmenu-pop">
+            <span class="label">System status</span>
+            <ul class="sys-list" id="status"></ul>
+            <div class="sysmenu-links">
+              <a class="ext" href="http://localhost:6006" target="_blank" rel="noopener"
+                >Traces (Phoenix) ↗</a
+              >
+              <a class="ext" href="http://localhost:7474" target="_blank" rel="noopener"
+                >Neo4j browser ↗</a
+              >
+            </div>
+          </div>
+        </details>
+      </div>
     </header>
-    <main>
-      <section class="card scen">
+    <main class="page">
+      <div class="page-head">
+        <h1>Case brain</h1>
+        <p class="lead">
+          Pick a scenario and run it. Then read each decision, what backs it, and how the knowledge
+          graph grew.
+        </p>
+      </div>
+      <section class="card scen" aria-labelledby="stepPick">
         <div class="head">
-          <h2>Golden scenarios</h2>
+          <div class="step">
+            <span class="step-n">01</span>
+            <h2 id="stepPick">Pick a scenario</h2>
+          </div>
           <span class="small"
-            >The reference set the brain is scored on (docs/GOLDEN.md). Pick one to play it in the
-            chat and check the result.</span
+            >Golden scenarios are the reference set the brain is scored on (docs/GOLDEN.md).</span
           >
         </div>
         <div class="gold" id="gold"></div>
-        <div class="head" style="margin-top: 10px">
-          <h2>Your scenarios</h2>
-          <span class="small">Written here, saved on the server, not scored by the eval.</span>
+        <div class="head next">
+          <h3>Your scenarios</h3>
+          <span class="small"
+            >Written here and saved on the server. The eval does not score them.</span
+          >
         </div>
         <div class="gold" id="mine"></div>
         <details class="builder" id="builder">
           <summary>
-            <b>New scenario</b> <span class="small">write a new interaction, run it, save it</span>
+            <b>New scenario</b> <span class="small">Write a new interaction, run it, save it.</span>
           </summary>
           <div class="bgrid">
             <label for="bTitle"
@@ -958,7 +1188,11 @@
       </section>
 
       <div class="row-main">
-        <section class="card chatcard" id="runCard">
+        <section class="card chatcard" id="runCard" aria-labelledby="stepRun">
+          <div class="step">
+            <span class="step-n">02</span>
+            <h2 id="stepRun">Run it</h2>
+          </div>
           <div class="chat-head">
             <div class="avatar" id="cAvatar" aria-hidden="true">SK</div>
             <div class="who">
@@ -967,7 +1201,7 @@
             </div>
             <button class="primary" id="runBtn" disabled>Run scenario</button>
           </div>
-          <label class="small"
+          <label class="small fresh"
             ><input type="checkbox" id="fresh" /> run on a fresh graph version (no earlier cases or
             memory)</label
           >
@@ -984,11 +1218,11 @@
               placeholder="Write as the guest…"
               aria-label="Message"
             ></textarea>
-            <button id="send" class="primary" disabled>Send</button>
+            <button id="send" disabled>Send</button>
           </div>
           <div class="photoRow" id="photoRow">
             <label class="small"
-              >Attach a photo of the damage (guest only)
+              >Photo of the damage (guest only)
               <input type="file" id="photo" accept="image/*" capture="environment"
             /></label>
             <span id="photoPrev"></span>
@@ -997,8 +1231,8 @@
           <details class="limits" id="limits">
             <summary>Budget and limits<span id="limitsBadge" class="small"></span></summary>
             <div class="small">
-              The agent must stay inside these. Money limits are enforced in code: a step that does not fit
-              goes to a person. Changes apply to the next message.
+              The agent must stay inside these. Money limits are enforced in code: a step that does
+              not fit goes to a person. Changes apply to the next message.
             </div>
             <div class="lrow">
               <label for="askBudget"
@@ -1011,9 +1245,15 @@
                   placeholder="by priority"
               /></label>
               <label for="lDaily"
-                >Daily repair budget, EUR (0 = none)<input id="lDaily" type="number" min="0" step="50"
+                >Daily repair budget, EUR (0 = none)<input
+                  id="lDaily"
+                  type="number"
+                  min="0"
+                  step="50"
               /></label>
-              <label for="lJobs">Live jobs per ticket<input id="lJobs" type="number" min="1" max="20" /></label>
+              <label for="lJobs"
+                >Live jobs per ticket<input id="lJobs" type="number" min="1" max="20"
+              /></label>
               <label for="lComp"
                 >Compensation per ticket, EUR<input id="lComp" type="number" min="0" step="5"
               /></label>
@@ -1035,24 +1275,35 @@
           </div>
         </section>
 
-        <section class="card" style="display: flex; flex-direction: column">
+        <section class="card stack" aria-labelledby="stepBranches">
           <div class="head">
-            <h2>Decision branches</h2>
-            <span class="small"
-              >✔ reference found in the knowledge graph · ! found but outdated · ✖ missing or
-              pruned</span
+            <div class="step">
+              <span class="step-n">03</span>
+              <h2 id="stepBranches">Decision branches</h2>
+            </div>
+            <span class="key"
+              >✔ found in the graph · ! found but outdated · ✖ missing or pruned</span
             >
           </div>
           <div class="sum" id="bsum"></div>
           <div id="branches" class="small">
-            Run a scenario or pick a case to see each decision and what backs it.
+            <div class="empty">
+              <b>No decisions yet</b>
+              <span
+                >Run a scenario or pick a case. Each decision shows up here with the facts,
+                precedents and checks that back it.</span
+              >
+            </div>
           </div>
           <div id="bsel" class="small"></div>
         </section>
 
-        <section class="card" style="display: flex; flex-direction: column">
+        <section class="card stack graphcard" aria-labelledby="stepGraph">
           <div class="head">
-            <h2>Knowledge graph</h2>
+            <div class="step">
+              <span class="step-n">04</span>
+              <h2 id="stepGraph">Knowledge graph</h2>
+            </div>
             <div class="seg">
               <button
                 id="gMapBtn"
@@ -1068,7 +1319,7 @@
           <div class="legend" id="legend"></div>
           <div class="player" id="player" aria-label="Graph player">
             <button id="pFirst" title="Back to the start" aria-label="Back to the start">⏮</button>
-            <button id="pPlay" class="primary" title="Play the case through time">▶ Play</button>
+            <button id="pPlay" title="Play the case through time">▶ Play</button>
             <button id="pNext" title="Next event" aria-label="Next event">⏭</button>
             <input
               type="range"
@@ -1097,20 +1348,40 @@
         </section>
       </div>
 
+      <div class="section-head">
+        <h2>Inspect the run</h2>
+        <p class="small">
+          The cases, every event in order, and how each decision and the graph changed.
+        </p>
+      </div>
       <div class="row-low">
         <section class="card">
           <h2>Cases</h2>
-          <div id="cases" class="small">No cases yet.</div>
+          <div id="cases" class="small">
+            <div class="empty">
+              <b>No cases yet</b><span>Each guest problem a run handles opens a case here.</span>
+            </div>
+          </div>
         </section>
         <section class="card">
           <h2>Route of events</h2>
           <div id="route"></div>
           <div id="events"></div>
+          <div class="empty hint-ev">
+            <b>No events yet</b>
+            <span
+              >Run a scenario or pick a case. Every step the brain took shows here; click one to
+              highlight it in the graph.</span
+            >
+          </div>
         </section>
         <div class="col">
-          <section class="card" style="flex: 1" id="evo">
+          <section class="card grow" id="evo">
             <h2>Decision evolution</h2>
-            <div class="small">Run a scenario to open a case.</div>
+            <div class="empty">
+              <b>No case open</b
+              ><span>Run a scenario to see how the case changed, event by event.</span>
+            </div>
           </section>
           <section class="card">
             <div class="head">
@@ -1176,7 +1447,11 @@
       };
 
       // ---------------- budget and limits (guardrails `spend`, GET /api/guardrails/compliance) ----------------
-      const ENFORCED = { code: "enforced in code", fallback: "falls back to rules", target: "target, measured" };
+      const ENFORCED = {
+        code: "enforced in code",
+        fallback: "falls back to rules",
+        target: "target, measured",
+      };
       async function loadLimits() {
         const g = await api("/api/guardrails");
         $("lDaily").value = g.spend.daily_repair_budget_eur;
@@ -1196,7 +1471,9 @@
           const share = Math.min(100, (day.measured / day.limit) * 100);
           $("dayLine").innerHTML = `<b>Repairs booked today:</b> ${esc(day.detail)}
             <div class="dayMeter" role="img" aria-label="${Math.round(share)} % of the daily repair budget"><i style="width:${share}%;background:${day.ok ? "var(--ok)" : "var(--no)"}"></i></div>`;
-        } else $("dayLine").innerHTML = day ? `<b>Repairs booked today:</b> ${esc(day.detail)}` : "";
+        } else {
+          $("dayLine").innerHTML = day ? `<b>Repairs booked today:</b> ${esc(day.detail)}` : "";
+        }
         $("comp").innerHTML = rep.rows
           .map(
             (r) =>
@@ -1233,12 +1510,22 @@
       };
 
       // ---------------- status ----------------
+      let graphOnline = null;
       async function status() {
-        const s = await api("/api/status");
-        $("status").innerHTML = [
+        const s = await api("/api/status").catch(() => null);
+        if (!s) {
+          graphOnline = false;
+          $("statusDot").className = "dot down";
+          $("statusSum").textContent = "Status unavailable";
+          return;
+        }
+        graphOnline = Boolean(s.graph);
+        const items = [
           ["LLM " + (s.llm ? s.model : "off (fallback)"), s.llm],
           [
-            "reasoning: " + (s.reasoning?.label || "?") + (s.reasoning?.jev_fast_triage ? " · Jev fast triage" : ""),
+            "reasoning: " +
+              (s.reasoning?.label || "?") +
+              (s.reasoning?.jev_fast_triage ? " · Jev fast triage" : ""),
             s.llm,
           ],
           ["graph", s.graph],
@@ -1246,9 +1533,17 @@
           ["Tavily", s.tavily],
           ["Phoenix", s.phoenix],
           ["graph version " + (s.graph_version || "?"), true],
-        ]
-          .map(([t, on]) => `<span class="pill ${on ? "on" : "off"}">${esc(t)}</span>`)
-          .join(" ");
+        ];
+        // Services that are off by configuration are grey, not red: red is kept for a status that cannot be read.
+        const on = items.filter(([, x]) => x).length;
+        $("status").innerHTML = items
+          .map(
+            ([t, x]) =>
+              `<li><span class="dot ${x ? "on" : ""}"></span><span>${esc(t)}</span><span class="state">${x ? "on" : "off"}</span></li>`,
+          )
+          .join("");
+        $("statusDot").className = `dot ${on === items.length ? "on" : s.llm ? "part" : ""}`;
+        $("statusSum").textContent = `${s.llm ? "" : "Offline · "}${on} of ${items.length} on`;
       }
 
       // ---------------- scenarios: golden (scored) and custom (written here) ----------------
@@ -1648,7 +1943,10 @@
           );
         chat.typing("SpareKey is working…");
         try {
-          const photo = role === "guest" && $("photo").files[0] ? await photoPayload($("photo").files[0]) : null;
+          const photo =
+            role === "guest" && $("photo").files[0]
+              ? await photoPayload($("photo").files[0])
+              : null;
           if (photo) chat.typing("SpareKey is reading the photo and the message…");
           const askBudget = $("askBudget").value === "" ? null : Number($("askBudget").value);
           const res = await post("/api/ask", {
@@ -1704,11 +2002,16 @@
         if (!ph) return "";
         const img = `<img src="/api/photos/${esc(ph.photo_id)}" alt="Photo sent by the guest" />`;
         const f = ph.finding;
-        if (!f) return `<div class="seen">${img}<div>Photo stored. No model read it, so a person has to look at it.</div></div>`;
-        const dmg = (f.damage || []).map((d) => `${esc(d.item)} (${esc(d.kind)}, ${esc(d.severity)})`).join("; ");
+        if (!f)
+          return `<div class="seen">${img}<div>Photo stored. No model read it, so a person has to look at it.</div></div>`;
+        const dmg = (f.damage || [])
+          .map((d) => `${esc(d.item)} (${esc(d.kind)}, ${esc(d.severity)})`)
+          .join("; ");
         const rel = ph.related || {};
         const links = [
-          ...(rel.knowledge || []).map((k) => `knowledge '${esc(k.title)}'${k.stale ? " (outdated)" : ""}`),
+          ...(rel.knowledge || []).map(
+            (k) => `knowledge '${esc(k.title)}'${k.stale ? " (outdated)" : ""}`,
+          ),
           ...(rel.jobs || []).map((j) => `earlier job '${esc(j.name)}' (${esc(j.status)})`),
         ].join("; ");
         return `<div class="seen">${img}<div><b>What the agent sees:</b> ${esc(f.description)}
@@ -1720,7 +2023,9 @@
       }
       $("photo").addEventListener("change", () => {
         const f = $("photo").files[0];
-        $("photoPrev").innerHTML = f ? `<img src="${URL.createObjectURL(f)}" alt="Photo to send" />` : "";
+        $("photoPrev").innerHTML = f
+          ? `<img src="${URL.createObjectURL(f)}" alt="Photo to send" />`
+          : "";
       });
 
       // ---------------- new scenario builder ----------------
@@ -2042,13 +2347,13 @@
           if (route[route.length - 1] !== e.actor) route.push(e.actor);
         });
         $("route").innerHTML = route
-          .map((a) => `<span class="chip" style="background:${actorColor(a)}">${esc(a)}</span>`)
+          .map((a) => `<span class="chip" style="--c:${actorColor(a)}">${esc(a)}</span>`)
           .join('<span class="arrow">→</span>');
         $("events").innerHTML = runEvents
           .filter((e) => e.type !== "agent.started")
           .map((e) => {
             const r = readable(e);
-            return `<div class="ev" data-id="${e.id}"><span class="seq">#${e.seq}</span><span><span class="chip" style="background:${actorColor(e.actor)}">${esc(e.actor)}</span><div class="type">${esc(e.type)}</div></span>
+            return `<div class="ev" data-id="${e.id}"><span class="seq">#${e.seq}</span><span><span class="chip" style="--c:${actorColor(e.actor)}">${esc(e.actor)}</span><div class="type">${esc(e.type)}</div></span>
   <span>${r.line}${r.detail ? `<details><summary class="small">details</summary>${r.detail}</details>` : ""}</span></div>`;
           })
           .join("");
@@ -2104,7 +2409,8 @@
         if (n.label === "Email" && p.read === "False") return "unread";
         if (n.label === "Amenity" && p.status && p.status !== "operational") return p.status;
         if (n.label === "Photo" && p.safety_risk === "True") return "photo shows a safety risk";
-        if (n.label === "Photo" && p.matches_text === "no") return "photo does not match the message";
+        if (n.label === "Photo" && p.matches_text === "no")
+          return "photo does not match the message";
         return "";
       }
       function nodeColor(n) {
@@ -3111,6 +3417,7 @@
 
       // ---------------- graph growth and hygiene ----------------
       async function renderStats() {
+        if (graphOnline === false) return ($("gstats").textContent = "Growth numbers need Neo4j.");
         const s = await api("/api/graph/stats").catch(() => null);
         if (!s) return ($("gstats").textContent = "Growth numbers need Neo4j.");
         const l3 = s.nodes.filter((n) =>
@@ -3174,10 +3481,10 @@
           ? cs
               .map(
                 (c) =>
-                  `<div style="padding:5px 0;border-bottom:1px solid var(--line);cursor:pointer" data-case="${c.id}"><b>${esc(c.id)}</b> ${esc(c.case_type || "")} · ${esc(c.priority || "")} · ${esc(c.status)} · scope ${esc(c.scope)}<div class="small">${c.reservations.map(esc).join(", ")} · jobs ${c.jobs.length}${c.budget_eur != null ? ` · ${Math.round(c.committed_eur)}/${Math.round(c.budget_eur)} EUR` : ""}</div></div>`,
+                  `<div class="case-row" data-case="${c.id}"><b>${esc(c.id)}</b> ${esc(c.case_type || "")} · ${esc(c.priority || "")} · ${esc(c.status)} · scope ${esc(c.scope)}<div class="small">${c.reservations.map(esc).join(", ")} · jobs ${c.jobs.length}${c.budget_eur != null ? ` · ${Math.round(c.committed_eur)}/${Math.round(c.budget_eur)} EUR` : ""}</div></div>`,
               )
               .join("")
-          : "No cases yet.";
+          : '<div class="empty"><b>No cases yet</b><span>Each guest problem a run handles opens a case here.</span></div>';
       }
       $("cases").addEventListener("click", async (e) => {
         const d = e.target.closest("[data-case]");
@@ -3204,14 +3511,23 @@
       }
       if (q.get("view") === "3d") setView("3d");
       else if (scopeAll) renderGraph();
-      status();
+      status().then(renderStats);
       loadLimits();
       loadReservations().then(loadScenarios);
       renderFollowups();
       renderVersions();
       renderCases();
-      renderStats();
       setInterval(status, 15000);
+      // The status menu closes like any menu: on Escape (focus back on its button) or a click outside it.
+      const sysmenu = document.querySelector(".sysmenu");
+      document.addEventListener("click", (e) => {
+        if (sysmenu.open && !sysmenu.contains(e.target)) sysmenu.open = false;
+      });
+      sysmenu.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape" || !sysmenu.open) return;
+        sysmenu.open = false;
+        sysmenu.querySelector("summary").focus();
+      });
     </script>
   </body>
 </html>

@@ -5,78 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/static/sparekey-logo.svg" />
     <title>SpareKey · Hausmeister</title>
+    <link rel="stylesheet" href="/static/common.css" />
     <style>
-      :root {
-        --bg: #f4f4f1;
-        --card: #fff;
-        --ink: #121212;
-        --mut: #6b6b6b;
-        --line: #e2e2dc;
-        --brand: #ddf299;
-        --red: #c8372d;
-        --amber: #c27c0e;
-        --green: #16794f;
-        --blue: #2f6fed;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        font:
-          13px/1.45 Inter,
-          system-ui,
-          sans-serif;
-        background: var(--bg);
-        color: var(--ink);
-      }
-      header {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        padding: 10px 16px;
-        border-bottom: 1px solid var(--line);
-        background: var(--card);
-        flex-wrap: wrap;
-      }
-      h1 {
-        font-size: 15px;
-        margin: 0 12px 0 0;
-      }
-      h2 {
-        font-size: 13px;
-        margin: 0 0 8px;
-      }
-      main {
+      .hm-grid {
         display: grid;
         grid-template-columns: 260px 1fr 420px;
-        gap: 12px;
-        padding: 12px 16px;
+        gap: var(--gap);
         align-items: start;
       }
       @media (max-width: 1100px) {
-        main {
+        .hm-grid {
           grid-template-columns: 1fr;
         }
-      }
-      .card {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 12px;
-      }
-      .small {
-        font-size: 12px;
-        color: var(--mut);
       }
       .hm {
         display: block;
         width: 100%;
         text-align: left;
         border: 1px solid var(--line);
-        background: #fff;
-        border-radius: 8px;
-        padding: 8px;
+        background: var(--surf);
+        border-radius: var(--r-sm);
+        padding: 10px;
         margin-bottom: 6px;
         cursor: pointer;
         font: inherit;
@@ -91,7 +40,8 @@
         gap: 8px;
       }
       .col h3 {
-        font-size: 11px;
+        font-family: var(--font-mono);
+        font-size: var(--t-xs);
         text-transform: uppercase;
         letter-spacing: 0.04em;
         color: var(--mut);
@@ -103,10 +53,10 @@
         text-align: left;
         font: inherit;
         border: 1px solid var(--line);
-        border-left: 4px solid var(--amber);
-        border-radius: 6px;
-        background: #fff;
-        padding: 6px 8px;
+        border-left: 4px solid var(--warn);
+        border-radius: var(--r-sm);
+        background: var(--surf);
+        padding: 8px 10px;
         margin-bottom: 6px;
         cursor: pointer;
       }
@@ -114,21 +64,22 @@
         outline: 2px solid var(--ink);
       }
       .tk.blocked {
-        border-left-color: var(--red);
+        border-left-color: var(--no);
       }
       .tk.done,
       .tk.cancelled {
-        border-left-color: var(--green);
+        border-left-color: var(--ok);
       }
       .tk.waiting {
-        border-left-color: var(--blue);
+        border-left-color: var(--info);
       }
       .pill {
         display: inline-block;
-        padding: 0 6px;
+        padding: 1px 6px;
         border-radius: 9px;
-        background: #eee;
-        font-size: 11px;
+        background: var(--surf-2);
+        font-family: var(--font-mono);
+        font-size: var(--t-xs);
       }
       .pill.P1 {
         background: #f7d4d1;
@@ -155,17 +106,13 @@
       }
       label {
         display: block;
-        font-size: 12px;
-        margin: 6px 0 2px;
+        font-size: var(--t-xs);
+        margin: 8px 0 3px;
       }
       input,
       select,
       textarea {
         width: 100%;
-        font: inherit;
-        padding: 5px 6px;
-        border: 1px solid var(--line);
-        border-radius: 6px;
       }
       textarea {
         min-height: 54px;
@@ -177,53 +124,63 @@
         margin-top: 8px;
       }
       button.act {
-        font: inherit;
-        padding: 5px 10px;
-        border-radius: 6px;
-        border: 1px solid var(--ink);
         background: var(--brand);
-        cursor: pointer;
+        border: 1px solid var(--ink);
       }
       button.act.sec {
-        background: #fff;
+        background: var(--surf);
       }
       .alt a {
-        color: var(--blue);
+        color: var(--info);
       }
       .warn {
         background: #fff6e0;
         border: 1px solid #f0d58a;
-        border-radius: 6px;
+        border-radius: var(--r-sm);
         padding: 6px 8px;
-        font-size: 12px;
+        font-size: var(--t-xs);
       }
     </style>
-    <link rel="stylesheet" href="/static/common.css" />
     <script src="/static/common.js"></script>
   </head>
   <body>
-    <header>
-      <h1>
-        <img src="/static/sparekey-logo.svg" alt="" width="22" height="22" style="margin-right: 6px; vertical-align: -5px" /><span>SpareKey</span>
-        Hausmeister
-      </h1>
-      <span id="nav"></span>
-      <span class="small">Preview of the Hausmeister portal: one login per caretaker comes later.
-        <a href="http://localhost:5173/hausmeister">3D view</a> (web app dev server).</span>
+    <header class="bar">
+      <a class="brand" href="/"
+        ><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" /><span
+          >SpareKey</span
+        ></a
+      >
+      <nav class="navs" id="nav" aria-label="Pages"></nav>
+      <div class="bar-end">
+        <a class="ext" href="http://localhost:5173/hausmeister" target="_blank" rel="noopener"
+          >3D view ↗</a
+        >
+      </div>
     </header>
-    <main>
-      <section class="card">
-        <h2>Hausmeister</h2>
-        <div id="people"></div>
-        <label><input type="checkbox" id="showClosed" style="width: auto" /> show removed and archived</label>
-      </section>
-      <section class="card">
-        <h2 id="boardTitle">Tickets</h2>
-        <div class="cols" id="board"></div>
-      </section>
-      <section class="card" id="detail">
-        <div class="small">Pick a ticket to see its trace and change it.</div>
-      </section>
+    <main class="page">
+      <div class="page-head">
+        <h1>Hausmeister</h1>
+        <p class="lead">
+          Caretaker ticket board and full decision trace. Preview of the Hausmeister portal.
+        </p>
+      </div>
+      <div class="hm-grid">
+        <section class="card">
+          <h2>Hausmeister</h2>
+          <div id="people"></div>
+          <label
+            ><input type="checkbox" id="showClosed" style="width: auto" /> show removed and
+            archived</label
+          >
+        </section>
+        <section class="card">
+          <h2 id="boardTitle">Tickets</h2>
+          <div class="cols" id="board"></div>
+        </section>
+        <section class="card" id="detail">
+          <div class="small">Pick a ticket to see its trace and change it.</div>
+        </section>
+      </div>
     </main>
     <script>
       const STATUSES = ["open", "acknowledged", "in_progress", "waiting", "blocked", "done", "cancelled"];
