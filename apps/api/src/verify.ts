@@ -5,6 +5,8 @@ import ipaddr from "ipaddr.js";
 import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 import { HTTPException } from "hono/http-exception";
 export type Channel = "sms" | "whatsapp";
+export const expired = Symbol("expired");
+export type Finish = (tx: Transaction, current: Binding) => Promise<boolean>;
 export interface Provider {
   start(phone: string, channel: Channel): Promise<string>;
   check(id: string, code: string): Promise<boolean>;
@@ -136,7 +138,12 @@ export function challenges(
         .where(eq(challenge.id, id));
       return id;
     },
-    async check(id: string, b: Binding, code: string) {
+    async check<T>(
+      id: string,
+      b: Binding,
+      code: string,
+      work: (finish: Finish) => Promise<T>,
+    ): Promise<T | typeof expired | null> {
       const [row] = await db
         .update(challenge)
         .set({ busy: true, attempts: sql`${challenge.attempts}+1` })
@@ -150,23 +157,32 @@ export function challenges(
           .select({ id: challenge.id })
           .from(challenge)
           .where(and(bound(id, b), lte(challenge.expiresAt, sql`clock_timestamp()`)));
-        return stale ? "expired" : null;
+        return stale ? expired : null;
       }
       const ok = await provider.check(row.providerId, code).catch(() => false);
-      return async (tx: Transaction, current: Binding) => {
-        const updated = await tx
+      const outcome = { busy: false, active: !ok && row.attempts < 3 };
+      const held = and(
+        eq(challenge.id, id),
+        eq(challenge.busy, true),
+        eq(challenge.attempts, row.attempts),
+      );
+      try {
+        return await work(async (tx, current) => {
+          const updated = await tx
+            .update(challenge)
+            .set(outcome)
+            .where(and(held, matches(id, current)))
+            .returning({ id: challenge.id });
+          return ok && updated.length === 1;
+        });
+      } finally {
+        // A rolled-back or skipped finish would otherwise hold the destination until expiry.
+        // A row that start() retired meanwhile stays retired so it cannot clash with its replacement.
+        await db
           .update(challenge)
-          .set({ busy: false, active: !ok && row.attempts < 3 })
-          .where(
-            and(
-              matches(id, current),
-              eq(challenge.busy, true),
-              eq(challenge.attempts, row.attempts),
-            ),
-          )
-          .returning({ id: challenge.id });
-        return ok && updated.length === 1;
-      };
+          .set(outcome)
+          .where(and(held, eq(challenge.active, true)));
+      }
     },
     async cancel(id: string, b: Binding) {
       const [row] = await db
