@@ -96,7 +96,7 @@ async function enableClosedAppCalls() {
 async function bootSignedIn(user) {
   state.user = user; $("authView").hidden = true; $("workspace").hidden = false; $("bottomNav").hidden = false;
   $("accountButton").title = "Signed in as @" + user.handle;
-  if (state.authConfig?.production && user.email === state.authConfig.officeEmail && !$("officeInvite")) {
+  if (state.authConfig?.production && user.office && !$("officeInvite")) {
     document.querySelector("#teamView .permission").insertAdjacentHTML("beforeend", '<div class="panel"><h2>Invite a worker</h2><p>Create a one-time code and share it privately with the worker.</p><button class="solid" id="officeInvite" type="button">Create invitation</button><p id="officeInviteResult"></p></div>');
     $("officeInvite").onclick = async () => { try { const result = await api("/auth/invites", {}); $("officeInviteResult").textContent = `Invitation code: ${result.code} · valid for 7 days. Share privately with one worker.`; } catch (error) { toast(error.message); } };
   }
@@ -129,7 +129,6 @@ async function init() {
   $("passwordForm").hidden = !state.authConfig.production || !state.authConfig.officeReady;
   $("registerForm").hidden = !state.authConfig.production || !state.authConfig.officeReady;
   $("setupForm").hidden = !state.authConfig.production || state.authConfig.officeReady;
-  if (state.authConfig.officeEmail) $("setupEmail").value = state.authConfig.officeEmail;
 }
 function connectCalls() {
   if (state.transport) return;

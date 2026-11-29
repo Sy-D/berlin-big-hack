@@ -24,7 +24,22 @@ function passwordMatches(password, saved) {
   return timingSafeEqual(scryptSync(password, salt, 64), Buffer.from(encoded, 'hex'));
 }
 
+// Loopback only: 127.0.0.0/8 and ::1. A container that binds 0.0.0.0 does not count, even when its port is published
+// on 127.0.0.1, because the code would then reach anything that can route to the container.
+const LOOPBACK = /^(127(\.\d{1,3}){3}|::1)$/;
+
+// Email delivery is not connected, so the only email sign-in is a laptop mode that returns the code in the response.
+// It needs an explicit opt-in, development mode and a loopback bind; any other combination with the opt-in refuses
+// to start instead of quietly serving codes.
+export function insecureDevAuth(env) {
+  if (env.ALLOW_INSECURE_DEV_AUTH !== '1') return false;
+  if (env.NODE_ENV === 'production') throw new Error('ALLOW_INSECURE_DEV_AUTH is not allowed in production.');
+  if (!LOOPBACK.test(String(env.HOST || '127.0.0.1'))) throw new Error('ALLOW_INSECURE_DEV_AUTH needs HOST on a loopback address.');
+  return true;
+}
+
 export async function createAuth(db, env) {
+  const devAuth = insecureDevAuth(env);
   await db.exec(`
     CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, handle TEXT NOT NULL UNIQUE, allow_ai INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL);
@@ -37,11 +52,13 @@ export async function createAuth(db, env) {
   const cookieName = 'sparekey_session';
   const secure = env.NODE_ENV === 'production';
   const router = Router();
+  const officeEmail = String(env.SPAREKEY_OFFICE_EMAIL || '').trim().toLowerCase();
+  const publicUser = (user) => ({ id: user.id, email: user.email, handle: user.handle, office: Boolean(officeEmail) && user.email === officeEmail });
   async function issueSession(res, user) {
     const token = randomBytes(32).toString('base64url');
     await run('INSERT INTO sessions VALUES (?,?,?)', hash(token), user.id, Date.now() + 30 * 86400000);
     res.cookie(cookieName, token, { httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge: 30 * 86400000 });
-    return { id: user.id, email: user.email, handle: user.handle };
+    return publicUser(user);
   }
   const sessionToken = req => (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1);
   async function current(req) {
@@ -62,13 +79,13 @@ export async function createAuth(db, env) {
     } catch (error) { next(error); }
   });
   router.get('/me', async (req, res, next) => {
-    try { const user = await current(req); res.json({ user: user ? { id: user.id, email: user.email, handle: user.handle } : null }); }
+    try { const user = await current(req); res.json({ user: user ? publicUser(user) : null }); }
     catch (error) { next(error); }
   });
   router.get('/config', async (_req, res, next) => {
     try {
       const office = await one('SELECT id FROM users WHERE email=?', String(env.SPAREKEY_OFFICE_EMAIL || '').trim().toLowerCase());
-      res.json({ production: env.NODE_ENV === 'production', officeReady: Boolean(office), officeEmail: String(env.SPAREKEY_OFFICE_EMAIL || '').trim().toLowerCase() });
+      res.json({ production: env.NODE_ENV === 'production', officeReady: Boolean(office) });
     } catch (error) { next(error); }
   });
   router.post('/setup', async (req, res, next) => {
@@ -127,13 +144,14 @@ export async function createAuth(db, env) {
   router.post('/email/start', async (req, res) => {
     const email = String(req.body?.email || '').trim().toLowerCase();
     if (!EMAIL.test(email) || email.length > 254) return res.status(400).json({ error: 'Enter a valid email address.' });
-    if (env.NODE_ENV === 'production') return res.status(503).json({ error: 'Email delivery must be configured before production sign-in.' });
+    if (!devAuth) return res.status(503).json({ error: 'Email sign-in is not configured.' });
     const code = String(randomBytes(4).readUInt32BE(0) % 1000000).padStart(6, '0');
     codes.set(email, { hash: hash(code), expires: Date.now() + 10 * 60000, attempts: 0 });
     res.json({ sent: true, devCode: code });
   });
   router.post('/email/verify', async (req, res, next) => {
     try {
+      if (!devAuth) return res.status(503).json({ error: 'Email sign-in is not configured.' });
       const email = String(req.body?.email || '').trim().toLowerCase();
       const code = String(req.body?.code || '').trim();
       const entry = codes.get(email);

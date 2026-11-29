@@ -14,7 +14,7 @@ make guest-reset         # optional: forget guest usernames from earlier runs
 
 Keys in `backend/case-brain/.env`: `GEMINI_API_KEY` (agents), `GRADIUM_API_KEY` (speech), optionally
 `OPENROUTER_API_KEY` (Jev classifier) and `TAVILY_API_KEY` (web search). `make env` copies the Gradium key to the
-SpareKey API if it has none. Check: http://localhost:8000/api/channels shows `"speech": "gradium"` and
+SpareKey API if it has none; the SpareKey API does not start without it. Check: http://localhost:8000/api/channels shows `"speech": "gradium"` and
 `sparekey` with `"ready": true`.
 
 The phone, pick one:
@@ -70,8 +70,10 @@ Allow the microphone and notifications on the phone when asked.
    note or reassign it with an argument, evidence and reasoning steps; the trace shows every change.
 9. **The team side** (http://localhost:3100/sparekey-staff.html and `/sparekey.html`): the office console and the
    staff app: tasks by property code, workers by username, username calls to workers,
-   follow-ups. Local sign-in shows the email code on screen; the office email is `SPAREKEY_OFFICE_EMAIL` in
-   `backend/sparekey-api/.env`.
+   follow-ups. The first time, create the office account under **Set up the SpareKey office**: the office email is
+   `SPAREKEY_OFFICE_EMAIL` and the setup code is `SPAREKEY_SETUP_TOKEN`, both in `backend/sparekey-api/.env`; pick a
+   username and a password of at least 12 characters. For a worker, press **Create invitation** under **Worker
+   roles** and join with that code in a second Chrome profile.
 10. **Observability**: http://localhost:6006 (Phoenix) has a trace per run with a span per agent (model, tokens,
     tokens per second); http://localhost:8000/api/metrics/inference summarises latency and cost per stage and agent;
     http://localhost:7474 shows the knowledge graph.

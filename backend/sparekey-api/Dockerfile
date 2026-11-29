@@ -1,7 +1,8 @@
 # SpareKey API (Node). Build from the repository root so the web pages can be copied in:
 #   docker build -f backend/sparekey-api/Dockerfile .
 FROM node:22.11.0-slim
-ENV NODE_ENV=development HOST=0.0.0.0 PORT=3100 DB_PATH=/data/sparekey.sqlite
+# Production by default: office setup and invitations, no email sign-in codes. Laptop-only dev mode: see README.
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3100 DB_PATH=/data/sparekey.sqlite
 WORKDIR /app
 COPY backend/sparekey-api/package.json backend/sparekey-api/package-lock.json ./
 RUN npm ci --omit=dev

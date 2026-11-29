@@ -192,17 +192,18 @@ Source: `backend/case-brain/src/case_brain/interfaces/http/routers/pages.py`
 
 ### Accounts and sessions
 
-Source: `backend/sparekey-api/server/auth.js`. Staff sign in with an emailed code (shown on screen locally) or a password.
+Source: `backend/sparekey-api/server/auth.js`. Staff sign in with a password: the office account comes from `/setup`, workers from an office invitation. Email sign-in
+exists only in the laptop dev mode (`ALLOW_INSECURE_DEV_AUTH=1` on a loopback `HOST`) and returns 503 otherwise.
 
 | Method | Path                     | What it does                          |
 | ------ | ------------------------ | ------------------------------------- |
 | GET    | `/api/auth/me`           | The signed-in user, or none.          |
-| GET    | `/api/auth/config`       | Which sign-in methods are on.         |
+| GET    | `/api/auth/config`       | Which sign-in forms to show.          |
 | POST   | `/api/auth/setup`        | Create the first office account.      |
 | POST   | `/api/auth/password`     | Sign in with a password.              |
 | POST   | `/api/auth/invites`      | Invite a worker (office only).        |
 | POST   | `/api/auth/register`     | Accept an invite and pick a username. |
-| POST   | `/api/auth/email/start`  | Send a sign-in code by email.         |
+| POST   | `/api/auth/email/start`  | Laptop dev mode: return a code.       |
 | POST   | `/api/auth/email/verify` | Check the code and start a session.   |
 
 ### Calls by username and notifications
