@@ -41,6 +41,10 @@ const routes = [
   { template: "/app", source: "app", fixtures: false },
   { template: "/units", source: "units.index", fixtures: true },
   { template: "/units/$unitId", source: "units.$unitId", fixtures: true },
+  { template: "/sign-in", source: "sign-in", fixtures: false },
+  { template: "/proto/auth", source: "proto.auth.index", fixtures: false },
+  { template: "/proto/auth/key-box", source: "proto.auth.key-box", fixtures: false },
+  { template: "/proto/auth/guest", source: "proto.auth.guest", fixtures: false },
 ];
 
 function routeComponent(source: string) {
@@ -77,6 +81,8 @@ function startupAssets(route: (typeof routes)[number], routeOnly: boolean) {
       // available and shows a still otherwise. Skipping this one module also skips the chunks only it pulls in
       // (three.js with GLTFLoader, the demo building layout). No other scene is exempt.
       if (dependency === "src/landing/scene.ts") continue;
+      // The authenticator setup (QR encoder) loads only for an account that has none yet (docs/gates.md).
+      if (dependency === "src/auth/enrollment.tsx") continue;
       if (routeChunks.has(dependency) && (routeOnly || dependency !== component)) continue;
       if ((routeOnly || !route.fixtures) && dependency === "../../packages/shared/src/fixtures.ts")
         continue;

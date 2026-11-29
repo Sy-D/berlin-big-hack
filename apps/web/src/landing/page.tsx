@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
+import { useRouter } from "@tanstack/react-router";
+import { staffAuth } from "@/auth/api";
+import { defaultRedirect } from "@/auth/redirect";
+import { SignInDialog } from "@/auth/sign-in-dialog";
 import type { ChatThread } from "@/components/chat/chat-panel";
 import { Chat, type Turn } from "./chat";
 import { ModelPanel } from "./model-panel";
@@ -41,6 +45,7 @@ function litBy(turns: readonly Turn[]): Lit {
 
 /** Split view: the building on one side, the chat on the other. Parts marked in the model travel with the message. */
 export function LandingSplitPage() {
+  const router = useRouter();
   const reducedMotion = useSyncExternalStore(
     subscribeToMotion,
     () => matchMedia(reducedMotionQuery).matches,
@@ -166,8 +171,9 @@ export function LandingSplitPage() {
       <header className={styles.topBar}>
         <h1 className={styles.brand}>Spare Key</h1>
         <span className={styles.demoTag}>Demo building, Torstrasse 112</span>
-        {/* Account slot, top right: the Log in button and dialog land here (feat/auth-ui). */}
-        <div className={styles.account} data-slot="account" />
+        <div className={styles.account} data-slot="account">
+          <SignInDialog auth={staffAuth} onDone={() => router.history.push(defaultRedirect)} />
+        </div>
       </header>
       <main className={styles.split}>
         <ModelPanel

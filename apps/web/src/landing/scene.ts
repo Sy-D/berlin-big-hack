@@ -64,6 +64,9 @@ const FLOOR_NAMES = [
   "Floor_Bedroom",
 ];
 
+/** The unit other pages show in close-up: on the top floor, so no floor above has to step aside. */
+export const closeUpUnitId = layout.units.at(-1)?.unitId ?? null;
+
 export interface SceneView {
   readonly marks: readonly Mark[];
   readonly litUnits: readonly LitUnit[];

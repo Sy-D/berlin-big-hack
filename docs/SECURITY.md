@@ -68,6 +68,15 @@ The CSP allows one inline stylesheet by hash: React Aria's iOS scroll lock, `* {
 
 If a React Aria upgrade changes the injected text, the hash stops matching and the iOS test fails. Recompute the hash from the new text before merging the upgrade.
 
+### Sign-in redirect and credential form
+
+`/sign-in` takes a `redirect` parameter that anyone can put in a link. `safeRedirect` (`apps/web/src/auth/redirect.ts`) accepts only a path on the same origin and falls back to `/ops`. The password form uses `method="post"`, so a submit without the script cannot put the password in the URL. Both guards were seen to fail on 2026-11-29 (Chromium, Playwright 1.65.1, source restored after each run):
+
+| Temporary change                                | Test                                                                      | Result                                                                   |
+| ----------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `safeRedirect` returned the parameter unchecked | `bun test apps/web`; `test:auth` "an open-redirect target is rejected …"  | Exited 1. 20 unit cases failed; the browser tests did not end on `/ops`. |
+| `method="post"` removed from the password form  | `test:auth` "a native form submit … keeps the credentials out of the URL" | Exited 1. The navigation request was `GET`.                              |
+
 ## Aikido findings
 
 | Finding | Severity | Affected component | Status | Evidence |

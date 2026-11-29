@@ -92,9 +92,19 @@ jobs:
     defaults:
       run:
         working-directory: apps/web
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: spare_key_auth_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       RENDERER: ${{ matrix.renderer }}
       VITE_PUBLIC_RELEASE: ${{ github.sha }}
+      AUTH_E2E_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/spare_key_auth_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -110,6 +120,7 @@ jobs:
       - run: bun run budget
       - run: bun x --no-install playwright install --with-deps chromium
       - run: bun run test
+      - run: bun run test:auth
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

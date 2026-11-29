@@ -11,9 +11,13 @@
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as AppRouteImport } from "./routes/app";
+import { Route as SignInRouteImport } from "./routes/sign-in";
 import { Route as ProtoLandingSplitRouteImport } from "./routes/proto.landing-split";
 import { Route as UnitsIndexRouteImport } from "./routes/units.index";
 import { Route as UnitsUnitIdRouteImport } from "./routes/units.$unitId";
+import { Route as ProtoAuthIndexRouteImport } from "./routes/proto.auth.index";
+import { Route as ProtoAuthGuestRouteImport } from "./routes/proto.auth.guest";
+import { Route as ProtoAuthKeyBoxRouteImport } from "./routes/proto.auth.key-box";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -23,6 +27,11 @@ const IndexRoute = IndexRouteImport.update({
 const AppRoute = AppRouteImport.update({
   id: "/app",
   path: "/app",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const SignInRoute = SignInRouteImport.update({
+  id: "/sign-in",
+  path: "/sign-in",
   getParentRoute: () => rootRouteImport,
 } as any);
 const ProtoLandingSplitRoute = ProtoLandingSplitRouteImport.update({
@@ -40,43 +49,102 @@ const UnitsUnitIdRoute = UnitsUnitIdRouteImport.update({
   path: "/units/$unitId",
   getParentRoute: () => rootRouteImport,
 } as any);
+const ProtoAuthIndexRoute = ProtoAuthIndexRouteImport.update({
+  id: "/proto/auth/",
+  path: "/proto/auth/",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ProtoAuthGuestRoute = ProtoAuthGuestRouteImport.update({
+  id: "/proto/auth/guest",
+  path: "/proto/auth/guest",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ProtoAuthKeyBoxRoute = ProtoAuthKeyBoxRouteImport.update({
+  id: "/proto/auth/key-box",
+  path: "/proto/auth/key-box",
+  getParentRoute: () => rootRouteImport,
+} as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/app": typeof AppRoute;
+  "/sign-in": typeof SignInRoute;
   "/proto/landing-split": typeof ProtoLandingSplitRoute;
   "/units/$unitId": typeof UnitsUnitIdRoute;
   "/units/": typeof UnitsIndexRoute;
+  "/proto/auth/guest": typeof ProtoAuthGuestRoute;
+  "/proto/auth/key-box": typeof ProtoAuthKeyBoxRoute;
+  "/proto/auth/": typeof ProtoAuthIndexRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/app": typeof AppRoute;
+  "/sign-in": typeof SignInRoute;
   "/proto/landing-split": typeof ProtoLandingSplitRoute;
   "/units/$unitId": typeof UnitsUnitIdRoute;
   "/units": typeof UnitsIndexRoute;
+  "/proto/auth/guest": typeof ProtoAuthGuestRoute;
+  "/proto/auth/key-box": typeof ProtoAuthKeyBoxRoute;
+  "/proto/auth": typeof ProtoAuthIndexRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
   "/app": typeof AppRoute;
+  "/sign-in": typeof SignInRoute;
   "/proto/landing-split": typeof ProtoLandingSplitRoute;
   "/units/$unitId": typeof UnitsUnitIdRoute;
   "/units/": typeof UnitsIndexRoute;
+  "/proto/auth/guest": typeof ProtoAuthGuestRoute;
+  "/proto/auth/key-box": typeof ProtoAuthKeyBoxRoute;
+  "/proto/auth/": typeof ProtoAuthIndexRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: "/" | "/app" | "/proto/landing-split" | "/units/$unitId" | "/units/";
+  fullPaths:
+    | "/"
+    | "/app"
+    | "/sign-in"
+    | "/proto/landing-split"
+    | "/units/$unitId"
+    | "/units/"
+    | "/proto/auth/guest"
+    | "/proto/auth/key-box"
+    | "/proto/auth/";
   fileRoutesByTo: FileRoutesByTo;
-  to: "/" | "/app" | "/proto/landing-split" | "/units/$unitId" | "/units";
-  id: "__root__" | "/" | "/app" | "/proto/landing-split" | "/units/$unitId" | "/units/";
+  to:
+    | "/"
+    | "/app"
+    | "/sign-in"
+    | "/proto/landing-split"
+    | "/units/$unitId"
+    | "/units"
+    | "/proto/auth/guest"
+    | "/proto/auth/key-box"
+    | "/proto/auth";
+  id:
+    | "__root__"
+    | "/"
+    | "/app"
+    | "/sign-in"
+    | "/proto/landing-split"
+    | "/units/$unitId"
+    | "/units/"
+    | "/proto/auth/guest"
+    | "/proto/auth/key-box"
+    | "/proto/auth/";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   AppRoute: typeof AppRoute;
+  SignInRoute: typeof SignInRoute;
   ProtoLandingSplitRoute: typeof ProtoLandingSplitRoute;
   UnitsUnitIdRoute: typeof UnitsUnitIdRoute;
   UnitsIndexRoute: typeof UnitsIndexRoute;
+  ProtoAuthGuestRoute: typeof ProtoAuthGuestRoute;
+  ProtoAuthKeyBoxRoute: typeof ProtoAuthKeyBoxRoute;
+  ProtoAuthIndexRoute: typeof ProtoAuthIndexRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -93,6 +161,13 @@ declare module "@tanstack/react-router" {
       path: "/app";
       fullPath: "/app";
       preLoaderRoute: typeof AppRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/sign-in": {
+      id: "/sign-in";
+      path: "/sign-in";
+      fullPath: "/sign-in";
+      preLoaderRoute: typeof SignInRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/proto/landing-split": {
@@ -116,15 +191,40 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof UnitsUnitIdRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/proto/auth/": {
+      id: "/proto/auth/";
+      path: "/proto/auth";
+      fullPath: "/proto/auth/";
+      preLoaderRoute: typeof ProtoAuthIndexRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/proto/auth/guest": {
+      id: "/proto/auth/guest";
+      path: "/proto/auth/guest";
+      fullPath: "/proto/auth/guest";
+      preLoaderRoute: typeof ProtoAuthGuestRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/proto/auth/key-box": {
+      id: "/proto/auth/key-box";
+      path: "/proto/auth/key-box";
+      fullPath: "/proto/auth/key-box";
+      preLoaderRoute: typeof ProtoAuthKeyBoxRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRoute,
+  SignInRoute: SignInRoute,
   ProtoLandingSplitRoute: ProtoLandingSplitRoute,
   UnitsUnitIdRoute: UnitsUnitIdRoute,
   UnitsIndexRoute: UnitsIndexRoute,
+  ProtoAuthGuestRoute: ProtoAuthGuestRoute,
+  ProtoAuthKeyBoxRoute: ProtoAuthKeyBoxRoute,
+  ProtoAuthIndexRoute: ProtoAuthIndexRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
