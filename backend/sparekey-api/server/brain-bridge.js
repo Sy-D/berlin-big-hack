@@ -63,7 +63,7 @@ export async function createBrainBridge(db, auth, calls, push, env, { fetcher = 
         String(req.body?.guestName || '').slice(0, 60), expiresAt);
       const joined = Boolean(await one('SELECT 1 AS x FROM sparekey_tenants WHERE reservation_id=?', reservationId));
       // the code travels in the URL fragment, so it never reaches a server log
-      res.json({ link: `${origin}/sparekey-guest.html#pass=${code}`, expiresAt, joined });
+      res.json({ link: `${origin}/guest#pass=${code}`, expiresAt, joined });
     } catch (error) { next(error); }
   });
 

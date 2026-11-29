@@ -107,19 +107,63 @@ export interface TraceInput {
   }[];
 }
 
-/** A traced status change: the case brain refuses it without a reason (422) or for a move it does not allow (409). */
-export async function changeStatus(ticketId: string, to: TicketStatus, trace: TraceInput) {
-  const response = await fetch(`${BASE}/tickets/${encodeURIComponent(ticketId)}/status`, {
+export const CATEGORIES = [
+  "heating_hot_water",
+  "broken_item",
+  "safety",
+  "wifi",
+  "lock_battery",
+  "access",
+  "cleanliness",
+  "pests",
+  "noise_rules",
+  "default",
+] as const;
+export type Category = (typeof CATEGORIES)[number];
+export type Priority = Ticket["priority"];
+
+async function send(path: string, body: string) {
+  const response = await fetch(BASE + path, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ to, ...trace }),
+    body,
   });
   if (response.status === 409)
-    throw new Error("That status change is not allowed from the current status.");
-  if (!response.ok)
+    throw new Error("That change is not allowed from the ticket's current status.");
+  if (response.status === 422)
     throw new Error("The change was not saved. Add a reason of at least three characters.");
+  if (!response.ok) throw new Error(`The case brain answered ${response.status}.`);
   return ticketDetailSchema.parse(await response.json());
 }
+const ticketPath = (ticketId: string, action: string) =>
+  `/tickets/${encodeURIComponent(ticketId)}/${action}`;
+
+/** A traced status change: the case brain refuses it without a reason (422) or for a move it does not allow (409). */
+export const changeStatus = (ticketId: string, to: TicketStatus, trace: TraceInput) =>
+  send(ticketPath(ticketId, "status"), JSON.stringify({ to, ...trace }));
+/** Hand the ticket to another Hausmeister. */
+export const reassignTicket = (ticketId: string, to: string, trace: TraceInput) =>
+  send(ticketPath(ticketId, "reassign"), JSON.stringify({ to, ...trace }));
+/** Change priority or the note. */
+export const updateTicket = (
+  ticketId: string,
+  change: { readonly priority?: Priority; readonly note?: string },
+  trace: TraceInput,
+) => send(ticketPath(ticketId, "update"), JSON.stringify({ ...change, ...trace }));
+/** Remove (kept in the log) or archive (read only). */
+export const closeTicket = (ticketId: string, how: "remove" | "archive", trace: TraceInput) =>
+  send(ticketPath(ticketId, how), JSON.stringify(trace));
+
+export interface NewTicket {
+  readonly title: string;
+  readonly building_id: string;
+  readonly unit_id: string | null;
+  readonly category: Category;
+  readonly priority: Priority;
+}
+/** Open a ticket by hand for a building or one flat. */
+export const createTicket = (ticket: NewTicket, trace: TraceInput) =>
+  send("/tickets", JSON.stringify({ ...ticket, ...trace }));
 
 const streamEventSchema = z.object({ type: z.string() });
 

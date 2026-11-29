@@ -88,7 +88,8 @@ app.use('/api/sparekey-public', publicAgent);
 app.get('/', (_req, res) => res.sendFile(resolve(root, 'public/sparekey-app.html')));
 app.get(['/worker', '/sparekey-staff.html'], (_req, res) => res.sendFile(resolve(root, 'public/sparekey-staff.html')));
 app.get('/operator-login', (_req, res) => res.sendFile(resolve(root, 'public/sparekey-office-login.html')));
-app.get('/sparekey-guest.html', (_req, res) => res.sendFile(resolve(root, 'public/sparekey-guest.html')));
+// Guest portal: the Poppy app at / and the guest call app at /guest (invite links, calls, voice messages).
+app.get(['/guest', '/sparekey-guest.html'], (_req, res) => res.sendFile(resolve(root, 'public/sparekey-guest.html')));
 app.get('/sparekey.html', auth.requireUser, auth.requireOffice, (_req, res) => {
   res.sendFile(resolve(root, 'public/sparekey.html'));
 });

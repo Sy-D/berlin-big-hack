@@ -18,7 +18,7 @@ It is a Python service in `backend/case-brain`, next to the SpareKey API (`backe
 
 Further reading: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (layers, layout, design choices),
 [docs/AGENTIC_SYSTEM.md](docs/AGENTIC_SYSTEM.md) (agents, tools, boundaries),
-[docs/API.md](docs/API.md) (every endpoint, the event stream, data models),
+[../../docs/ENDPOINTS.md](../../docs/ENDPOINTS.md) (every endpoint, the event stream, data models),
 [docs/GOLDEN.md](docs/GOLDEN.md) (the evaluation scenarios).
 
 ## Quick start
@@ -57,7 +57,7 @@ make down
 
 ## Configuration
 
-Copy `.env.example` to `.env`. Every key is optional.
+Keys live in the repository root `.env` (`make env` there creates it). Every key is optional.
 
 | Variable                                         | Effect                                                                   |
 | ------------------------------------------------ | ------------------------------------------------------------------------ |

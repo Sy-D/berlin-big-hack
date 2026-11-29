@@ -13,7 +13,7 @@ DATA ?= ../arbio-bbh-2026/data
 export ARBIO_DATA_HOST_DIR := $(abspath $(DATA))
 BRAIN := backend/case-brain
 API := backend/sparekey-api
-COMPOSE := docker compose --env-file $(BRAIN)/.env -f deploy/local/compose.yaml
+COMPOSE := docker compose --env-file .env -f deploy/local/compose.yaml
 
 # Host ports of the stack (all on 127.0.0.1). Override any of them when something else holds the default.
 export SPAREKEY_PORT ?= 3100
@@ -37,10 +37,8 @@ setup: env ## install dependencies for both backends (npm, uv)
 	cd $(API) && npm ci
 	$(MAKE) -C $(BRAIN) setup
 
-env: ## create the .env files from their examples (all keys optional)
-	@test -f $(API)/.env || (cp $(API)/.env.example $(API)/.env && echo "created $(API)/.env")
-	@$(MAKE) -s -C $(BRAIN) env
-	@deploy/local/link-env.sh
+env: ## create the one .env at the repository root (API keys, generated secrets) for every service
+	@scripts/env-setup.sh
 
 test: ## tests of the case brain and SpareKey API (web app: make sk-test)
 	cd $(API) && npm test
@@ -83,7 +81,7 @@ up: env ports ## start the whole stack: SpareKey, case brain, MCP servers, Neo4j
 	@echo "Case brain    http://localhost:$(BRAIN_PORT)   (API docs at /docs)"
 	@echo "3D view       make web-dev, then http://localhost:5173/hausmeister   (Hausmeister buildings, live tickets)"
 	@echo "Phoenix       http://localhost:$(PHOENIX_PORT)   (first login admin@localhost / admin)"
-	@echo "Neo4j         http://localhost:$(NEO4J_HTTP_PORT)   (user neo4j, password in $(BRAIN)/.env)"
+	@echo "Neo4j         http://localhost:$(NEO4J_HTTP_PORT)   (user neo4j, password NEO4J_PASSWORD in .env)"
 
 down: ## stop the stack (keeps data volumes)
 	$(COMPOSE) down
@@ -139,8 +137,7 @@ DEV_COMPOSE := docker compose --env-file .env -f deploy/dev/compose.yaml
 sk-install: ## install the Bun workspaces (backend/api, frontend/web, the packages)
 	bun install --frozen-lockfile
 
-sk-env: ## create .env for SpareKey from .env.example
-	@test -f .env || (cp .env.example .env && echo "created .env")
+sk-env: env ## the TypeScript API reads the same root .env
 
 sk-services: sk-env ## start PostgreSQL, Mailpit and ClickHouse for SpareKey
 	$(DEV_COMPOSE) up -d --wait

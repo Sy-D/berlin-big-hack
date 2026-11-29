@@ -12,9 +12,8 @@ make web-dev             # web app on :5173 with the Hausmeister 3D view (second
 make guest-reset         # optional: forget guest usernames from earlier runs
 ```
 
-Keys in `backend/case-brain/.env`: `GEMINI_API_KEY` (agents), `GRADIUM_API_KEY` (speech), optionally
-`OPENROUTER_API_KEY` (Jev classifier) and `TAVILY_API_KEY` (web search). `make env` copies the Gradium key to the
-SpareKey API if it has none. Check: http://localhost:8000/api/channels shows `"speech": "gradium"` and
+Keys in the root `.env` (`make env`): `GEMINI_API_KEY` (agents), `GRADIUM_API_KEY` (speech), optionally
+`OPENROUTER_API_KEY` (Jev classifier) and `TAVILY_API_KEY` (web search). Check: http://localhost:8000/api/channels shows `"speech": "gradium"` and
 `sparekey` with `"ready": true`.
 
 The phone, pick one:
@@ -62,16 +61,15 @@ Allow the microphone and notifications on the phone when asked.
    buildings are drawn with the Blender apartment model. Open it next to `/guest` and report a cold radiator as a
    Lindenhof guest (Loft 31, Balcony 21 or Studio 11): when the brain books the job, that flat turns amber, or red
    when the ticket is blocked or urgent, without reloading, and the shared riser lights up. Click the flat to filter
-   its tickets; open one to see the job, the web alternatives and the trace, and change its status with an argument
-   and reasoning steps.
-8. **The Hausmeister board** (http://localhost:8000/hausmeister). The same ticket in the plain board, which also
-   opens, updates, reassigns, removes and archives tickets. On the tickets page, mark the vendor sick (or `POST /api/jobs/{id}/disruption`): the ticket turns
+   its tickets; open one to see the job, the web alternatives and the trace.
+8. **Hausmeister actions** (same page). Change a ticket's status, hand it to another Hausmeister, change its priority,
+   add a note, remove or archive it, or open a new one with "New ticket". On the case brain's tickets page, mark the vendor sick (or `POST /api/jobs/{id}/disruption`): the ticket turns
    **blocked** and a list of heating services near 10437 Berlin appears, found on the web. Change the status, add a
    note or reassign it with an argument, evidence and reasoning steps; the trace shows every change.
 9. **The team side**: the office console (http://localhost:3100/operator-login, then `/sparekey.html`) adds
    workers by role and gives each a one-time passkey setup code; the Poppy Worker app (http://localhost:3100/worker)
    is where workers answer Poppy's calls, talk to Poppy, see their tasks, plan visits on the map and read messages. Local sign-in shows the email code on screen; the office email is `SPAREKEY_OFFICE_EMAIL` in
-   `backend/sparekey-api/.env`.
+   the root `.env`.
 10. **Observability**: http://localhost:6006 (Phoenix) has a trace per run with a span per agent (model, tokens,
     tokens per second); http://localhost:8000/api/metrics/inference summarises latency and cost per stage and agent;
     http://localhost:7474 shows the knowledge graph.
@@ -80,7 +78,7 @@ Allow the microphone and notifications on the phone when asked.
 
 | Symptom                                     | Fix                                                                                                                                    |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| "speech is off: set GRADIUM_API_KEY"        | add the key to `backend/case-brain/.env`, `make env`, `make up`                                                                        |
+| "speech is off: set GRADIUM_API_KEY"        | add the key to `.env`, `make up`                                                                                                       |
 | "The guest has not joined the SpareKey app" | send the invite and open it on the phone first                                                                                         |
 | "The guest app is offline …"                | open the guest app on the phone, or turn on call notifications there                                                                   |
 | phone shows "site can't be reached"         | `make phone` again (it re-runs `adb reverse`)                                                                                          |

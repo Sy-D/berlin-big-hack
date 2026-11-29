@@ -2,7 +2,7 @@
   "id": "/sparekey-guest",
   "name": "SpareKey \u00b7 Guest calls",
   "short_name": "SpareKey",
-  "start_url": "/sparekey-guest.html",
+  "start_url": "/guest",
   "scope": "/",
   "display": "standalone",
   "theme_color": "#30194f",

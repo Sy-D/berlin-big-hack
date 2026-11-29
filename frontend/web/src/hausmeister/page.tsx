@@ -1,19 +1,19 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
-  changeStatus,
   fetchRoster,
   fetchTicket,
   fetchTickets,
   fetchTransitions,
   subscribeToTickets,
+  type Hausmeister,
   type Ticket,
-  type TicketStatus,
 } from "./api";
 import { BuildingView } from "./building-view";
 import { buildings, type HausmeisterBuilding } from "./buildings-layout";
 import { countsByUnit, isActive, lightingFor } from "./overlay";
 import styles from "./hausmeister.module.css";
+import { NewTicketForm, STATUS_WORDS, TicketActions } from "./ticket-actions";
 
 // The Hausmeister dashboard: the caretaker's buildings in 3D (the landing page's scene), each flat lit by its live
 // tickets from the case brain, the tickets beside it, and traced status changes. A preview of the Hausmeister portal:
@@ -25,15 +25,6 @@ function subscribeToMotion(onChange: () => void) {
   query.addEventListener("change", onChange);
   return () => query.removeEventListener("change", onChange);
 }
-const STATUS_WORDS = {
-  open: "Open",
-  acknowledged: "Acknowledged",
-  in_progress: "In progress",
-  waiting: "Waiting",
-  blocked: "Blocked",
-  done: "Done",
-  cancelled: "Cancelled",
-} as const satisfies Record<TicketStatus, string>;
 
 export function HausmeisterPage() {
   const client = useQueryClient();
@@ -50,6 +41,7 @@ export function HausmeisterPage() {
   });
   const [focusUnitId, setFocusUnitId] = useState<string | null>(null);
   const [ticketId, setTicketId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const reducedMotion = useSyncExternalStore(
     subscribeToMotion,
     () => matchMedia(reducedMotionQuery).matches,
@@ -146,6 +138,18 @@ export function HausmeisterPage() {
               focusUnitId={focusUnitId}
               onFocus={setFocusUnitId}
             />
+            {creating ? (
+              <NewTicketForm
+                building={building}
+                unitId={focusUnitId}
+                by={caretaker?.name ?? "hausmeister"}
+                onDone={() => setCreating(false)}
+              />
+            ) : (
+              <button type="button" className={styles.secondary} onClick={() => setCreating(true)}>
+                New ticket
+              </button>
+            )}
             <h2 className={styles.h2}>
               Tickets{" "}
               {focusUnitId ? `· ${building.units.find((u) => u.id === focusUnitId)?.label}` : ""}
@@ -170,7 +174,11 @@ export function HausmeisterPage() {
               ))}
             </ul>
             {ticketId ? (
-              <TicketPanel ticketId={ticketId} by={caretaker?.name ?? "hausmeister"} />
+              <TicketPanel
+                ticketId={ticketId}
+                by={caretaker?.name ?? "hausmeister"}
+                roster={roster.data ?? []}
+              />
             ) : null}
           </section>
         </div>
@@ -219,8 +227,15 @@ function Flats({
   );
 }
 
-function TicketPanel({ ticketId, by }: { readonly ticketId: string; readonly by: string }) {
-  const client = useQueryClient();
+function TicketPanel({
+  ticketId,
+  by,
+  roster,
+}: {
+  readonly ticketId: string;
+  readonly by: string;
+  readonly roster: readonly Hausmeister[];
+}) {
   const detail = useQuery({
     queryKey: ["hm", "ticket", ticketId],
     queryFn: () => fetchTicket(ticketId),
@@ -229,30 +244,6 @@ function TicketPanel({ ticketId, by }: { readonly ticketId: string; readonly by:
     queryKey: ["hm", "transitions"],
     queryFn: fetchTransitions,
     staleTime: Infinity,
-  });
-  const [to, setTo] = useState<TicketStatus | "">("");
-  const [reason, setReason] = useState("");
-  const [steps, setSteps] = useState("");
-  const save = useMutation({
-    mutationFn: (next: TicketStatus) =>
-      changeStatus(ticketId, next, {
-        by,
-        reason,
-        reasoning: steps
-          .split("\n")
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .slice(0, 8),
-        evidence: reason
-          ? [{ kind: "inspection", ref: "on site", quote: reason.slice(0, 300) }]
-          : [],
-      }),
-    onSuccess: () => {
-      setReason("");
-      setSteps("");
-      setTo("");
-      void client.invalidateQueries({ queryKey: ["hm"] });
-    },
   });
   const t = detail.data;
   if (!t) return <p className={styles.muted}>Loading the ticket…</p>;
@@ -265,6 +256,7 @@ function TicketPanel({ ticketId, by }: { readonly ticketId: string; readonly by:
         {STATUS_WORDS[t.status]} · {t.priority} · {t.category.replaceAll("_", " ")}
         {t.case_id ? ` · case ${t.case_id}` : ""}
       </p>
+      {t.note ? <p>{t.note}</p> : null}
       {t.jobs.length ? (
         <p>
           {t.jobs
@@ -296,60 +288,7 @@ function TicketPanel({ ticketId, by }: { readonly ticketId: string; readonly by:
           </ul>
         </details>
       ) : null}
-      {t.archived ? (
-        <p className={styles.muted}>Archived: read only.</p>
-      ) : (
-        <form
-          className={styles.change}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (to) save.mutate(to);
-          }}
-        >
-          <label>
-            <span>New status</span>
-            <select
-              value={to}
-              onChange={(event) =>
-                setTo(
-                  event.target.value === ""
-                    ? ""
-                    : (next.find((s) => s === event.target.value) ?? ""),
-                )
-              }
-            >
-              <option value="">Choose…</option>
-              {next.map((s) => (
-                <option key={s} value={s}>
-                  {STATUS_WORDS[s]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>Argument (why)</span>
-            <input
-              value={reason}
-              maxLength={500}
-              onChange={(event) => setReason(event.target.value)}
-              required
-              minLength={3}
-            />
-          </label>
-          <label>
-            <span>Reasoning, one step per line</span>
-            <textarea value={steps} rows={3} onChange={(event) => setSteps(event.target.value)} />
-          </label>
-          <button type="submit" disabled={!to || save.isPending}>
-            Save change
-          </button>
-          {save.isError ? (
-            <p className={styles.error} role="alert">
-              {save.error.message}
-            </p>
-          ) : null}
-        </form>
-      )}
+      <TicketActions ticket={t} next={next} roster={roster} by={by} />
       <h4>Trace</h4>
       <ol className={styles.trace}>
         {t.history.toReversed().map((h) => (

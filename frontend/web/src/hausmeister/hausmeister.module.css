@@ -336,3 +336,20 @@
     transition: none;
   }
 }
+
+.secondary {
+  justify-self: start;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff;
+  color: #111827;
+  font: inherit;
+  cursor: pointer;
+}
+
+.change .secondary {
+  background: #ffffff;
+  color: #111827;
+}

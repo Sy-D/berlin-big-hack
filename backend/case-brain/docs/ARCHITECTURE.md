@@ -2,7 +2,7 @@
 
 The SpareKey case brain turns a guest message, an operator question or a vendor drop-out into a managed case: events,
 decisions with evidence, booked work and a reviewed reply. This document describes how the code is organised and
-why. The agents are described in [AGENTIC_SYSTEM.md](AGENTIC_SYSTEM.md), the HTTP contract in [API.md](API.md).
+why. The agents are described in [AGENTIC_SYSTEM.md](AGENTIC_SYSTEM.md), the HTTP contract in [ENDPOINTS.md](../../../docs/ENDPOINTS.md).
 
 ## 1. What it does
 
@@ -25,21 +25,21 @@ interfaces/http  ──▶  application  ──▶  domain  ◀──  infrastru
                  (shared and config are used by every layer)
 ```
 
-| Layer            | Package                       | Holds                                                                 | May import                                  |
-| ---------------- | ----------------------------- | --------------------------------------------------------------------- | ------------------------------------------- |
-| Domain           | `case_brain.domain`           | events, the case projection, playbook rules, priority, money, schedule, vendor search, reply claim check, guardrail policy | domain, shared |
-| Application      | `case_brain.application`      | the case pipeline (use case), memory, precedents, detectors, tickets, evals, janitor, branches, versions, checks | everything but interfaces |
-| Agents           | `case_brain.agents`           | ADK agent definitions, schemas, runner, fallbacks, classifier, MCP tools and servers | everything but interfaces |
-| Infrastructure   | `case_brain.infrastructure`   | SQLite event store, data pack reader, Neo4j and in-memory graphs, guardrail and scenario stores, tracing, Phoenix, ontology | domain, shared, config, infrastructure |
-| Interfaces       | `case_brain.interfaces.http`  | FastAPI app factory, routers per area, request schemas; serves frontend/brain-dashboard | everything |
-| Shared           | `case_brain.shared`           | text trimming for events, redaction of personal data                  | shared                                      |
+| Layer          | Package                      | Holds                                                                                                                       | May import                             |
+| -------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Domain         | `case_brain.domain`          | events, the case projection, playbook rules, priority, money, schedule, vendor search, reply claim check, guardrail policy  | domain, shared                         |
+| Application    | `case_brain.application`     | the case pipeline (use case), memory, precedents, detectors, tickets, evals, janitor, branches, versions, checks            | everything but interfaces              |
+| Agents         | `case_brain.agents`          | ADK agent definitions, schemas, runner, fallbacks, classifier, MCP tools and servers                                        | everything but interfaces              |
+| Infrastructure | `case_brain.infrastructure`  | SQLite event store, data pack reader, Neo4j and in-memory graphs, guardrail and scenario stores, tracing, Phoenix, ontology | domain, shared, config, infrastructure |
+| Interfaces     | `case_brain.interfaces.http` | FastAPI app factory, routers per area, request schemas; serves frontend/brain-dashboard                                     | everything                             |
+| Shared         | `case_brain.shared`          | text trimming for events, redaction of personal data                                                                        | shared                                 |
 
 ```
 backend/case-brain/
   pyproject.toml, uv.lock     Python 3.12 package `sparekey-case-brain` (src layout, hatchling)
   Makefile                    setup, test, lint, run, dev, eval, eval-offline, janitor, ontology-*
   Dockerfile                  one non-root image for brain, both MCP servers and the seed job (built from the repo root)
-  docs/                       ARCHITECTURE.md, AGENTIC_SYSTEM.md, API.md, GOLDEN.md
+  docs/                       ARCHITECTURE.md, AGENTIC_SYSTEM.md, GOLDEN.md
   ontology/exports/           drop an auto-ontology model export here
   src/case_brain/
     config.py                 settings from the environment
@@ -138,7 +138,7 @@ deploy/local/compose.yaml     neo4j, phoenix, seed, mcp-data, mcp-tools, brain, 
 | 10  | Act                     | `actuator`                   | no                               | jobs and notices (simulated)                    | `job.created`, `step.executed`                           |
 | 11  | Reply                   | `writer_agent`               | Gemini (fast)                    | ADK                                             | draft reply                                              |
 | 11b | Review                  | `reviewer`, `reviewer_agent` | code; Gemini (fast) on a finding | claim check, rewrite, template, leak filter     | `reply.reviewed`, `reply.sent`                           |
-| 12  | Project + meter         | `projection`, `meter`        | no                               | `domain.case.apply()`, `RunBudget`                   | `case.state`, `usage.recorded`, `budget.status`          |
+| 12  | Project + meter         | `projection`, `meter`        | no                               | `domain.case.apply()`, `RunBudget`              | `case.state`, `usage.recorded`, `budget.status`          |
 
 Operator questions: steps 1, 3 and 7, then `answer.sent`. No case is opened.
 
@@ -482,17 +482,17 @@ Family chips in the legend hide a band. The player's step list shows each event 
 compared 3 vendors and chose …"), grouped by turn; tool calls, usage and passed checks stay out of the list. Network
 and 3D views remain.
 
-The full HTTP reference for a separate web app is `docs/API.md`; set `CORS_ORIGINS` to allow its origin.
+The full HTTP reference for a separate web app is `docs/ENDPOINTS.md` at the repository root; set `CORS_ORIGINS` to allow its origin.
 
 ## 7. Latency
 
-| Setting (live, 4 benchmark messages)                                      | Mean run | p95    |
-| ------------------------------------------------------------------------- | -------- | ------ |
-| Gemini 3.8 Flash, default thinking, no tool budget (28 Nov)               | 64 s     |        |
-| `standard`: main model for investigator and planner, thinking low         | 23.5 s   | 25.3 s |
-| `balanced` (default): small model except planner and vision; Jev fast path | 10.2 s   | 12.9 s |
-| `fast`: small model everywhere; Jev fast path                             | 5.9 s    | 9.8 s  |
-| Fallback path (no LLM)                                                    | under 1 s |       |
+| Setting (live, 4 benchmark messages)                                       | Mean run  | p95    |
+| -------------------------------------------------------------------------- | --------- | ------ |
+| Gemini 3.8 Flash, default thinking, no tool budget (28 Nov)                | 64 s      |        |
+| `standard`: main model for investigator and planner, thinking low          | 23.5 s    | 25.3 s |
+| `balanced` (default): small model except planner and vision; Jev fast path | 10.2 s    | 12.9 s |
+| `fast`: small model everywhere; Jev fast path                              | 5.9 s     | 9.8 s  |
+| Fallback path (no LLM)                                                     | under 1 s |        |
 
 Profiles, the Jev fast path, the measurements and the metrics are described in `docs/AGENTIC_SYSTEM.md`
 ("Models, latency and metrics"). `make bench` repeats the measurement.
@@ -503,31 +503,31 @@ Profiles, the Jev fast path, the measurements and the metrics are described in `
 - Tool inputs: id format checks. Graph: named queries only. API: pydantic models with length and pattern limits.
 - Planner limited to the playbook's allowed steps. Money, relocation and night-team steps need a human. One job per
   building incident. Reply leak filter.
-- Containers: non-root, read-only filesystems for the MCP servers, localhost ports. Secrets only in `backend/case-brain/.env`.
+- Containers: non-root, read-only filesystems for the MCP servers, localhost ports. Secrets only in the root `.env`.
 - Gates: ruff (lint and format), pytest including the layer rules.
 
 ## 9. Open
 
-| Item                                                                                             | Why it matters                                      | Suggested owner |
-| ------------------------------------------------------------------------------------------------ | --------------------------------------------------- | --------------- |
-| Latency under 10 s: investigator on the lite model or fewer tool rounds                          | 22–30 s per guest message now                       | Brain / AI      |
-| Real vendor prices and calendars in `vendors.yaml` (most are assumed)                            | Budget decisions use assumed prices                 | Ops             |
-| Confirm or remove the generic 24/7 emergency service in `vendors.yaml`                           | Placeholder, not in the pack                        | Ops             |
-| Frozen graph snapshot for evals; alert a human when the eval score stays low                     | Repeatability; no maintenance loop                  | Data / eval     |
-| Planner drift: Henrik's broken washing machine got a router job from his older wifi thread       | Memory can pull the plan to an old topic            | Brain / AI      |
-| Real Gemini 3.x prices in `guardrails.yaml`                                                      | Cost meter uses 2.5 list prices as placeholders     | Brain / AI      |
-| Embedding similarity for precedents (message text), not only unit/building/type                  | Cross-building precedents for rare problems         | Data            |
-| Thread summarisation for long conversations                                                      | Prompt size grows with the thread                   | Brain / AI      |
-| Split action on tickets (two problems in one thread)                                             | Follow-up rule attaches to the latest open case     | Backend         |
-| Compare Jev vs local classifier on S01–S14 (accuracy, latency)                                   | Evidence for the routing choice                     | Data / eval     |
-| Test the S09 outage question through `web_search` (Tavily)                                       | Web search has not been exercised by the agent yet  | Brain / AI      |
-| Run the real auto-ontology stack on `arbio.sqlite`; export; `make seed`                          | Bootstrap model only so far                         | Data            |
-| Replay clock: play `situations.json` timed events through `/api/ask`                             | Demo engine and eval harness                        | Backend         |
-| "Works again?" follow-up, case close and reopen with evidence (demo beats 140–160 s)             | Close rule: fixed and the guest confirms            | Backend         |
-| What-if replay: change the 90-minute window, replay, show changed outcomes (demo beat 160–175 s) | Mentor beat                                         | Backend         |
-| Guest page in Arbio's design (replace the dead-end "Report an issue")                            | Current UI is a dev/ops view                        | Frontend        |
-| Vonage step-up, Gradium voice, ClickHouse counts                                                 | Partner tech in the demo script                     | Platform        |
-| CI job for `backend/case-brain/` (pytest + ruff); decide on Python next to the TypeScript workspaces          | `AGENTS.md` says TypeScript; CI runs only Bun tests | Team decision   |
-| Integration with `feat/playbook-engine` (TS): brain as a service behind the TS app, or port      | Avoid two playbooks                                 | Team decision   |
-| Phoenix persistence and Neo4j hardening before any shared deployment                             | Traces live in tmpfs; local passwords               | Platform        |
-| Eval report: S01–S14 through the replay → KPI table                                              | Proof for the jury                                  | Data / eval     |
+| Item                                                                                                 | Why it matters                                      | Suggested owner |
+| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------- | --------------- |
+| Latency under 10 s: investigator on the lite model or fewer tool rounds                              | 22–30 s per guest message now                       | Brain / AI      |
+| Real vendor prices and calendars in `vendors.yaml` (most are assumed)                                | Budget decisions use assumed prices                 | Ops             |
+| Confirm or remove the generic 24/7 emergency service in `vendors.yaml`                               | Placeholder, not in the pack                        | Ops             |
+| Frozen graph snapshot for evals; alert a human when the eval score stays low                         | Repeatability; no maintenance loop                  | Data / eval     |
+| Planner drift: Henrik's broken washing machine got a router job from his older wifi thread           | Memory can pull the plan to an old topic            | Brain / AI      |
+| Real Gemini 3.x prices in `guardrails.yaml`                                                          | Cost meter uses 2.5 list prices as placeholders     | Brain / AI      |
+| Embedding similarity for precedents (message text), not only unit/building/type                      | Cross-building precedents for rare problems         | Data            |
+| Thread summarisation for long conversations                                                          | Prompt size grows with the thread                   | Brain / AI      |
+| Split action on tickets (two problems in one thread)                                                 | Follow-up rule attaches to the latest open case     | Backend         |
+| Compare Jev vs local classifier on S01–S14 (accuracy, latency)                                       | Evidence for the routing choice                     | Data / eval     |
+| Test the S09 outage question through `web_search` (Tavily)                                           | Web search has not been exercised by the agent yet  | Brain / AI      |
+| Run the real auto-ontology stack on `arbio.sqlite`; export; `make seed`                              | Bootstrap model only so far                         | Data            |
+| Replay clock: play `situations.json` timed events through `/api/ask`                                 | Demo engine and eval harness                        | Backend         |
+| "Works again?" follow-up, case close and reopen with evidence (demo beats 140–160 s)                 | Close rule: fixed and the guest confirms            | Backend         |
+| What-if replay: change the 90-minute window, replay, show changed outcomes (demo beat 160–175 s)     | Mentor beat                                         | Backend         |
+| Guest page in Arbio's design (replace the dead-end "Report an issue")                                | Current UI is a dev/ops view                        | Frontend        |
+| Vonage step-up, Gradium voice, ClickHouse counts                                                     | Partner tech in the demo script                     | Platform        |
+| CI job for `backend/case-brain/` (pytest + ruff); decide on Python next to the TypeScript workspaces | `AGENTS.md` says TypeScript; CI runs only Bun tests | Team decision   |
+| Integration with `feat/playbook-engine` (TS): brain as a service behind the TS app, or port          | Avoid two playbooks                                 | Team decision   |
+| Phoenix persistence and Neo4j hardening before any shared deployment                                 | Traces live in tmpfs; local passwords               | Platform        |
+| Eval report: S01–S14 through the replay → KPI table                                                  | Proof for the jury                                  | Data / eval     |

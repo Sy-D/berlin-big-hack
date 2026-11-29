@@ -9,7 +9,7 @@ Node 22 and Express service behind the SpareKey operations pages in `frontend/sp
   development), answer Poppy's calls, talk to Poppy, see their tasks, plan visits and read messages. The office
   adds workers by role in the console (`/operator-login`) and shares a one-time setup code. Passkeys are bound to
   `SPAREKEY_PASSKEY_ORIGIN` (default `ORIGIN`).
-- **Guest app** (`/sparekey-guest.html`): the bridge to the case brain. Guests talk to the brain by username (no
+- **Guest call app** (`/guest`): the bridge to the case brain. Guests talk to the brain by username (no
   phone number) and receive call-backs and recorded voice messages.
 
 Every route: [`docs/ENDPOINTS.md`](../../docs/ENDPOINTS.md#sparekey-api-port-3100). How the guest app reaches the
@@ -17,7 +17,7 @@ case brain: [`backend/case-brain/docs/CHANNELS.md`](../case-brain/docs/CHANNELS.
 
 ## Local setup
 
-From the repository root, `make env` creates `.env` from `.env.example`. It also writes the token shared with the
+From the repository root, `make env` creates the shared root `.env` from `.env.example`. It also writes the token shared with the
 case brain (`SPAREKEY_BRAIN_TOKEN`) and the Web Push keys. `make up` runs the service in the compose stack. Without
 containers:
 

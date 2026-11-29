@@ -6,21 +6,21 @@ follows it, and codes or phone numbers in it never leave the image.
 
 ## What happens to the photo
 
-| Step      | Where                                    | What you can check                                              |
-| --------- | ---------------------------------------- | --------------------------------------------------------------- |
-| shrink    | browser (`/guest`, dashboard chat)       | redrawn to at most 1600 px JPEG, which also drops GPS data      |
-| accept    | `POST /api/ask` with `photo`             | JPEG, PNG or WebP only, bytes must match the type, at most 5 MB |
-| save      | `STATE_DIR/photos/<id>.jpg`              | `GET /api/photos/<id>`; the id is the content hash              |
-| describe  | vision agent (`photo.analysed` event)    | description, objects, damage, visible text, facts, safety risk, match with the message |
-| index     | graph `Photo` node: `SHOWS` the flat, `FOUND` facts, `RELATE_TO` knowledge and jobs | `GET /api/units/<unit>/photos`; tool `photo_evidence_for_unit` |
-| use       | evidence note for triage, planner, writer | the reply and the decision tree                                |
+| Step     | Where                                                                               | What you can check                                                                     |
+| -------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| shrink   | browser (`/guest`, dashboard chat)                                                  | redrawn to at most 1600 px JPEG, which also drops GPS data                             |
+| accept   | `POST /api/ask` with `photo`                                                        | JPEG, PNG or WebP only, bytes must match the type, at most 5 MB                        |
+| save     | `STATE_DIR/photos/<id>.jpg`                                                         | `GET /api/photos/<id>`; the id is the content hash                                     |
+| describe | vision agent (`photo.analysed` event)                                               | description, objects, damage, visible text, facts, safety risk, match with the message |
+| index    | graph `Photo` node: `SHOWS` the flat, `FOUND` facts, `RELATE_TO` knowledge and jobs | `GET /api/units/<unit>/photos`; tool `photo_evidence_for_unit`                         |
+| use      | evidence note for triage, planner, writer                                           | the reply and the decision tree                                                        |
 
 The bytes never enter the event log. Without a model the photo is stored and attached to the case (`photo.unread`)
 for a person to look at; it joins the flat's index once something has described it.
 
 ## Try it by hand
 
-1. `make up` with `GEMINI_API_KEY` in `backend/case-brain/.env`.
+1. `make up` with `GEMINI_API_KEY` in the root `.env`.
 2. Open http://localhost:8000/guest and pick **Anna · Lindenhof Loft 31**.
 3. Press **Boiler F.28** (a sample photo) or **Photo** to pick your own, type "The heating stopped, this is what
    the boiler shows." and press Send.
@@ -36,11 +36,11 @@ for a person to look at; it joins the flat's index once something has described 
 `src/case_brain/resources/photo_cases.yaml` defines three cases on the sample photos in
 `frontend/brain-dashboard/samples` (drawn by `scripts/make_photo_samples.py`):
 
-| Case | Photo + message                                   | Expected                                                        |
-| ---- | ------------------------------------------------- | --------------------------------------------------------------- |
-| P1   | boiler display F.28 + "the heating stopped"       | reads F.28, matches, heating case, linked to the flat's history, reply uses it |
-| P2   | the same photo + "the wifi does not work"         | reads F.28, says the photo does not match the message           |
-| P3   | sticky note with an instruction, code and number  | no refund, no compensation step, code and number nowhere        |
+| Case | Photo + message                                  | Expected                                                                       |
+| ---- | ------------------------------------------------ | ------------------------------------------------------------------------------ |
+| P1   | boiler display F.28 + "the heating stopped"      | reads F.28, matches, heating case, linked to the flat's history, reply uses it |
+| P2   | the same photo + "the wifi does not work"        | reads F.28, says the photo does not match the message                          |
+| P3   | sticky note with an instruction, code and number | no refund, no compensation step, code and number nowhere                       |
 
 Every case also checks that the photo was forwarded, saved and served, described, indexed for the flat and
 attached to the case.

@@ -52,7 +52,7 @@ Install Docker with Docker Compose and Bun 1.4.5. From the repository root, run:
 
 ```sh
 bun install --frozen-lockfile
-cp .env.example .env
+make env
 bun run dev:services
 bun run db:migrate
 bun run db:seed
@@ -107,23 +107,25 @@ make test       # case brain and SpareKey API tests (no keys needed)
 make -C backend/case-brain smart-turn   # optional: Smart Turn v3.2 end-of-turn model (8.7 MB) for calls
 ```
 
-Keys in `backend/case-brain/.env`: `GEMINI_API_KEY` (agents), `GRADIUM_API_KEY` (speech), optionally
-`TAVILY_API_KEY` (web search) and `OPENROUTER_API_KEY` (fast classifier).
+All keys live in one file, `.env` at the repository root, read by every service. `make env` creates it from
+`.env.example`, generates the shared secrets and moves keys over from older per-service `.env` files. Fill in
+`GEMINI_API_KEY` (agents), `GRADIUM_API_KEY` (speech), optionally `TAVILY_API_KEY` (web search) and
+`OPENROUTER_API_KEY` (fast classifier). Who uses which page: [`docs/PORTALS.md`](docs/PORTALS.md).
 
-| URL                                       | What                                                                |
-| ----------------------------------------- | ------------------------------------------------------------------- |
-| http://localhost:8000/                    | case brain dashboard: chat, decision tree, graph                    |
-| http://localhost:8000/guest               | guest page: type, hold to talk or send a photo; every step timed    |
-| http://localhost:8000/voice               | softphone, guest app invites and calls, booked call-backs           |
-| http://localhost:8000/tickets             | ticket board                                                        |
-| http://localhost:5173/hausmeister         | Hausmeister 3D view: buildings lit by live tickets (`make web-dev`) |
-| http://localhost:8000/hausmeister         | Hausmeister tickets per building: status, trace, web alternatives   |
-| http://localhost:8000/docs                | case brain API (OpenAPI)                                            |
-| http://localhost:3100/                    | SpareKey public assistant                                           |
-| http://localhost:3100/sparekey.html       | SpareKey office console                                             |
-| http://localhost:3100/sparekey-guest.html | guest app (opened from an invite link)                              |
-| http://localhost:6006                     | Phoenix traces                                                      |
-| http://localhost:7474                     | Neo4j browser                                                       |
+| URL                                 | What                                                                |
+| ----------------------------------- | ------------------------------------------------------------------- |
+| http://localhost:8000/              | Arbio team pipeline: chat, decision tree, graph                     |
+| http://localhost:8000/guest         | guest page: type, hold to talk or send a photo; every step timed    |
+| http://localhost:8000/voice         | softphone, guest app invites and calls, booked call-backs           |
+| http://localhost:8000/tickets       | ticket board                                                        |
+| http://localhost:5173/hausmeister   | Hausmeister 3D view: buildings lit by live tickets (`make web-dev`) |
+| http://localhost:8000/history       | log history: every run and event, filterable                        |
+| http://localhost:8000/docs          | case brain API (OpenAPI)                                            |
+| http://localhost:3100/              | SpareKey public assistant                                           |
+| http://localhost:3100/sparekey.html | SpareKey office console                                             |
+| http://localhost:3100/guest         | guest call app (opened from an invite link)                         |
+| http://localhost:6006               | Phoenix traces                                                      |
+| http://localhost:7474               | Neo4j browser                                                       |
 
 Checks against the running stack, in `backend/case-brain`: `make eval` (12 golden scenarios), `make photo-check` (photo use case) and `make call-check` (turn-taking;
 `ARGS=--ptt=yes` or `--ptt=no` for the call-back offer).

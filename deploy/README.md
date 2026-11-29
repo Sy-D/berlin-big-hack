@@ -32,5 +32,5 @@ Host ports can be moved with `SPAREKEY_PORT`, `BRAIN_PORT`, `MCP_DATA_PORT`, `MC
 `NEO4J_BOLT_PORT` and `PHOENIX_PORT`; `make ports` checks they are free. The seed job retries while a new Neo4j
 database is still starting.
 
-Secrets come from `backend/case-brain/.env` and `backend/sparekey-api/.env` (git-ignored; `make env` creates them).
+Secrets come from the root `.env` (git-ignored; `make env` creates it). A `backend/<service>/.env`, if present, overrides it for that service.
 The Arbio data pack is mounted read-only from `ARBIO_DATA_HOST_DIR` (the root Makefile sets it from `DATA`).

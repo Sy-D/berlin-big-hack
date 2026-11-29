@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/static/sparekey-logo.svg" />
+    <title>SpareKey · log history</title>
+    <style>
+      :root {
+        --bg: #f4f4f1;
+        --card: #fff;
+        --ink: #121212;
+        --mut: #6b6b6b;
+        --line: #e2e2dc;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          13px/1.45 Inter,
+          system-ui,
+          sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      header {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--line);
+        background: var(--card);
+        flex-wrap: wrap;
+      }
+      h1 {
+        font-size: 15px;
+        margin: 0;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(280px, 1fr) 2fr;
+        gap: 12px;
+        padding: 12px 16px;
+      }
+      @media (max-width: 900px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 12px;
+        min-width: 0;
+      }
+      h2 {
+        font-size: 13px;
+        margin: 0 0 8px;
+      }
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      input,
+      select {
+        font: inherit;
+        padding: 4px 6px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: #fff;
+      }
+      .run {
+        display: block;
+        width: 100%;
+        text-align: left;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #fff;
+        padding: 6px 8px;
+        margin-bottom: 6px;
+        font: inherit;
+        cursor: pointer;
+      }
+      .run[aria-pressed="true"] {
+        outline: 2px solid var(--ink);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      td,
+      th {
+        border-bottom: 1px solid var(--line);
+        padding: 4px 6px;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        font-weight: 600;
+        color: var(--mut);
+        font-size: 12px;
+      }
+      td.when {
+        white-space: nowrap;
+        color: var(--mut);
+      }
+      .small {
+        font-size: 12px;
+        color: var(--mut);
+      }
+    </style>
+    <link rel="stylesheet" href="/static/common.css" />
+    <script src="/static/common.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>
+        <img
+          src="/static/sparekey-logo.svg"
+          alt=""
+          width="22"
+          height="22"
+          style="margin-right: 6px; vertical-align: -5px"
+        /><span>SpareKey</span> log history
+      </h1>
+      <span id="nav"></span>
+      <span class="small">Every event the case brain recorded: runs, decisions, jobs, tickets, calls.</span>
+    </header>
+    <main>
+      <section class="card">
+        <h2>Runs</h2>
+        <p class="small">One run per guest message, call turn or scheduled job. Newest first.</p>
+        <div id="runs"></div>
+      </section>
+      <section class="card">
+        <h2 id="logTitle">Event log</h2>
+        <div class="filters">
+          <input id="caseFilter" placeholder="case id (case-…)" maxlength="40" />
+          <input id="typeFilter" placeholder="event type contains…" maxlength="40" />
+          <select id="actorFilter"><option value="">every actor</option></select>
+          <a class="nav" id="traceLink" hidden>Open in decision trace</a>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>When</th>
+              <th>Event</th>
+              <th>Actor</th>
+              <th>Case</th>
+              <th>What happened</th>
+            </tr>
+          </thead>
+          <tbody id="log"></tbody>
+        </table>
+        <p class="small" id="count"></p>
+      </section>
+    </main>
+    <script>
+      $("nav").innerHTML = nav("/history");
+      const state = { run: null, events: [] };
+      const when = (iso) => new Date(iso).toLocaleString([], { dateStyle: "short", timeStyle: "medium" });
+
+      async function loadRuns() {
+        const runs = await api("/api/runs?limit=100");
+        $("runs").innerHTML =
+          runs
+            .map(
+              (r) => `<button class="run" data-run="${esc(r.run_id)}" aria-pressed="${r.run_id === state.run}">
+                <b>${esc(r.actor || "system")}</b> <span class="small">${esc(when(r.at))} · ${esc(r.events)} events${r.case_id ? " · " + esc(r.case_id) : ""}${r.mode ? " · " + esc(r.mode) : ""}</span>
+                <div>${esc(r.text || "(no message)")}</div></button>`,
+            )
+            .join("") || '<p class="small">No runs yet.</p>';
+      }
+
+      async function loadEvents() {
+        const q = new URLSearchParams();
+        if (state.run) q.set("run_id", state.run);
+        const caseId = $("caseFilter").value.trim();
+        if (/^case-[\w-]{1,35}$/.test(caseId)) q.set("case_id", caseId);
+        state.events = (await api("/api/events?" + q)).reverse();
+        const actors = [...new Set(state.events.map((e) => e.actor))].sort();
+        const chosen = $("actorFilter").value;
+        $("actorFilter").innerHTML =
+          '<option value="">every actor</option>' +
+          actors.map((a) => `<option ${a === chosen ? "selected" : ""}>${esc(a)}</option>`).join("");
+        render();
+      }
+
+      function render() {
+        const type = $("typeFilter").value.trim().toLowerCase();
+        const actor = $("actorFilter").value;
+        const rows = state.events.filter(
+          (e) => (!type || e.type.toLowerCase().includes(type)) && (!actor || e.actor === actor),
+        );
+        $("log").innerHTML = rows
+          .slice(0, 500)
+          .map(
+            (e) => `<tr><td class="when">${esc(when(e.at))}<div class="small">#${esc(e.seq)}</div></td>
+              <td><span class="tag">${esc(e.type)}</span></td>
+              <td style="color:${actorColor(e.actor)}">${esc(e.actor)}</td>
+              <td>${esc(e.case_id || "")}</td>
+              <td>${readable(e).line || esc(e.summary)}</td></tr>`,
+          )
+          .join("");
+        $("count").textContent = `${rows.length} of ${state.events.length} events${rows.length > 500 ? " (first 500 shown)" : ""}`;
+        $("logTitle").textContent = state.run ? "Event log of one run" : "Event log";
+        $("traceLink").hidden = !state.run;
+        if (state.run) $("traceLink").href = "/trace?run=" + encodeURIComponent(state.run);
+      }
+
+      $("runs").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-run]");
+        if (!button) return;
+        state.run = state.run === button.dataset.run ? null : button.dataset.run;
+        void loadRuns();
+        void loadEvents();
+      });
+      $("caseFilter").addEventListener("change", () => void loadEvents());
+      $("typeFilter").addEventListener("input", render);
+      $("actorFilter").addEventListener("change", render);
+      void loadRuns();
+      void loadEvents();
+    </script>
+  </body>
+</html>

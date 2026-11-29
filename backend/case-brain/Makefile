@@ -12,10 +12,11 @@ API ?= http://localhost:$(PORT)
 help: ## list targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-20s %s\n", $$1, $$2}'
 
-env: ## create .env from the example and generate local passwords (Neo4j, Phoenix)
-	@test -f .env || (cp .env.example .env && echo "created backend/case-brain/.env")
-	@for k in NEO4J_PASSWORD PHOENIX_SECRET PHOENIX_ADMIN_SECRET; do \
-	  grep -qE "^$$k=.+" .env || (grep -q "^$$k=" .env && sed -i "s/^$$k=.*/$$k=$$(openssl rand -hex 24)/" .env || echo "$$k=$$(openssl rand -hex 24)" >> .env); done
+# Keys live in the repository root .env (`make env` there); a local .env here, if present, overrides it.
+LOAD_ENV := set -a; source ../../.env; [ ! -f .env ] || source .env; set +a
+
+env: ## create the root .env (shared by every service)
+	@$(MAKE) -s -C ../.. env
 
 setup: ## install Python dependencies (uv)
 	unset VIRTUAL_ENV; uv sync
@@ -32,8 +33,8 @@ format: ## apply ruff fixes and formatting
 run: ## run the API on :$(PORT) (default 8000) without containers (in-memory graph, no models)
 	unset VIRTUAL_ENV; $(OFFLINE) uv run uvicorn case_brain.interfaces.http.app:app --port $(PORT)
 
-dev: env ## run the API with hot reload and keys from .env (start Neo4j/MCP with `make up` at the root, or set GRAPH_ENABLED=0)
-	unset VIRTUAL_ENV; set -a; source .env; set +a; ARBIO_DATA_DIR=$(ARBIO_DATA_HOST_DIR) \
+dev: env ## run the API with hot reload and keys from the root .env (start Neo4j/MCP with `make up` at the root, or set GRAPH_ENABLED=0)
+	unset VIRTUAL_ENV; $(LOAD_ENV); ARBIO_DATA_DIR=$(ARBIO_DATA_HOST_DIR) \
 	  PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006/v1/traces PHOENIX_API_KEY=$$PHOENIX_ADMIN_SECRET \
 	  uv run uvicorn case_brain.interfaces.http.app:app --reload --port $(PORT)
 
@@ -59,8 +60,8 @@ eval-offline: ## golden eval without keys or containers (deterministic path)
 	[print(r['id'],r['score'],r['failed']) for r in d['results']]"
 
 PROFILES ?= fast balanced standard
-bench: env ## live latency/cost per reasoning profile (keys from .env; Neo4j and MCP from `make up`); PROFILES=, REPEAT=
-	@unset VIRTUAL_ENV; mkdir -p .state; : > .state/bench.jsonl; set -a; source .env; set +a; \
+bench: env ## live latency/cost per reasoning profile (keys from the root .env; Neo4j and MCP from `make up`); PROFILES=, REPEAT=
+	@unset VIRTUAL_ENV; mkdir -p .state; : > .state/bench.jsonl; $(LOAD_ENV); \
 	for p in $(PROFILES); do echo "running $$p ..."; \
 	  REASONING=$$p ARBIO_DATA_DIR=$(ARBIO_DATA_HOST_DIR) PHOENIX_COLLECTOR_ENDPOINT= \
 	  uv run python -m case_brain.application.bench --repeat $(or $(REPEAT),1) >> .state/bench.jsonl || exit 1; done; \

@@ -5,7 +5,8 @@ problem; the Hausmeister ticket is the building-side work that follows from it, 
 Verwaltung opens by hand. This is the base for the Hausmeister portal for Arbio partners: one login per Hausmeister,
 their buildings' tickets, and a 3D view of each of their buildings.
 
-Pages: http://localhost:8000/hausmeister (plain board) and http://localhost:5173/hausmeister (3D view, below). API:
+Page: http://localhost:5173/hausmeister (3D view and every ticket action, below; the old link
+http://localhost:8000/hausmeister redirects there). API:
 `docs/ENDPOINTS.md`, section "Hausmeister tickets".
 
 ## 3D view

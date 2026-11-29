@@ -15,7 +15,7 @@ self.addEventListener('push', (event) => {
       body: 'Your property support is calling about your stay. Tap to answer.',
       icon: '/sparekey-icon-192.png', badge: '/sparekey-icon-192.png',
       tag: `sparekey-call-${payload.callId}`, requireInteraction: true, renotify: true, vibrate: [300, 150, 300, 150, 300],
-      data: { url: `/sparekey-guest.html?call=${payload.callId}` }
+      data: { url: `/guest?call=${payload.callId}` }
     }));
     return;
   }
@@ -24,7 +24,7 @@ self.addEventListener('push', (event) => {
       body: 'An update about your stay. Tap to listen.',
       icon: '/sparekey-icon-192.png', badge: '/sparekey-icon-192.png',
       tag: `sparekey-voice-${payload.messageId}`,
-      data: { url: `/sparekey-guest.html?message=${payload.messageId}` }
+      data: { url: `/guest?message=${payload.messageId}` }
     }));
     return;
   }

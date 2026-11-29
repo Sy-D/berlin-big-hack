@@ -24,9 +24,16 @@ def tickets_page() -> FileResponse:
     return FileResponse(STATIC / "tickets.html")
 
 
-@router.get("/hausmeister")
-def hausmeister_page() -> FileResponse:
-    return FileResponse(STATIC / "hausmeister.html")
+@router.get("/history")
+def history_page() -> FileResponse:
+    """Log history: every run and event the brain recorded, filterable by run, case, type and actor."""
+    return FileResponse(STATIC / "history.html")
+
+
+@router.get("/hausmeister", include_in_schema=False)
+def hausmeister_redirect() -> RedirectResponse:
+    """The Hausmeister portal is the web app's 3D view; the old board page is gone."""
+    return RedirectResponse(f"{SETTINGS.web_app_url}/hausmeister")
 
 
 @router.get("/guest")

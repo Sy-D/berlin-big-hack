@@ -222,15 +222,16 @@ function meterHtml(m) {
   </div>`;
 }
 
+// The Arbio team portal: the case brain's pipeline, decision trace and log history, plus test tools. Hausmeister and
+// guests have their own portals (frontend/web /hausmeister, and the Poppy app on the SpareKey API).
 function nav(active) {
   const items = [
-    ["/", "Ask"],
+    ["/", "Pipeline"],
     ["/trace", "Decision trace"],
+    ["/history", "Log history"],
     ["/tickets", "Tickets"],
-    ["/hausmeister", "Hausmeister"],
-    ["/guest", "Guest"],
-    ["/voice", "Call"],
-    ["/twin/", "3D building"],
+    ["/voice", "Call lab"],
+    ["/guest", "Guest simulator"],
   ];
   return items
     .map(([h, t]) => `<a class="nav ${active === h ? "cur" : ""}" href="${h}">${t}</a>`)

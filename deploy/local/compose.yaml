@@ -1,6 +1,6 @@
 # SpareKey, whole stack on one machine: the SpareKey API and web app, the case brain, its two MCP servers, Neo4j and
-# Phoenix. Run it with `make up` from the repository root. Secrets come from backend/case-brain/.env and
-# backend/sparekey-api/.env (both git-ignored). Every port binds to 127.0.0.1; host ports can be moved with
+# Phoenix. Run it with `make up` from the repository root. Keys and secrets come from the root .env
+# (git-ignored; `make env` creates it); a backend/<service>/.env, if present, overrides it for that service. Every port binds to 127.0.0.1; host ports can be moved with
 # SPAREKEY_PORT, BRAIN_PORT, MCP_DATA_PORT, MCP_TOOLS_PORT, NEO4J_HTTP_PORT, NEO4J_BOLT_PORT and PHOENIX_PORT.
 name: sparekey
 
@@ -9,14 +9,17 @@ x-app: &app
     context: ../..
     dockerfile: backend/case-brain/Dockerfile
   image: sparekey-case-brain:dev
-  env_file: [../../backend/case-brain/.env]
+  env_file:
+    - path: ../../.env
+    - path: ../../backend/case-brain/.env
+      required: false
   environment:
     ARBIO_DATA_DIR: /data
     NEO4J_URI: bolt://neo4j:7687
     MCP_DATA_URL: http://mcp-data:8101/mcp
     MCP_TOOLS_URL: http://mcp-tools:8102/mcp
     PHOENIX_COLLECTOR_ENDPOINT: http://phoenix:6006/v1/traces
-    PHOENIX_API_KEY: ${PHOENIX_ADMIN_SECRET:?set PHOENIX_ADMIN_SECRET in backend/case-brain/.env}
+    PHOENIX_API_KEY: ${PHOENIX_ADMIN_SECRET:?set PHOENIX_ADMIN_SECRET in .env (make env)}
   volumes:
     - ${ARBIO_DATA_HOST_DIR:?set ARBIO_DATA_HOST_DIR to the Arbio data pack (make up does)}:/data:ro
   read_only: true
@@ -27,7 +30,7 @@ services:
   neo4j:
     image: neo4j:2026.10.2-community
     environment:
-      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?set NEO4J_PASSWORD in backend/case-brain/.env}
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?set NEO4J_PASSWORD in .env (make env)}
       NEO4J_server_memory_heap_max__size: 1G
     ports: ["127.0.0.1:${NEO4J_HTTP_PORT:-7474}:7474", "127.0.0.1:${NEO4J_BOLT_PORT:-7687}:7687"]
     volumes: [neo4j-data:/data]
@@ -48,7 +51,7 @@ services:
     tmpfs: [/tmp]
     environment:
       PHOENIX_WORKING_DIR: /tmp/phoenix
-      PHOENIX_SECRET: ${PHOENIX_SECRET:?set PHOENIX_SECRET in backend/case-brain/.env}
+      PHOENIX_SECRET: ${PHOENIX_SECRET:?set PHOENIX_SECRET in .env (make env)}
       PHOENIX_ADMIN_SECRET: ${PHOENIX_ADMIN_SECRET}
 
   seed:
@@ -111,6 +114,7 @@ services:
       dockerfile: backend/sparekey-api/Dockerfile
     image: sparekey-api:dev
     env_file:
+      - path: ../../.env
       - path: ../../backend/sparekey-api/.env
         required: false
     environment:
