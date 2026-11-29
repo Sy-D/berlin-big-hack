@@ -5,8 +5,10 @@ Node 22 and Express service behind the SpareKey operations pages in `frontend/sp
 - **Public assistant** (`/`): guests and staff report a problem by voice, chat or photo, without an account.
 - **Office console** (`/sparekey.html`): cases by property code, workers by role, schedules, follow-ups and guest
   updates.
-- **Staff app** (`/sparekey-staff.html`): workers sign in with an emailed code and take calls from the AI
-  dispatcher.
+- **Poppy Worker** (`/worker`, also `/sparekey-staff.html`): workers sign in with a passkey (or an emailed code in
+  development), answer Poppy's calls, talk to Poppy, see their tasks, plan visits and read messages. The office
+  adds workers by role in the console (`/operator-login`) and shares a one-time setup code. Passkeys are bound to
+  `SPAREKEY_PASSKEY_ORIGIN` (default `ORIGIN`).
 - **Guest app** (`/sparekey-guest.html`): the bridge to the case brain. Guests talk to the brain by username (no
   phone number) and receive call-backs and recorded voice messages.
 

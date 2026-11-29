@@ -1,11 +1,11 @@
 const $ = (id) => document.getElementById(id);
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let snapshot = { issues: [], routes: [], updates: [], jobs: [] }, filter = 'all', activeIssue = null, editedRole = null, updateIssueId = null, toastTimer;
-let activeView = 'overview', searchFrame;
+let activeView = 'overview', searchFrame, nativeWorkersPending;
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle:'medium', timeStyle:'short' });
 const roles = ['Heating & HVAC','Plumbing','Electrical','Field operations'];
 function toast(message) { $('toast').textContent = message; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 4500); }
-async function api(path, body) { const res = await fetch('/api/sparekey' + path, { method: body === undefined ? 'GET' : 'POST', headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }); if (res.status === 401) window.location.replace('/sparekey-staff.html'); const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Could not update SpareKey.'); return data; }
+async function api(path, body) { const res = await fetch('/api/sparekey' + path, { method: body === undefined ? 'GET' : 'POST', headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }); if (res.status === 401) window.location.replace('/operator-login'); const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Could not update Poppy.'); return data; }
 function roleFor(value) { const text = value.toLowerCase(); if (/heat|radiator|boiler|air.?con|hvac|heizung/.test(text)) return roles[0]; if (/leak|water|tap|sink|toilet|pipe|drain|plumb/.test(text)) return roles[1]; if (/light|power|socket|electric|wiring|lamp/.test(text)) return roles[2]; if (/key|lock|door|clean|handover|access/.test(text)) return roles[3]; return 'Review needed'; }
 function tone(issue) { return issue.state === 'done' ? 'done' : issue.followupDue || issue.urgency === 'urgent' ? 'urgent' : issue.state === 'progress' ? 'progress' : 'waiting'; }
 function status(issue) { return issue.state === 'done' ? 'Confirmed done' : issue.followupDue ? 'Follow-up due' : issue.urgency === 'urgent' ? 'Urgent' : issue.state === 'progress' ? 'In progress' : 'Awaiting action'; }
@@ -95,6 +95,7 @@ async function refresh() {
     renderedSnapshot = serialized;
     render();
   }
+  if ($('view-workers').classList.contains('active')) void renderNativeWorkers();
 }
 const views = {
   overview: ['Overview', 'Property operations', 'Guest cases, worker calls, and upcoming visits.'],
@@ -120,12 +121,13 @@ function openView(name) {
   $('pageSubtitle').textContent = subtitle;
   render();
   window.scrollTo(0, 0);
+  if (name === 'workers') void renderNativeWorkers();
 }
 document.querySelectorAll('.nav button').forEach((b) => b.onclick = () => openView(b.dataset.view)); document.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => openView(b.dataset.go));
 document.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => $(b.dataset.close).close());
 $('newRequest').onclick = () => $('requestDialog').showModal();
-$('issueTitle').oninput = () => { const role = roleFor($('issueTitle').value); $('issueRole').value = role; $('routeHint').textContent = role === 'Review needed' ? 'Office review required before routing.' : `SpareKey suggests ${role}.`; };
-$('requestForm').onsubmit = async (event) => { event.preventDefault(); const f = new FormData(event.target); try { await api('/issues', { propertyCode:f.get('property'), guestName:f.get('guest'), problem:`${f.get('title')}. ${f.get('notes') || ''}`.trim(), role:f.get('role'), urgency:f.get('priority') === 'Urgent' ? 'urgent':'normal' }); $('requestDialog').close(); event.target.reset(); await refresh(); openView('requests'); toast('Issue saved in the SpareKey CRM.'); } catch (error) { toast(error.message); } };
+$('issueTitle').oninput = () => { const role = roleFor($('issueTitle').value); $('issueRole').value = role; $('routeHint').textContent = role === 'Review needed' ? 'Office review required before routing.' : `Poppy suggests ${role}.`; };
+$('requestForm').onsubmit = async (event) => { event.preventDefault(); const f = new FormData(event.target); try { await api('/issues', { propertyCode:f.get('property'), guestName:f.get('guest'), problem:`${f.get('title')}. ${f.get('notes') || ''}`.trim(), role:f.get('role'), urgency:f.get('priority') === 'Urgent' ? 'urgent':'normal' }); $('requestDialog').close(); event.target.reset(); await refresh(); openView('requests'); toast('Issue saved in the Poppy CRM.'); } catch (error) { toast(error.message); } };
 document.addEventListener('click', event => {
   const button = event.target.closest('[data-open-issue],[data-follow],[data-task],[data-update],[data-route]');
   if (!button) return;
@@ -161,6 +163,91 @@ document.addEventListener('click', event => {
   $(field + 'When').value = localInput(field === 'follow' ? issue.nextFollowupAt : issue.taskScheduledAt);
   $(field + 'Dialog').showModal();
 });
+async function nativeWorkerRequest(path = '', body) {
+  const response = await fetch('/api/native-workers'+path, body ? {
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+  } : {});
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Could not update this worker.');
+  return data;
+}
+function openInvite() {
+  const select = $('inviteRoute');
+  select.replaceChildren();
+  for (const role of roles) {
+    const route = snapshot.routes.find(item => item.role === role);
+    const slot = !route ? 'primary' : route.backupHandle ? 'none' : 'backup';
+    const suffix = slot === 'backup' ? ' · backup' : slot === 'none' ? ' · create, assign later' : ' · primary';
+    select.add(new Option(role + suffix, role + '|' + slot));
+  }
+  $('nativeWorkerHandle').value = '';
+  $('nativeWorkerHandle').disabled = false;
+  $('createWorkerInvite').hidden = false;
+  $('createWorkerInvite').disabled = false;
+  $('copyWorkerInvite').hidden = true;
+  $('inviteLinkField').hidden = true;
+  $('workerInviteLink').value = '';
+  $('inviteHint').textContent = '';
+  select.disabled = false;
+  $('inviteDialog').showModal();
+}
+$('openWorkerInvite').onclick = openInvite;
+document.querySelector('[data-invite-worker]').onclick = openInvite;
+function showSetup(handle,setupCode) {
+  $('workerInviteLink').value = `Poppy worker username: @${handle}\nOne-time setup code: ${setupCode}\nOn the web, open ${location.origin}/worker and choose “First time? Set up your passkey.”\nOn Android, open Poppy Worker and choose “Set up my passkey.”`;
+  $('inviteLinkField').hidden = false;
+  $('inviteHint').textContent = 'This setup code expires in 7 days.';
+  $('createWorkerInvite').hidden = true;
+  $('copyWorkerInvite').hidden = false;
+  $('inviteRoute').disabled = true;
+  $('nativeWorkerHandle').disabled = true;
+  $('copyWorkerInvite').focus();
+}
+$('inviteForm').onsubmit = async event => {
+  event.preventDefault();
+  const [role,slot] = $('inviteRoute').value.split('|');
+  if (!role) return;
+  $('createWorkerInvite').disabled = true;
+  try {
+    const worker = await nativeWorkerRequest('',{handle:$('nativeWorkerHandle').value,role,slot});
+    showSetup(worker.handle,worker.setupCode);
+    await refresh();
+  } catch (error) { $('inviteHint').textContent = error.message; }
+  finally { $('createWorkerInvite').disabled = false; }
+};
+$('copyWorkerInvite').onclick = async () => {
+  const field = $('workerInviteLink');
+  try {
+    await navigator.clipboard.writeText(field.value);
+    $('inviteHint').textContent = 'Setup details copied. Share them privately with the worker.';
+  } catch {
+    field.focus(); field.select();
+    $('inviteHint').textContent = 'Copy the selected setup details and share them privately.';
+  }
+};
+async function renderNativeWorkers() {
+  if (nativeWorkersPending) return nativeWorkersPending;
+  const target = $('nativeWorkerList');
+  nativeWorkersPending = nativeWorkerRequest().then(({workers}) => {
+    target.innerHTML = workers.map(worker => `<div class="service"><strong>@${esc(worker.handle)}</strong><span class="status ${worker.enrolled?'done':'waiting'}">${worker.enrolled?'Passkey ready':'Passkey pending'}</span>
+      ${worker.enrolled?'':`<button type="button" class="mini-btn" data-native-setup="${esc(worker.handle)}">New setup code</button>`}</div>`).join('') || '<p class="empty">No native worker accounts yet.</p>';
+  }).catch(() => {
+    if (!target.hasChildNodes()) target.textContent = 'Native worker accounts are temporarily unavailable.';
+  }).finally(() => { nativeWorkersPending = null; });
+  return nativeWorkersPending;
+}
+$('nativeWorkerList').onclick = async event => {
+  const handle = event.target.closest('[data-native-setup]')?.dataset.nativeSetup;
+  if (!handle) return;
+  openInvite();
+  $('nativeWorkerHandle').value = handle;
+  try {
+    $('createWorkerInvite').disabled = true;
+    const result = await nativeWorkerRequest('/setup-code',{handle});
+    showSetup(handle,result.setupCode);
+  } catch(error) { $('inviteHint').textContent=error.message; }
+  finally { $('createWorkerInvite').disabled=false; }
+};
 $('routeEditor').onsubmit = async event => {
   event.preventDefault();
   try {
@@ -188,14 +275,14 @@ $('requestSearch').oninput = scheduleSearch;
 $('propertySearch').oninput = scheduleSearch;
 $('chatForm').onsubmit = (event) => { event.preventDefault(); const input = $('chatInput').value.trim(); if (!input) return; $('chatInput').value = ''; const log = $('chatLog'); const user = document.createElement('div'), reply = document.createElement('div'); user.className = 'message user'; user.textContent = input; reply.className = 'message agent'; reply.textContent = /urgent|today|priorit/i.test(input) ? `${snapshot.issues.filter((i) => tone(i) === 'urgent').length} cases need urgent attention. Check Service requests for details.` : 'I can help you review cases in the CRM. Use Service requests to update a guest or schedule a follow-up.'; log.append(user,reply); log.scrollTop = log.scrollHeight; };
 document.querySelectorAll('[data-prompt]').forEach((b) => b.onclick = () => { $('chatInput').value = b.dataset.prompt; $('chatForm').requestSubmit(); });
-$('imageUpload').onchange = () => toast('Attach case photos from the public SpareKey conversation or the staff app.'); $('removeAttachment').onclick = () => { $('imageUpload').value = ''; };
+$('imageUpload').onchange = () => toast('Attach case photos from the public Poppy conversation or the staff app.'); $('removeAttachment').onclick = () => { $('imageUpload').value = ''; };
 $('officeLogout').onclick = async event => {
   const button = event.currentTarget;
   button.disabled = true;
   try {
     const response = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
     if (!response.ok) throw new Error('Sign-out is temporarily unavailable. Please try again.');
-    window.location.replace('/sparekey-staff.html');
+    window.location.replace('/operator-login');
   } catch (error) { toast(error.message); button.disabled = false; }
 };
 window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });

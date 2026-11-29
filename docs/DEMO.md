@@ -68,9 +68,9 @@ Allow the microphone and notifications on the phone when asked.
    opens, updates, reassigns, removes and archives tickets. On the tickets page, mark the vendor sick (or `POST /api/jobs/{id}/disruption`): the ticket turns
    **blocked** and a list of heating services near 10437 Berlin appears, found on the web. Change the status, add a
    note or reassign it with an argument, evidence and reasoning steps; the trace shows every change.
-9. **The team side** (http://localhost:3100/sparekey-staff.html and `/sparekey.html`): the office console and the
-   staff app: tasks by property code, workers by username, username calls to workers,
-   follow-ups. Local sign-in shows the email code on screen; the office email is `SPAREKEY_OFFICE_EMAIL` in
+9. **The team side**: the office console (http://localhost:3100/operator-login, then `/sparekey.html`) adds
+   workers by role and gives each a one-time passkey setup code; the Poppy Worker app (http://localhost:3100/worker)
+   is where workers answer Poppy's calls, talk to Poppy, see their tasks, plan visits on the map and read messages. Local sign-in shows the email code on screen; the office email is `SPAREKEY_OFFICE_EMAIL` in
    `backend/sparekey-api/.env`.
 10. **Observability**: http://localhost:6006 (Phoenix) has a trace per run with a span per agent (model, tokens,
     tokens per second); http://localhost:8000/api/metrics/inference summarises latency and cost per stage and agent;

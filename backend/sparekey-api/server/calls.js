@@ -65,8 +65,8 @@ export async function createCalls(db, auth, push = null, { timezone, interpretWo
     const existing = await activeCall();
     if (existing) return { state: existing.purpose === purpose ? 'already_calling' : 'busy_issue', call: existing };
     const instructions = purpose === 'followup'
-      ? `SpareKey follow-up for property ${issue.property_code}. Task: ${issue.problem}. Please report what has been done, what remains, and the next visit time if needed.`
-      : `SpareKey task for property ${issue.property_code}. Guest problem: ${issue.problem}. Your assigned role is ${issue.role || 'maintenance'}. Please say whether you accept and when you can attend. Confirm completion only after the work is done.`;
+      ? `Poppy follow-up for property ${issue.property_code}. Task: ${issue.problem}. Please report what has been done, what remains, and the next visit time if needed.`
+      : `Poppy task for property ${issue.property_code}. Guest problem: ${issue.problem}. Your assigned role is ${issue.role || 'maintenance'}. Please say whether you accept and when you can attend. Confirm completion only after the work is done.`;
     const latestMessage = await one("SELECT body FROM sparekey_updates WHERE issue_id=? AND audience='worker' AND kind='guest_message' ORDER BY created_at DESC LIMIT 1", issue.id);
     const previous = purpose === 'followup' ? await one(`SELECT COALESCE(d.notes, c.summary) AS notes FROM sparekey_calls c
       LEFT JOIN sparekey_call_dialogue d ON d.call_id=c.id WHERE c.issue_id=? AND c.to_handle=? AND c.status='completed'
@@ -105,6 +105,11 @@ export async function createCalls(db, auth, push = null, { timezone, interpretWo
   router.get('/events', auth.requireUser, async (req, res, next) => {
     try {
       await recordPresence(req.user.handle);
+      res.set('Cache-Control', 'private, no-store');
+      if (req.query.latest === '1') {
+        const row = await one('SELECT MAX(id) AS id FROM sparekey_call_events WHERE handle=?', req.user.handle);
+        return res.json({ cursor: Number(row?.id || 0), events: [] });
+      }
       const after = Math.max(0, Number(req.query.after) || 0);
       const events = await all('SELECT id,payload FROM sparekey_call_events WHERE handle=? AND id>? ORDER BY id LIMIT 100', req.user.handle, after);
       const cursor = events.length ? Number(events.at(-1).id) : after;
@@ -132,6 +137,7 @@ export async function createCalls(db, auth, push = null, { timezone, interpretWo
     try {
       const allow = req.body?.allowAI === true;
       await run('UPDATE users SET allow_ai=? WHERE id=?', allow ? 1 : 0, req.user.id);
+      if (allow) await automation?.wakeWorker(req.user.handle);
       res.json({ allowAI: allow });
     } catch (error) { next(error); }
   });
@@ -140,6 +146,7 @@ export async function createCalls(db, auth, push = null, { timezone, interpretWo
       const type = String(req.body?.type || '');
       const actor = req.user.handle;
       if (type === 'dial') {
+        if (!auth.isOffice(req.user)) return res.status(403).json({ error: 'Office access required.' });
         const issue = await one('SELECT * FROM sparekey_issues WHERE id=? AND owner_id=?', String(req.body?.issueId || ''), req.user.id);
         if (!issue) return res.status(404).json({ error: 'Task not found.' });
         if (issue.worker_handle !== String(req.body?.handle || '').trim().toLowerCase()) return res.status(403).json({ error: 'This username is not assigned to the task.' });

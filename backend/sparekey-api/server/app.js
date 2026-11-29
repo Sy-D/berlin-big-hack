@@ -9,6 +9,7 @@ import { createWorkerInterpreter } from './worker-language-model.js';
 import { createAutomation } from './automation.js';
 import { createBrainBridge } from './brain-bridge.js';
 import { createBrainIntake } from './brain-intake.js';
+import { createNativeWorkers } from './native-workers.js';
 import { createPush } from './push.js';
 import { createSpareKeyOps } from './sparekey-ops.js';
 import { createSpareKeyPublic } from './sparekey-public.js';
@@ -31,6 +32,7 @@ app.use(express.json({ limit: '6mb' }));
 const auth = await createAuth(db, env);
 const hooks = {};
 const ops = await createSpareKeyOps(db, auth, env, hooks);
+const nativeWorkers = await createNativeWorkers(db, auth, env, hooks);
 const apiBase = String(env.GRADIUM_API_BASE || 'https://api.gradium.ai/api').replace(/\/+$/, '');
 const key = String(env.GRADIUM_API_KEY || '').trim();
 const gradium = {
@@ -75,6 +77,7 @@ app.use('/api/auth', auth.router);
 app.use('/api', push.router);
 app.use('/api', calls.router);
 app.use('/api', bridge.router);
+app.use('/api/native-workers', nativeWorkers);
 app.get('/api/health', async (_req, res, next) => {
   try { await db.prepare('SELECT 1 AS ok').get(); res.json({ ok: true }); }
   catch (error) { next(error); }
@@ -83,10 +86,10 @@ app.get('/api/status', (_req, res) => res.json({ gradium: { enabled: gradium.ena
 app.use('/api/sparekey', ops);
 app.use('/api/sparekey-public', publicAgent);
 app.get('/', (_req, res) => res.sendFile(resolve(root, 'public/sparekey-app.html')));
-app.get('/sparekey-staff.html', (_req, res) => res.sendFile(resolve(root, 'public/sparekey-staff.html')));
+app.get(['/worker', '/sparekey-staff.html'], (_req, res) => res.sendFile(resolve(root, 'public/sparekey-staff.html')));
+app.get('/operator-login', (_req, res) => res.sendFile(resolve(root, 'public/sparekey-office-login.html')));
 app.get('/sparekey-guest.html', (_req, res) => res.sendFile(resolve(root, 'public/sparekey-guest.html')));
-app.get('/sparekey.html', auth.requireUser, (req, res) => {
-  if (!env.SPAREKEY_OFFICE_EMAIL || req.user.email !== env.SPAREKEY_OFFICE_EMAIL.trim().toLowerCase()) return res.status(403).send('Office access is limited to the configured account.');
+app.get('/sparekey.html', auth.requireUser, auth.requireOffice, (_req, res) => {
   res.sendFile(resolve(root, 'public/sparekey.html'));
 });
 app.use(express.static(resolve(root, 'public'), { index: false }));

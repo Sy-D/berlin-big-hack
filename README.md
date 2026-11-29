@@ -20,7 +20,7 @@ alternatives, and the 3D view: [`docs/HAUSMEISTER.md`](docs/HAUSMEISTER.md).
 ```
 backend/
   case-brain/       Python case brain (FastAPI, Google ADK, Gemini, Gradium, Neo4j, MCP tools)
-  sparekey-api/     Node operations API: public assistant, office console, staff app, guest app bridge
+  sparekey-api/     Node operations API: public assistant, office console, Poppy Worker app, guest app bridge
   api/              TypeScript case API (Bun): auth, Vonage Verify 2FA, cases, ClickHouse events
   packages/         API-side libraries: db, integrations, playbook
 frontend/

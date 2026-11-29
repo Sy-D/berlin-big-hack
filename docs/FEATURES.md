@@ -19,19 +19,19 @@ How to run it: [`DEMO.md`](DEMO.md). Every endpoint: [`ENDPOINTS.md`](ENDPOINTS.
 
 ## Components
 
-| Folder                                  | What it is                                                                                                              | Stack                                                             |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `backend/case-brain`                    | The case brain: event-sourced cases, agent pipeline, playbook, guards, voice calls, call-backs                          | Python 3.12, FastAPI, Google ADK, Gemini, Gradium, Neo4j, FastMCP |
-| `backend/case-brain` (MCP)              | Two MCP servers the agents use: data (reservations, units, jobs, knowledge, graph) and tools (web search, ops)          | FastMCP, Tavily                                                   |
-| `backend/sparekey-api`                  | Operations API: public assistant, office console, staff app, username calls, guest app bridge, Web Push, voice messages | Node, Express, libsql                                             |
-| `frontend/brain-dashboard`              | Brain pages: chat and run panel (`/`), decision trace, ticket board, guest page, softphone                              | Plain HTML and JavaScript                                         |
-| `frontend/sparekey-web`                 | Operations pages: public assistant, office console, staff app, guest app (installable PWA)                              | Plain HTML and JavaScript                                         |
-| `frontend/sparekey-android`             | Android launcher (Trusted Web Activity) for a hosted deployment (`-PsparekeyOrigin=`)                                   | Java, Gradle                                                      |
-| `deploy/local`                          | One-command demo stack: 7 containers on 127.0.0.1 (`make up`)                                                           | Docker Compose                                                    |
-| `backend/api`, `frontend/web`           | TypeScript case API and web app (auth, Vonage Verify 2FA, ClickHouse events)                                            | Bun, TypeScript                                                   |
-| `backend/packages`, `frontend/packages` | Shared TypeScript libraries: db, integrations, playbook (API side); shared, building (web side)                         | Bun, TypeScript                                                   |
-| `deploy/dev`                            | Dev services for the TypeScript API: PostgreSQL, Mailpit, ClickHouse                                                    | Docker Compose                                                    |
-| `deploy/gcp-vm`                         | Google Cloud deployment of the TypeScript API and web app                                                               | OpenTofu                                                          |
+| Folder                                  | What it is                                                                                                                     | Stack                                                             |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `backend/case-brain`                    | The case brain: event-sourced cases, agent pipeline, playbook, guards, voice calls, call-backs                                 | Python 3.12, FastAPI, Google ADK, Gemini, Gradium, Neo4j, FastMCP |
+| `backend/case-brain` (MCP)              | Two MCP servers the agents use: data (reservations, units, jobs, knowledge, graph) and tools (web search, ops)                 | FastMCP, Tavily                                                   |
+| `backend/sparekey-api`                  | Operations API: public assistant, office console, Poppy Worker app, username calls, guest app bridge, Web Push, voice messages | Node, Express, libsql                                             |
+| `frontend/brain-dashboard`              | Brain pages: chat and run panel (`/`), decision trace, ticket board, guest page, softphone                                     | Plain HTML and JavaScript                                         |
+| `frontend/sparekey-web`                 | Operations pages: public assistant, office console, Poppy Worker app, guest app (installable PWA)                              | Plain HTML and JavaScript                                         |
+| `frontend/sparekey-android`             | Android launcher (Trusted Web Activity) for a hosted deployment (`-PsparekeyOrigin=`)                                          | Java, Gradle                                                      |
+| `deploy/local`                          | One-command demo stack: 7 containers on 127.0.0.1 (`make up`)                                                                  | Docker Compose                                                    |
+| `backend/api`, `frontend/web`           | TypeScript case API and web app (auth, Vonage Verify 2FA, ClickHouse events)                                                   | Bun, TypeScript                                                   |
+| `backend/packages`, `frontend/packages` | Shared TypeScript libraries: db, integrations, playbook (API side); shared, building (web side)                                | Bun, TypeScript                                                   |
+| `deploy/dev`                            | Dev services for the TypeScript API: PostgreSQL, Mailpit, ClickHouse                                                           | Docker Compose                                                    |
+| `deploy/gcp-vm`                         | Google Cloud deployment of the TypeScript API and web app                                                                      | OpenTofu                                                          |
 
 ## Features by layer
 

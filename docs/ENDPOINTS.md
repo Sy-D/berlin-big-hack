@@ -209,16 +209,29 @@ Source: `backend/sparekey-api/server/auth.js`. Staff sign in with an emailed cod
 
 Source: `backend/sparekey-api/server/calls.js`, `push.js`.
 
-| Method     | Path                    | What it does                                                                                                                   |
-| ---------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| GET        | `/api/events`           | Event feed the apps poll (`after=` cursor): incoming calls, call state, voice messages. Polling also marks the user as online. |
-| GET        | `/api/calls/incoming`   | Calls ringing for the signed-in user.                                                                                          |
-| POST       | `/api/lookup`           | Find a worker by username: online, accepts AI calls, rings with the app closed.                                                |
-| GET, PATCH | `/api/settings`         | Whether the worker accepts calls from the AI dispatcher.                                                                       |
-| POST       | `/api/signal`           | Call control: accept, decline, end.                                                                                            |
-| GET        | `/api/push/config`      | Web Push public key (VAPID).                                                                                                   |
-| POST       | `/api/push/subscribe`   | Register this device for call and message notifications.                                                                       |
-| POST       | `/api/push/unsubscribe` | Remove this device.                                                                                                            |
+| Method     | Path                    | What it does                                                                                                                                                              |
+| ---------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET        | `/api/events`           | Event feed the apps poll (`after=` cursor, or `latest=1` for the current cursor only): incoming calls, call state, voice messages. Polling also marks the user as online. |
+| GET        | `/api/calls/incoming`   | Calls ringing for the signed-in user.                                                                                                                                     |
+| POST       | `/api/lookup`           | Find a worker by username: online, accepts AI calls, rings with the app closed.                                                                                           |
+| GET, PATCH | `/api/settings`         | Whether the worker accepts calls from the AI dispatcher.                                                                                                                  |
+| POST       | `/api/signal`           | Call control: accept, decline, end.                                                                                                                                       |
+| GET        | `/api/push/config`      | Web Push public key (VAPID).                                                                                                                                              |
+| POST       | `/api/push/subscribe`   | Register this device for call and message notifications.                                                                                                                  |
+| POST       | `/api/push/unsubscribe` | Remove this device.                                                                                                                                                       |
+
+### Worker accounts and passkeys (Poppy Worker)
+
+Source: `backend/sparekey-api/server/native-workers.js`. Office routes need the office account
+(`SPAREKEY_OFFICE_EMAIL`); passkeys are bound to `SPAREKEY_PASSKEY_ORIGIN` (default `ORIGIN`).
+
+| Method | Path                              | What it does                                                                     |
+| ------ | --------------------------------- | -------------------------------------------------------------------------------- |
+| GET    | `/api/native-workers`             | Office: worker accounts with their role and passkey state.                       |
+| POST   | `/api/native-workers`             | Office: create a worker username for a role slot; returns a one-time setup code. |
+| POST   | `/api/native-workers/setup-code`  | Office: issue a new setup code for a worker.                                     |
+| POST   | `/api/native-workers/web/options` | Worker: passkey registration (with setup code) or sign-in options.               |
+| POST   | `/api/native-workers/web/verify`  | Worker: verify the passkey; starts the session.                                  |
 
 ### Brain bridge: guests by username, no phone number
 
@@ -267,4 +280,4 @@ Source: `backend/sparekey-api/server/sparekey-public.js`. Rate limited per clien
 | POST   | `/api/sparekey-public/cases/feedback` | The guest confirms the problem is fixed (closes the case) or still there (reopens it and calls the worker again).                                                                                                         |
 | POST   | `/api/sparekey-public/cases/message`  | Add a message to a report.                                                                                                                                                                                                |
 
-Also: `GET /api/health`, `GET /api/status`, pages `/` (public assistant), `/sparekey.html` (office console), `/sparekey-staff.html` (staff app), `/sparekey-guest.html` (guest app).
+Also: `GET /api/health`, `GET /api/status`, pages `/` (public assistant), `/sparekey.html` (office console), `/worker` and `/sparekey-staff.html` (Poppy Worker), `/operator-login` (office sign-in), `/sparekey-guest.html` (guest app).
