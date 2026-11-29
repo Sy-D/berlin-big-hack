@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual, randomBytes, randomUUID } from "node:crypto";
-import { and, eq, gt, schema, sql, type Database, type Transaction } from "@spare-key/db";
+import { and, eq, gt, schema, sql, type Database, type Transaction } from "@sparekey/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { twoFactor } from "better-auth/plugins/two-factor";
@@ -106,7 +106,7 @@ async function setupUser(tx: Transaction, s: StaffSession) {
 export function staffAuth(db: Database, origin: string, secret: string, screen = compromised) {
   const authFor = (tx: Transaction) =>
     betterAuth({
-      appName: "Spare Key",
+      appName: "SpareKey",
       baseURL: origin,
       secret,
       database: drizzleAdapter(tx, { provider: "pg", schema, transaction: true }),
@@ -120,7 +120,7 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
       },
       logger: { disabled: true },
       plugins: [
-        twoFactor({ issuer: "Spare Key", backupCodeOptions: { storeBackupCodes: "encrypted" } }),
+        twoFactor({ issuer: "SpareKey", backupCodeOptions: { storeBackupCodes: "encrypted" } }),
       ],
     });
   const encrypt = (data: string) => symmetricEncrypt({ key: secret, data });
@@ -143,7 +143,7 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
       .values({ id: randomUUID(), userId, ...fields })
       .onConflictDoUpdate({ target: schema.twoFactor.userId, set: fields });
     await tx.update(user).set({ twoFactorEnabled: true }).where(eq(user.id, userId));
-    return { totpURI: createOTP(raw).url("Spare Key", email), backupCodes };
+    return { totpURI: createOTP(raw).url("SpareKey", email), backupCodes };
   }
   async function newHash(password: string) {
     passwordRule.parse(password);
@@ -310,7 +310,7 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
         .update(schema.twoFactor)
         .set({ pendingSecret: await encrypt(raw) })
         .where(owner(s.userId));
-      return { totpURI: createOTP(raw).url("Spare Key", u.email) };
+      return { totpURI: createOTP(raw).url("SpareKey", u.email) };
     },
     async confirmTotp(tx: Transaction, s: StaffSession, code: string) {
       if (s.state !== "full") throw new HTTPException(403);
@@ -353,7 +353,7 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
           verified: false,
         })
         .onConflictDoUpdate({ target: schema.twoFactor.userId, set: { pendingSecret } });
-      return { totpURI: createOTP(raw).url("Spare Key", u.email) };
+      return { totpURI: createOTP(raw).url("SpareKey", u.email) };
     },
     async confirmSetup(tx: Transaction, s: StaffSession, code: string) {
       await setupUser(tx, s);

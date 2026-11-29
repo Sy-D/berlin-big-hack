@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from "node:crypto";
-import { and, eq, gt, lte, schema, sql, type Database, type Transaction } from "@spare-key/db";
+import { and, eq, gt, lte, schema, sql, type Database, type Transaction } from "@sparekey/db";
 import { Channels, Verify2 } from "@vonage/verify2";
 import ipaddr from "ipaddr.js";
 import { parsePhoneNumberFromString } from "libphonenumber-js/max";
@@ -21,7 +21,7 @@ export function vonage(applicationId: string, privateKey: string): Provider {
         channel === "sms"
           ? { channel: Channels.SMS as const, to }
           : { channel: Channels.WHATSAPP as const, to };
-      return (await client.newRequest({ brand: "Spare Key", codeLength: 6, workflow: [workflow] }))
+      return (await client.newRequest({ brand: "SpareKey", codeLength: 6, workflow: [workflow] }))
         .requestId;
     },
     async check(id, code) {

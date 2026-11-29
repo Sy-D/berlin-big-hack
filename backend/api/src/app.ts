@@ -1,15 +1,15 @@
 import { createHmac } from "node:crypto";
-import type { VoiceAdapter } from "@spare-key/integrations";
+import type { VoiceAdapter } from "@sparekey/integrations";
 import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { bodyLimit } from "hono/body-limit";
 import { routePath } from "hono/route";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
-import type { CaseEventWriter } from "@spare-key/integrations";
+import type { CaseEventWriter } from "@sparekey/integrations";
 import { caseRoutes, type RouteEnv } from "./case-routes";
 import { guestReservation, resolveGuest, resolveGuestToken } from "./reservations";
-import { and, eq, ne, schema, type Database, type Transaction } from "@spare-key/db";
+import { and, eq, ne, schema, type Database, type Transaction } from "@sparekey/db";
 import {
   credentials,
   loginPassword,

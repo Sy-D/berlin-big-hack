@@ -8,9 +8,9 @@
 # (microphone and Web Push work) without HTTPS. The Google Play image is needed for Chrome and push.
 set -euo pipefail
 SDK=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}
-AVD=${AVD:-poppy_phone}
+AVD=${AVD:-sparekey_phone}
 IMAGE=${IMAGE:-"system-images;android-35;google_apis_playstore;x86_64"}
-POPPY_PORT=${POPPY_PORT:-3100}
+SPAREKEY_PORT=${SPAREKEY_PORT:-3100}
 BRAIN_PORT=${BRAIN_PORT:-8000}
 export PATH="$SDK/cmdline-tools/latest/bin:$SDK/emulator:$SDK/platform-tools:$PATH"
 
@@ -27,16 +27,16 @@ case "${1:-}" in
     emulator -list-avds | grep -qx "$AVD" || { echo "no $AVD yet: run make phone-setup"; exit 1; }
     if ! adb devices | grep -q "^emulator-"; then
       # 2 GB is enough for Chrome; GPU on the host keeps it smooth
-      nohup emulator -avd "$AVD" -memory 2048 -gpu host -no-snapshot-save -no-boot-anim >/tmp/poppy-emulator.log 2>&1 &
-      echo "booting $AVD (log: /tmp/poppy-emulator.log)…"
+      nohup emulator -avd "$AVD" -memory 2048 -gpu host -no-snapshot-save -no-boot-anim >/tmp/sparekey-emulator.log 2>&1 &
+      echo "booting $AVD (log: /tmp/sparekey-emulator.log)…"
     fi
     adb wait-for-device
     until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
-    adb reverse tcp:"$POPPY_PORT" tcp:"$POPPY_PORT"
+    adb reverse tcp:"$SPAREKEY_PORT" tcp:"$SPAREKEY_PORT"
     adb reverse tcp:"$BRAIN_PORT" tcp:"$BRAIN_PORT"
-    url=${2:-"http://localhost:$POPPY_PORT/poppy-guest.html"}
+    url=${2:-"http://localhost:$SPAREKEY_PORT/sparekey-guest.html"}
     adb shell am start -a android.intent.action.VIEW -d "'$url'" com.android.chrome >/dev/null
-    echo "phone ready: localhost:$POPPY_PORT and :$BRAIN_PORT forwarded, guest app opened"
+    echo "phone ready: localhost:$SPAREKEY_PORT and :$BRAIN_PORT forwarded, guest app opened"
     ;;
   open)
     adb shell am start -a android.intent.action.VIEW -d "'${2:?url}'" com.android.chrome >/dev/null

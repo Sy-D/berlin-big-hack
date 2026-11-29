@@ -1,4 +1,4 @@
-# Spare Key dev services. Run from the repository root: values come from the root .env.
+# SpareKey dev services. Run from the repository root: values come from the root .env.
 name: berlin-big-hack
 
 services:

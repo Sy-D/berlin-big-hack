@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="SpareKey">
+  <defs>
+    <linearGradient id="sk-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#3B0D8C"/>
+    </linearGradient>
+    <linearGradient id="sk-key" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E9E1FF"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#sk-tile)"/>
+  <path d="M15 1h34a14 14 0 0 1 14 14v6C44 12 20 12 1 21v-6A14 14 0 0 1 15 1Z" fill="#FFFFFF" opacity=".08"/>
+  <path fill="url(#sk-key)" fill-rule="evenodd" d="M32 7.5L46.5 20.5L46.5 33.5L17.5 33.5L17.5 20.5ZM28.3 22.2a3.7 3.7 0 1 0 7.4 0a3.7 3.7 0 1 0 -7.4 0ZM29.1 30.4L34.9 30.4L33.7 24.2L30.3 24.2ZM29.6 32H34.4V54.1a2.4 2.4 0 0 1 -4.8 0ZM34.4 43.5H40.5V47.4H34.4ZM34.4 50.2H38.8V54H34.4Z"/>
+  <path fill="#C6F432" d="M50.5 5.5Q50.5 12.5 57.5 12.5Q50.5 12.5 50.5 19.5Q50.5 12.5 43.5 12.5Q50.5 12.5 50.5 5.5Z"/>
+  <path fill="#C6F432" opacity=".75" d="M13.5 43.4Q13.5 47 17.1 47Q13.5 47 13.5 50.6Q13.5 47 9.9 47Q13.5 47 13.5 43.4Z"/>
+</svg>

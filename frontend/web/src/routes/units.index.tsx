@@ -1,4 +1,4 @@
-import type { units as fixtureUnits } from "@spare-key/shared/fixtures";
+import type { units as fixtureUnits } from "@sparekey/shared/fixtures";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useDeferredValue, useState } from "react";

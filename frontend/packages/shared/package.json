@@ -1,5 +1,5 @@
 {
-  "name": "@spare-key/shared",
+  "name": "@sparekey/shared",
   "private": true,
   "type": "module",
   "exports": {

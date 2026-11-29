@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { randomBytes, randomUUID } from "node:crypto";
-import { connect } from "@spare-key/db";
-import { migrateAuth } from "@spare-key/db/migrate";
+import { connect } from "@sparekey/db";
+import { migrateAuth } from "@sparekey/db/migrate";
 import { z } from "zod";
 
 const databaseUrl = z.url().parse(process.env.AUTH_TEST_DATABASE_URL);

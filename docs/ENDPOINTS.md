@@ -1,10 +1,10 @@
 # Endpoints
 
 Every HTTP and WebSocket endpoint of the demo stack. The case brain listens on port 8000 (interactive docs at
-`/docs`), the Poppy API on port 3100. The brain tables below are generated from the running application's routes
-and handler docstrings; the Poppy tables are kept by hand.
+`/docs`), the SpareKey API on port 3100. The brain tables below are generated from the running application's routes
+and handler docstrings; the SpareKey tables are kept by hand.
 
-Shared rules: inputs are validated at the boundary (pydantic in the brain, explicit checks in Poppy); guest text,
+Shared rules: inputs are validated at the boundary (pydantic in the brain, explicit checks in SpareKey); guest text,
 photos, model output and web results are treated as untrusted; logs carry no phone numbers, emails, codes,
 transcripts or request bodies. Endpoints marked *admin* need `Authorization: Bearer $VOICE_ADMIN_TOKEN` when that
 variable is set (it is unset in local demos).
@@ -62,6 +62,23 @@ Source: `backend/case-brain/src/case_brain/interfaces/http/routers/events.py`
 | GET | `/api/events` | The event log, filterable by `run_id`, `case_id` and type. |
 | GET | `/api/runs` | Recent runs with their first message, case, meter and duration (newest first). |
 
+### Knowledge graph
+
+Source: `backend/case-brain/src/case_brain/interfaces/http/routers/graph.py`
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/api/graph` | Graph for the dashboard: whole overview, one case (`case_id`) or one run (`run_id`); Neo4j or the in-memory graph. |
+| GET | `/api/graph/stats` | Node counts per label (with pruned counts) and learned relations for the active graph version (Neo4j only; 503 without it). |
+| GET | `/api/graph/node/{node_id}` | One node: label, properties, up to 40 links, and whether it may be pruned or deleted. |
+| POST | `/api/graph/tag` | Tag a node (for example `wrong`, `outdated`); logged as a human event. |
+| POST | `/api/graph/prune` | Prune a node with a reason: `soft` hides it, `hard` deletes it where allowed; logged as a human event. |
+| POST | `/api/graph/restore` | Bring back a pruned node. |
+| GET | `/api/graph/candidates` | Nodes the graph policy would prune: low-confidence facts, old resolved cases, tagged nodes. |
+| POST | `/api/graph/prune/auto` | Prune all candidates, or list them with `dry_run`. |
+| POST | `/api/graph/janitor` | Run the janitor agent over the graph now (`dry_run` to only report). |
+| POST | `/api/memory/compact` | Compact long conversation threads: keeps the newest lines and records a `memory.compacted` event per thread. |
+
 ### Scenarios
 
 Source: `backend/case-brain/src/case_brain/interfaces/http/routers/scenarios.py`
@@ -117,10 +134,10 @@ Source: `backend/case-brain/src/case_brain/interfaces/http/routers/voice.py`
 | POST | `/api/channels/{channel}/event` | Call status webhook (signature checked, logged). |
 | WS | `/api/channels/{channel}/ws` | Live call media: open media protocol (16 kHz PCM both ways, transcripts, `clear`, `hangup`, push-to-talk `talk` frames). Needs a single-use grant. |
 | POST | `/api/channels/browser/session` | Start a softphone call from the browser; returns a single-use grant. |
-| POST | `/api/channels/poppy/session` | The guest calls in from the Poppy app. Only the Poppy API may ask (shared token); it vouches for the user. |
-| POST | `/api/channels/poppy/invite` | A one-use link for the guest to join the Poppy app with a username (no phone number, no e-mail). Needs the admin token when `VOICE_ADMIN_TOKEN` is set. |
+| POST | `/api/channels/sparekey/session` | The guest calls in from the SpareKey app. Only the SpareKey API may ask (shared token); it vouches for the user. |
+| POST | `/api/channels/sparekey/invite` | A one-use link for the guest to join the SpareKey app with a username (no phone number, no e-mail). Needs the admin token when `VOICE_ADMIN_TOKEN` is set. |
 | POST | `/api/channels/{channel}/messages` | Inbound text message from a channel (signature checked), answered by the brain. |
-| POST | `/api/calls/outbound` | Call a guest about their reservation (Poppy app by username, or a phone channel). Needs the admin token when `VOICE_ADMIN_TOKEN` is set. |
+| POST | `/api/calls/outbound` | Call a guest about their reservation (SpareKey app by username, or a phone channel). Needs the admin token when `VOICE_ADMIN_TOKEN` is set. |
 | GET | `/api/callbacks` | Booked call-backs and when each one rings. |
 | POST | `/api/callbacks/{callback_id}/now` | Demo: place a booked call-back now instead of waiting for it. Needs the admin token when `VOICE_ADMIN_TOKEN` is set. |
 | GET | `/api/reservations/{reservation_id}/voice-messages` | Voice messages recorded for a stay. |
@@ -139,13 +156,13 @@ Source: `backend/case-brain/src/case_brain/interfaces/http/routers/pages.py`
 | GET | `/tickets` | Ticket board page. |
 | GET | `/guest` | Guest mode: type or talk to the brain; speech-to-text before it, text-to-speech after it, every step timed. |
 | GET | `/voice` | Softphone: a live call to the guest line over the open media protocol. |
-MISSING {'graph'}
+| GET | `/twin/` | 3D building twin of Lindenhof, live from `/api/cases` and `/api/stream` (built from `frontend/3d-building-twin-lindenhof-sample`; `/twin` redirects here). |
 
-## Poppy API (port 3100)
+## SpareKey API (port 3100)
 
 ### Accounts and sessions
 
-Source: `backend/poppy-api/server/auth.js`. Staff sign in with an emailed code (shown on screen locally) or a password.
+Source: `backend/sparekey-api/server/auth.js`. Staff sign in with an emailed code (shown on screen locally) or a password.
 
 | Method | Path | What it does |
 | --- | --- | --- |
@@ -160,7 +177,7 @@ Source: `backend/poppy-api/server/auth.js`. Staff sign in with an emailed code (
 
 ### Calls by username and notifications
 
-Source: `backend/poppy-api/server/calls.js`, `push.js`.
+Source: `backend/sparekey-api/server/calls.js`, `push.js`.
 
 | Method | Path | What it does |
 | --- | --- | --- |
@@ -175,49 +192,49 @@ Source: `backend/poppy-api/server/calls.js`, `push.js`.
 
 ### Brain bridge: guests by username, no phone number
 
-Source: `backend/poppy-api/server/brain-bridge.js`. The brain authenticates with `POPPY_BRAIN_TOKEN`; it knows reservations, never usernames.
+Source: `backend/sparekey-api/server/brain-bridge.js`. The brain authenticates with `SPAREKEY_BRAIN_TOKEN`; it knows reservations, never usernames.
 
 | Method | Path | What it does |
 | --- | --- | --- |
 | GET | `/api/brain/status` | Whether the bridge is configured. |
 | POST | `/api/brain/passes` | Brain: one-use join link for a reservation (the pass travels in the URL fragment). |
 | POST | `/api/tenant/join` | Guest: redeem the pass and pick a username (no email, no phone). |
-| GET | `/api/tenant/me` | Guest: their account and whether calls to Poppy are on. |
+| GET | `/api/tenant/me` | Guest: their account and whether calls to SpareKey are on. |
 | POST | `/api/brain/calls` | Brain: ring the guest of a reservation (open app via the feed, closed app via push; 45 s ring). |
 | GET | `/api/tenant/calls/:id/media` | Guest: media WebSocket URL and grant after accepting, once. |
-| POST | `/api/tenant/call` | Guest: call Poppy; the bridge asks the brain for a session. |
+| POST | `/api/tenant/call` | Guest: call SpareKey; the bridge asks the brain for a session. |
 | POST | `/api/brain/messages` | Brain: deliver a recorded voice message (WAV) to the guest's app. |
 | GET | `/api/tenant/messages` | Guest: their voice messages. |
 | GET | `/api/tenant/messages/:id/audio` | Guest: play one voice message (marks it heard). |
 
 ### Office console and field tasks
 
-Source: `backend/poppy-api/server/poppy-ops.js`. Office account only.
+Source: `backend/sparekey-api/server/sparekey-ops.js`. Office account only.
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| GET | `/api/poppy/snapshot` | Tasks, workers and routes for the console; claims public reports. |
-| POST | `/api/poppy/routes` | Which worker (and backup) handles a role. |
-| POST | `/api/poppy/issues` | Create a field task by property code. |
-| POST | `/api/poppy/issues/:id/retry` | Call the assigned worker again. |
-| POST | `/api/poppy/issues/:id/status` | Change a task's state. |
-| POST | `/api/poppy/issues/:id/update` | Post an update (shared with the guest if the task came from a public report). |
-| POST | `/api/poppy/issues/:id/followup` | Set when to follow up. |
-| POST | `/api/poppy/issues/:id/schedule` | Schedule the visit. |
-| GET | `/api/poppy/issues/:id/image` | The photo attached to a task. |
+| GET | `/api/sparekey/snapshot` | Tasks, workers and routes for the console; claims public reports. |
+| POST | `/api/sparekey/routes` | Which worker (and backup) handles a role. |
+| POST | `/api/sparekey/issues` | Create a field task by property code. |
+| POST | `/api/sparekey/issues/:id/retry` | Call the assigned worker again. |
+| POST | `/api/sparekey/issues/:id/status` | Change a task's state. |
+| POST | `/api/sparekey/issues/:id/update` | Post an update (shared with the guest if the task came from a public report). |
+| POST | `/api/sparekey/issues/:id/followup` | Set when to follow up. |
+| POST | `/api/sparekey/issues/:id/schedule` | Schedule the visit. |
+| GET | `/api/sparekey/issues/:id/image` | The photo attached to a task. |
 
 ### Public agent (no account)
 
-Source: `backend/poppy-api/server/poppy-public.js`. Rate limited per client.
+Source: `backend/sparekey-api/server/sparekey-public.js`. Rate limited per client.
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| GET | `/api/poppy-public/status` | Whether speech is available. |
-| POST | `/api/poppy-public/voice/stt` | Speech to text for the public agent. |
-| POST | `/api/poppy-public/voice/tts` | Text to speech for the public agent. |
-| POST | `/api/poppy-public/cases` | Report a problem by property code (optional photo); returns a reference and access token. |
-| POST | `/api/poppy-public/cases/lookup` | Check a report's status with reference and token. |
-| POST | `/api/poppy-public/cases/message` | Add a message to a report. |
+| GET | `/api/sparekey-public/status` | Whether speech is available. |
+| POST | `/api/sparekey-public/voice/stt` | Speech to text for the public agent. |
+| POST | `/api/sparekey-public/voice/tts` | Text to speech for the public agent. |
+| POST | `/api/sparekey-public/cases` | Report a problem by property code (optional photo); returns a reference and access token. |
+| POST | `/api/sparekey-public/cases/lookup` | Check a report's status with reference and token. |
+| POST | `/api/sparekey-public/cases/message` | Add a message to a report. |
 
-Also: `GET /api/health`, `GET /api/status`, pages `/` (public assistant), `/poppy.html` (office console), `/poppy-staff.html` (staff app), `/poppy-guest.html` (guest app).
+Also: `GET /api/health`, `GET /api/status`, pages `/` (public assistant), `/sparekey.html` (office console), `/sparekey-staff.html` (staff app), `/sparekey-guest.html` (guest app).
 

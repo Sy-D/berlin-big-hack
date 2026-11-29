@@ -149,15 +149,15 @@ def _signed(body: dict) -> tuple[bytes, dict]:
     ts = str(int(time.time()))
     return raw, {
         "content-type": "application/json",
-        "x-poppy-timestamp": ts,
-        "x-poppy-signature": sign("s3cret-for-tests", ts, raw),
+        "x-sparekey-timestamp": ts,
+        "x-sparekey-signature": sign("s3cret-for-tests", ts, raw),
     }
 
 
 def test_selfhosted_inbound_call_needs_a_signature_and_returns_a_grant(selfhosted):
     raw, headers = _signed({"caller": "+44 0000 000000"})
     assert selfhosted.post("/api/channels/selfhosted/answer", content=raw).status_code == 403
-    bad = dict(headers, **{"x-poppy-signature": "v1=00"})
+    bad = dict(headers, **{"x-sparekey-signature": "v1=00"})
     assert selfhosted.post("/api/channels/selfhosted/answer", content=raw, headers=bad).status_code == 403
     answer = selfhosted.post("/api/channels/selfhosted/answer", content=raw, headers=headers).json()
     assert answer["grant"] and answer["ws_url"].endswith("/api/channels/selfhosted/ws")
@@ -260,14 +260,14 @@ def test_brain_timings_attribute_gaps_to_stages():
     assert rows["classifier"]["ms"] == 500 and rows["actions"]["ms"] == 100
 
 
-POPPY_TOKEN = "p" * 40
+SPAREKEY_TOKEN = "p" * 40
 
 
 @pytest.fixture
-def poppy(client, monkeypatch):
-    monkeypatch.setenv("POPPY_API_URL", "http://poppy-api.test")
-    monkeypatch.setenv("POPPY_BRAIN_TOKEN", POPPY_TOKEN)
-    monkeypatch.setenv("POPPY_MEDIA_URL", "ws://localhost:8000")
+def sparekey(client, monkeypatch):
+    monkeypatch.setenv("SPAREKEY_API_URL", "http://sparekey-api.test")
+    monkeypatch.setenv("SPAREKEY_BRAIN_TOKEN", SPAREKEY_TOKEN)
+    monkeypatch.setenv("SPAREKEY_MEDIA_URL", "ws://localhost:8000")
     from case_brain.interfaces.http.routers import voice
 
     voice.setup(client.app)
@@ -275,8 +275,8 @@ def poppy(client, monkeypatch):
     return client
 
 
-def test_poppy_app_calls_dial_a_reservation_never_a_number(poppy, monkeypatch):
-    from case_brain.interfaces.http.channels import PoppyChannel
+def test_sparekey_app_calls_dial_a_reservation_never_a_number(sparekey, monkeypatch):
+    from case_brain.interfaces.http.channels import SpareKeyChannel
 
     dialled = {}
 
@@ -284,32 +284,34 @@ def test_poppy_app_calls_dial_a_reservation_never_a_number(poppy, monkeypatch):
         dialled.update(path=path, **body)
         return {"callId": "c-1"}
 
-    monkeypatch.setattr(PoppyChannel, "_post", fake_post)
-    r = poppy.post("/api/calls/outbound", json={"reservation_id": SARAH, "channel": "poppy"})
+    monkeypatch.setattr(SpareKeyChannel, "_post", fake_post)
+    r = sparekey.post("/api/calls/outbound", json={"reservation_id": SARAH, "channel": "sparekey"})
     assert r.status_code == 200, r.text
     assert dialled["path"] == "/api/brain/calls" and dialled["reservationId"] == SARAH
-    assert dialled["wsUrl"] == "ws://localhost:8000/api/channels/poppy/ws" and dialled["opening"].startswith("Hi Sarah")
+    assert dialled["wsUrl"] == "ws://localhost:8000/api/channels/sparekey/ws" and dialled["opening"].startswith(
+        "Hi Sarah"
+    )
     assert not any(ch.isdigit() for ch in dialled["opening"]), "no number is ever read out or sent"
 
 
-def test_poppy_inbound_session_needs_the_shared_token_and_streams_on_the_poppy_channel(poppy):
+def test_sparekey_inbound_session_needs_the_shared_token_and_streams_on_the_sparekey_channel(sparekey):
     body = {"reservation_id": SARAH}
-    assert poppy.post("/api/channels/poppy/session", json=body).status_code == 401
+    assert sparekey.post("/api/channels/sparekey/session", json=body).status_code == 401
     bad = {"authorization": "Bearer " + "x" * 40}
-    assert poppy.post("/api/channels/poppy/session", json=body, headers=bad).status_code == 401
-    ok = {"authorization": f"Bearer {POPPY_TOKEN}"}
-    session = poppy.post("/api/channels/poppy/session", json=body, headers=ok).json()
-    assert session["ws_url"] == "ws://localhost:8000/api/channels/poppy/ws"
-    with poppy.websocket_connect("/api/channels/poppy/ws") as ws:
+    assert sparekey.post("/api/channels/sparekey/session", json=body, headers=bad).status_code == 401
+    ok = {"authorization": f"Bearer {SPAREKEY_TOKEN}"}
+    session = sparekey.post("/api/channels/sparekey/session", json=body, headers=ok).json()
+    assert session["ws_url"] == "ws://localhost:8000/api/channels/sparekey/ws"
+    with sparekey.websocket_connect("/api/channels/sparekey/ws") as ws:
         ws.send_text(json.dumps({"type": "start", "grant": session["grant"], "format": "pcm_16000"}))
         assert any(m.get("role") == "agent" for m in _until(ws, "Sarah"))
 
 
-def test_poppy_channel_is_off_without_a_long_token(client, monkeypatch):
-    monkeypatch.setenv("POPPY_API_URL", "http://poppy-api.test")
-    monkeypatch.setenv("POPPY_BRAIN_TOKEN", "short")
+def test_sparekey_channel_is_off_without_a_long_token(client, monkeypatch):
+    monkeypatch.setenv("SPAREKEY_API_URL", "http://sparekey-api.test")
+    monkeypatch.setenv("SPAREKEY_BRAIN_TOKEN", "short")
     from case_brain.interfaces.http.routers import voice
 
     voice.setup(client.app)
-    assert client.post("/api/channels/poppy/session", json={"reservation_id": SARAH}).status_code == 404
-    assert not client.get("/api/channels").json()["channels"]["poppy"]["ready"]
+    assert client.post("/api/channels/sparekey/session", json={"reservation_id": SARAH}).status_code == 404
+    assert not client.get("/api/channels").json()["channels"]["sparekey"]["ready"]

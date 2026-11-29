@@ -1,4 +1,4 @@
-import { and, eq, gt, schema, sql, type Database } from "@spare-key/db";
+import { and, eq, gt, schema, sql, type Database } from "@sparekey/db";
 import { HTTPException } from "hono/http-exception";
 import type { Context } from "hono";
 import { z } from "zod";

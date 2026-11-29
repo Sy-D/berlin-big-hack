@@ -1,5 +1,5 @@
 {
-  "name": "@spare-key/building",
+  "name": "@sparekey/building",
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",

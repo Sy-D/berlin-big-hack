@@ -1,5 +1,5 @@
-import { and, asc, desc, eq, inArray, ne, or, schema, type Transaction } from "@spare-key/db";
-import { caseStateSchema, type CaseState, type Playbook } from "@spare-key/playbook";
+import { and, asc, desc, eq, inArray, ne, or, schema, type Transaction } from "@sparekey/db";
+import { caseStateSchema, type CaseState, type Playbook } from "@sparekey/playbook";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 

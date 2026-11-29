@@ -75,7 +75,7 @@ async def _janitor_cycle(app: FastAPI) -> None:
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Poppy case brain", lifespan=lifespan)
+    app = FastAPI(title="SpareKey case brain", lifespan=lifespan)
     if SETTINGS.cors_origins:  # only the listed web app origins; the API uses no credentials
         app.add_middleware(
             CORSMiddleware,

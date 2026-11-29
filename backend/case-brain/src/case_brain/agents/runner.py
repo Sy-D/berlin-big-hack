@@ -32,7 +32,7 @@ class AgentRunner:
         self.sessions = InMemorySessionService()
         self.runners = {
             name: Runner(
-                app_name="poppy-case-brain", agent=agent, session_service=self.sessions, auto_create_session=True
+                app_name="sparekey-case-brain", agent=agent, session_service=self.sessions, auto_create_session=True
             )
             for name, agent in self.agents.items()
         }

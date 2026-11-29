@@ -1,6 +1,6 @@
 # Channels: calls and messages between guests and the case brain
 
-UI integration (requests, responses, browser code): [`docs/BRAIN_VOICE_UI_ENDPOINTS.md`](../../../docs/BRAIN_VOICE_UI_ENDPOINTS.md).
+Every endpoint: [`docs/ENDPOINTS.md`](../../../docs/ENDPOINTS.md). Working browser code: `frontend/brain-dashboard/guest.html` and `voice.html`.
 
 Every way a guest reaches us is a **channel adapter** (`src/case_brain/interfaces/http/channels.py`). The call session
 (`src/case_brain/application/voice/call_session.py`), the brain and the routes (`src/case_brain/interfaces/http/routers/voice.py`) never know which network carried
@@ -17,7 +17,7 @@ browser     ─► softphone /voice ─┘   (one Transport each)  └◄─ 20 
 | ------------ | ------------------------------------------ | --------------------------- | ---- | -------------------------- | -------------------------------------- |
 | `vonage`     | answer webhook → NCCO `connect` websocket  | Voice API `POST /v1/calls`  | –    | L16 16 kHz (`pcm_16000`)   | signed webhook JWT (HS256) + body hash |
 | `twilio`     | answer webhook → TwiML `<Connect><Stream>` | REST `Calls.json`           | –    | mu-law 8 kHz (`ulaw_8000`) | `X-Twilio-Signature`                   |
-| `selfhosted` | signed `POST …/answer` → grant + ws_url    | signed `POST` to the bridge | yes  | chosen by the bridge       | `X-Poppy-Signature` (HMAC-SHA256)   |
+| `selfhosted` | signed `POST …/answer` → grant + ws_url    | signed `POST` to the bridge | yes  | chosen by the bridge       | `X-SpareKey-Signature` (HMAC-SHA256)   |
 | `browser`    | `POST /api/channels/browser/session`       | –                           | –    | `pcm_16000`                | local only                             |
 
 ## A call, step by step
@@ -55,11 +55,11 @@ browser     ─► softphone /voice ─┘   (one Transport each)  └◄─ 20 
 6. **Call-back offer.** Once per call, when the open case has work handed to someone else (a booked job,
    `notify_team`, `escalate_to_human`, `call_out`), the answer ends with "Would you like us to call you back when
    there is news?". The next turn decides (`application/voice/callbacks.py`):
-   - *yes*: `callback.scheduled`, rung after `CALLBACK_AFTER_S` (120 s for the demo) through the Poppy app. The call
+   - *yes*: `callback.scheduled`, rung after `CALLBACK_AFTER_S` (120 s for the demo) through the SpareKey app. The call
      opens with the case's latest status and continues as a normal conversation. `GET /api/callbacks` lists the
      booked ones; `POST /api/callbacks/{id}/now` rings one at once (the "Ring now" button on `/voice`).
    - *no*: a voice message with the same status is recorded (`voice_message.created`) and sent to the guest's
-     Poppy app (push notification "Voice message from Poppy", player on the home screen). Guests who have not
+     SpareKey app (push notification "Voice message from SpareKey", player on the home screen). Guests who have not
      joined the app find it on `/guest` for their stay.
    - A call-back that cannot ring (app offline, not joined) becomes a voice message, so the guest always hears.
    - Anything else is answered as a normal turn and the offer lapses.
@@ -74,35 +74,35 @@ destination is never taken from the request: it is `VOICE_DEMO_TO_NUMBER`, or th
 `VOICE_DIAL_GUESTS=1`. The message may not contain contact data or codes. The call opens with a greeting in the
 guest's language plus the message, then continues as a normal conversation.
 
-## The Poppy app channel: calls by username
+## The SpareKey app channel: calls by username
 
-`poppy` needs no phone network, no number and no SIM card on either side. It is meant for guests who only have
+`sparekey` needs no phone network, no number and no SIM card on either side. It is meant for guests who only have
 internet, and it keeps contact data out of the brain entirely.
 
 ```
-brain                         Poppy API (backend/poppy-api)           guest's phone (poppy-guest.html)
-POST /api/channels/poppy/invite ─► POST /api/brain/passes ─► one-use link (#pass=…, 7 days)
+brain                         SpareKey API (backend/sparekey-api)           guest's phone (sparekey-guest.html)
+POST /api/channels/sparekey/invite ─► POST /api/brain/passes ─► one-use link (#pass=…, 7 days)
                                                               guest picks a username ◄─ opens link
-POST /api/calls/outbound {channel: "poppy"}
+POST /api/calls/outbound {channel: "sparekey"}
   grant + ws URL + opening ──► POST /api/brain/calls ──► rings @username: event feed, or Web Push
                                                               when the app is closed
                                                        ◄──── accept (POST /api/signal)
                                   GET /api/tenant/calls/:id/media ─► {wsUrl, grant}, once
-/api/channels/poppy/ws ◄─────────────────────────────────── open media protocol (16 kHz PCM), live
+/api/channels/sparekey/ws ◄─────────────────────────────────── open media protocol (16 kHz PCM), live
 ```
 
-- The brain dials a **reservation**; only the Poppy API maps it to a username. Responses to the brain never contain
-  the username, and the phone only sees "Poppy".
-- Brain and Poppy API trust each other through `POPPY_BRAIN_TOKEN` (at least 32 characters, the same in both
+- The brain dials a **reservation**; only the SpareKey API maps it to a username. Responses to the brain never contain
+  the username, and the phone only sees "SpareKey".
+- Brain and SpareKey API trust each other through `SPAREKEY_BRAIN_TOKEN` (at least 32 characters, the same in both
   `.env` files; `make env` generates it). Without it the channel reports not ready and its endpoints answer 404.
-- Guests call in from the app: the Poppy API asks `POST /api/channels/poppy/session` (token) for a grant for the
+- Guests call in from the app: the SpareKey API asks `POST /api/channels/sparekey/session` (token) for a grant for the
   guest's reservation and hands the browser the WebSocket URL. The call starts with the usual greeting.
-- A ring lasts 45 s, then the call is marked missed. A guest can be on one Poppy call at a time. The media grant is
+- A ring lasts 45 s, then the call is marked missed. A guest can be on one SpareKey call at a time. The media grant is
   handed out once, only after accepting, and expires after 3 minutes like every grant.
-- `POPPY_MEDIA_URL` is the brain's address as the guest's browser sees it (`ws://localhost:8000` locally; behind
+- `SPAREKEY_MEDIA_URL` is the brain's address as the guest's browser sees it (`ws://localhost:8000` locally; behind
   HTTPS use `wss://`). Browsers allow the microphone and Web Push only on HTTPS or `localhost`; the demo
   emulator uses `adb reverse` for that (`docs/DEMO.md` at the repository root).
-- Guest accounts are users of the Poppy API with a username and no password, email or phone. The staff schema needs
+- Guest accounts are users of the SpareKey API with a username and no password, email or phone. The staff schema needs
   an email, so guests get an internal placeholder that is never shown or mailed. `make guest-reset` forgets them.
 
 ## The self-hosted channel protocol (v1)
@@ -115,8 +115,8 @@ chat server. The bridge needs one shared secret, `SELFHOSTED_SECRET`.
 Every HTTP request in either direction carries:
 
 ```
-X-Poppy-Timestamp: <unix seconds>
-X-Poppy-Signature: v1=<hex HMAC-SHA256(secret, "<timestamp>.<raw body>")>
+X-SpareKey-Timestamp: <unix seconds>
+X-SpareKey-Signature: v1=<hex HMAC-SHA256(secret, "<timestamp>.<raw body>")>
 ```
 
 Requests older than 5 minutes are rejected (replay protection). Verify with a constant-time compare.

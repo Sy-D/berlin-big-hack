@@ -1,5 +1,5 @@
 {
-  "name": "@spare-key/integrations",
+  "name": "@sparekey/integrations",
   "private": true,
   "type": "module",
   "exports": {

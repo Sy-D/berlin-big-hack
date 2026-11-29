@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { eq, schema, sql, type Transaction } from "@spare-key/db";
-import { caseEventCitySchema, type CaseEventWriter } from "@spare-key/integrations";
+import { eq, schema, sql, type Transaction } from "@sparekey/db";
+import { caseEventCitySchema, type CaseEventWriter } from "@sparekey/integrations";
 import {
   evaluate,
   executeStep,
   type CaseEvent,
   type Effect,
   type TicketPatch,
-} from "@spare-key/playbook";
+} from "@sparekey/playbook";
 import { linkedCases, loadState, type CaseRow, type Site, type TicketRow } from "./case-state";
 import { demoPlaybook } from "./demo-playbook";
 

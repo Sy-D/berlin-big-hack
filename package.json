@@ -1,5 +1,5 @@
 {
-  "name": "spare-key",
+  "name": "sparekey",
   "private": true,
   "workspaces": [
     "backend/api",

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { and, inArray, isNull, lte, or, schema, type Database } from "@spare-key/db";
-import type { CaseEventWriter } from "@spare-key/integrations";
-import { evaluate } from "@spare-key/playbook";
+import { and, inArray, isNull, lte, or, schema, type Database } from "@sparekey/db";
+import type { CaseEventWriter } from "@sparekey/integrations";
+import { evaluate } from "@sparekey/playbook";
 import { append, applyTurn, deliver, startChange, type CaseChanges } from "./case-actions";
 import { linkedCases, loadState, lockTicket, reservationSite } from "./case-state";
 import { demoPlaybook } from "./demo-playbook";

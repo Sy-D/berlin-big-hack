@@ -6,11 +6,11 @@ import {
   voiceMaxFrameBytes,
   type VoiceAdapter,
   type VoiceCloseReason,
-} from "@spare-key/integrations";
+} from "@sparekey/integrations";
 
 export const voiceRoute = "/api/voice/:mode";
 const voiceMode = z.enum(["stt", "tts"]);
-const protocol = "spare-key.voice.v1";
+const protocol = "sparekey.voice.v1";
 const guestProtocol = z
   .string()
   .max(2048)

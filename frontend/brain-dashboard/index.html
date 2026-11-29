@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="data:," />
-    <title>Poppy · case brain</title>
+    <link rel="icon" type="image/svg+xml" href="/static/sparekey-logo.svg" />
+    <title>SpareKey · case brain</title>
     <script src="https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
     <script type="module">
       // 3D view (from feat/case-brain-ops): three is the exact build 3d-force-graph imports, so labels and graph
@@ -827,7 +827,7 @@
   </head>
   <body>
     <header>
-      <h1><span>Poppy</span> case brain</h1>
+      <h1><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" style="margin-right: 6px; vertical-align: -5px" /><span>SpareKey</span> case brain</h1>
       <span id="nav"></span>
       <span id="status"></span>
       <a class="pill" href="http://localhost:6006" target="_blank" rel="noopener"
@@ -1296,7 +1296,7 @@
         ].join("");
         return chat.add(
           "brain",
-          `<div class="bubble">${esc(res.answer)}</div><div class="meta">Poppy · ${clock()} ${badges}</div>`,
+          `<div class="bubble">${esc(res.answer)}</div><div class="meta">SpareKey · ${clock()} ${badges}</div>`,
         );
       }
       const WORKING = {
@@ -1334,7 +1334,7 @@
         let res;
         if (t.ask) {
           guestBubble(t.ask.text.trim(), t.ask.reservation_id, t.ask.budget_eur);
-          chat.typing("Poppy is reading the message…");
+          chat.typing("SpareKey is reading the message…");
           res = await post("/api/ask", {
             role: "guest",
             reservation_id: t.ask.reservation_id,
@@ -1488,10 +1488,10 @@
             "op",
             `<div class="bubble">${esc(text)}</div><div class="meta">Ops · ${clock()}</div>`,
           );
-        chat.typing("Poppy is working…");
+        chat.typing("SpareKey is working…");
         try {
           const photo = role === "guest" && $("photo").files[0] ? await photoPayload($("photo").files[0]) : null;
-          if (photo) chat.typing("Poppy is reading the photo and the message…");
+          if (photo) chat.typing("SpareKey is reading the photo and the message…");
           const res = await post("/api/ask", {
             text,
             role,

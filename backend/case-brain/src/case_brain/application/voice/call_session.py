@@ -80,8 +80,8 @@ AskFn = Callable[[str, str], Awaitable[tuple]]
 
 PHRASES: dict[str, dict[str, str]] = {
     "en": {
-        "greeting": "Hi {name}, this is the Poppy guest line. How can I help you?",
-        "greeting_unknown": "Hi, this is the Poppy guest line. To find your booking, please tell me your "
+        "greeting": "Hi {name}, this is the SpareKey guest line. How can I help you?",
+        "greeting_unknown": "Hi, this is the SpareKey guest line. To find your booking, please tell me your "
         "first and last name.",
         "identified": "Thank you, I found your booking. How can I help you?",
         "not_found": "Sorry, I could not find a booking under that name. Please say your first and last name again.",
@@ -93,11 +93,11 @@ PHRASES: dict[str, dict[str, str]] = {
         "offer_callback": "Would you like us to call you back when there is news?",
         "callback_booked": "Alright, we will call you back in about {minutes} minutes.",
         "voice_message": "No problem. I will send you a short voice message with the update instead.",
-        "outbound": "Hi {name}, this is Poppy calling about your stay.",
+        "outbound": "Hi {name}, this is SpareKey calling about your stay.",
     },
     "de": {
-        "greeting": "Hallo {name}, hier ist die Gästehotline von Poppy. Wie kann ich helfen?",
-        "greeting_unknown": "Hallo, hier ist die Gästehotline von Poppy. Bitte nennen Sie mir Ihren Vor- und "
+        "greeting": "Hallo {name}, hier ist die Gästehotline von SpareKey. Wie kann ich helfen?",
+        "greeting_unknown": "Hallo, hier ist die Gästehotline von SpareKey. Bitte nennen Sie mir Ihren Vor- und "
         "Nachnamen, damit ich Ihre Buchung finde.",
         "identified": "Danke, ich habe Ihre Buchung gefunden. Wie kann ich helfen?",
         "not_found": "Ich konnte unter diesem Namen keine Buchung finden. Bitte nennen Sie noch einmal Vor- und "
@@ -110,11 +110,11 @@ PHRASES: dict[str, dict[str, str]] = {
         "offer_callback": "Sollen wir Sie zurückrufen, sobald es Neuigkeiten gibt?",
         "callback_booked": "Gut, wir rufen Sie in etwa {minutes} Minuten zurück.",
         "voice_message": "Kein Problem. Ich schicke Ihnen stattdessen eine kurze Sprachnachricht mit dem Stand.",
-        "outbound": "Hallo {name}, hier ist Poppy, wir rufen wegen Ihres Aufenthalts an.",
+        "outbound": "Hallo {name}, hier ist SpareKey, wir rufen wegen Ihres Aufenthalts an.",
     },
     "fr": {
-        "greeting": "Bonjour {name}, ici la ligne client de Poppy. Comment puis-je vous aider ?",
-        "greeting_unknown": "Bonjour, ici la ligne client de Poppy. Pour trouver votre réservation, "
+        "greeting": "Bonjour {name}, ici la ligne client de SpareKey. Comment puis-je vous aider ?",
+        "greeting_unknown": "Bonjour, ici la ligne client de SpareKey. Pour trouver votre réservation, "
         "dites-moi votre prénom et votre nom.",
         "identified": "Merci, j'ai trouvé votre réservation. Comment puis-je vous aider ?",
         "not_found": "Je ne trouve pas de réservation à ce nom. Pouvez-vous répéter votre prénom et votre nom ?",
@@ -125,11 +125,11 @@ PHRASES: dict[str, dict[str, str]] = {
         "offer_callback": "Voulez-vous que nous vous rappelions dès qu'il y a du nouveau ?",
         "callback_booked": "Très bien, nous vous rappelons dans environ {minutes} minutes.",
         "voice_message": "Pas de souci. Je vous envoie plutôt un court message vocal avec les nouvelles.",
-        "outbound": "Bonjour {name}, ici Poppy, nous vous appelons au sujet de votre séjour.",
+        "outbound": "Bonjour {name}, ici SpareKey, nous vous appelons au sujet de votre séjour.",
     },
     "es": {
-        "greeting": "Hola {name}, le atiende la línea de huéspedes de Poppy. ¿En qué puedo ayudarle?",
-        "greeting_unknown": "Hola, le atiende la línea de huéspedes de Poppy. Para encontrar su reserva, "
+        "greeting": "Hola {name}, le atiende la línea de huéspedes de SpareKey. ¿En qué puedo ayudarle?",
+        "greeting_unknown": "Hola, le atiende la línea de huéspedes de SpareKey. Para encontrar su reserva, "
         "dígame su nombre y apellido.",
         "identified": "Gracias, he encontrado su reserva. ¿En qué puedo ayudarle?",
         "not_found": "No encuentro una reserva con ese nombre. Por favor, repita su nombre y apellido.",
@@ -140,11 +140,11 @@ PHRASES: dict[str, dict[str, str]] = {
         "offer_callback": "¿Quiere que le llamemos cuando haya novedades?",
         "callback_booked": "De acuerdo, le llamaremos en unos {minutes} minutos.",
         "voice_message": "No hay problema. Le enviaré un breve mensaje de voz con la novedad.",
-        "outbound": "Hola {name}, le llamamos de Poppy por su estancia.",
+        "outbound": "Hola {name}, le llamamos de SpareKey por su estancia.",
     },
     "pt": {
-        "greeting": "Olá {name}, aqui é a linha de hóspedes da Poppy. Como posso ajudar?",
-        "greeting_unknown": "Olá, aqui é a linha de hóspedes da Poppy. Para encontrar a sua reserva, "
+        "greeting": "Olá {name}, aqui é a linha de hóspedes da SpareKey. Como posso ajudar?",
+        "greeting_unknown": "Olá, aqui é a linha de hóspedes da SpareKey. Para encontrar a sua reserva, "
         "diga o seu nome e apelido.",
         "identified": "Obrigado, encontrei a sua reserva. Como posso ajudar?",
         "not_found": "Não encontro uma reserva com esse nome. Repita, por favor, o seu nome e apelido.",
@@ -155,7 +155,7 @@ PHRASES: dict[str, dict[str, str]] = {
         "offer_callback": "Quer que lhe liguemos de volta quando houver novidades?",
         "callback_booked": "Muito bem, ligamos de volta dentro de cerca de {minutes} minutos.",
         "voice_message": "Sem problema. Envio-lhe antes uma curta mensagem de voz com a novidade.",
-        "outbound": "Olá {name}, fala a Poppy sobre a sua estadia.",
+        "outbound": "Olá {name}, fala a SpareKey sobre a sua estadia.",
     },
 }
 

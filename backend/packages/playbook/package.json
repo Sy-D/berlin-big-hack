@@ -1,5 +1,5 @@
 {
-  "name": "@spare-key/playbook",
+  "name": "@sparekey/playbook",
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",

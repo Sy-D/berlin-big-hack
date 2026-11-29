@@ -3,7 +3,7 @@
 Yes  -> a call-back is scheduled (`callback.scheduled`) and placed when due through the guest's app channel; the
         call opens with the case's latest status and then continues as a normal conversation.
 No   -> a short voice message with the same status is recorded now (`voice_message.created`) and sent to the
-        guest's Poppy app; if they have not joined it, it waits on the guest page.
+        guest's SpareKey app; if they have not joined it, it waits on the guest page.
 A call-back that cannot be placed (app offline, no channel) becomes a voice message, so the guest always hears.
 
 The event log is the schedule: a restart keeps every pending call-back. Times are wall clock (the data pack's
@@ -168,7 +168,7 @@ class Callbacks:
             await asyncio.sleep(TICK_S)
 
     async def _place(self, cb: Pending) -> None:
-        # The channel adds the greeting ("Hi Anna, this is Poppy calling about your stay.").
+        # The channel adds the greeting ("Hi Anna, this is SpareKey calling about your stay.").
         message = f"We promised to call you back. {spoken_status(self.store, cb.case_id)}"
         payload = {"callback_id": cb.callback_id, "reservation_id": cb.reservation_id}
         try:
@@ -189,9 +189,9 @@ class Callbacks:
         res = pack().reservation_view(rid) or {}
         name = res.get("guestFirstName") or ""
         text = (
-            (f"Hi {name}, this is Poppy with an update on your stay. " if name else "Hi, this is Poppy. ")
+            (f"Hi {name}, this is SpareKey with an update on your stay. " if name else "Hi, this is SpareKey. ")
             + spoken_status(self.store, case_id)
-            + " If anything changes, just call us from the Poppy app. Bye for now."
+            + " If anything changes, just call us from the SpareKey app. Bye for now."
         )
         mid = "vm-" + uuid.uuid4().hex[:20]
         out = await synthesize_bytes(self.speech(), text, "pcm_16000", lang)
@@ -208,13 +208,13 @@ class Callbacks:
         if self.send:
             try:
                 await self.send(rid, text, wav, seconds)
-                delivered = "poppy_app"
+                delivered = "sparekey_app"
             except Exception as exc:  # not in the app yet: the guest page still has it
                 log.info("voice message kept for the guest page: %s", type(exc).__name__)
         payload = {"message_id": mid, "reservation_id": rid, "text": text, "seconds": seconds,
                    "delivered": delivered, "reason": reason}  # fmt: skip
         summary = f"Voice message ({seconds:.0f} s) " + (
-            "sent to the guest's app" if delivered == "poppy_app" else "saved"
+            "sent to the guest's app" if delivered == "sparekey_app" else "saved"
         )
         self._emit("voice_message.created", summary, payload, case_id, rid)
         return payload

@@ -19,7 +19,9 @@ def setup() -> bool:
     from openinference.instrumentation.google_adk import GoogleADKInstrumentor
     from phoenix.otel import register
 
-    provider = register(project_name="poppy-case-brain", endpoint=SETTINGS.phoenix_endpoint, batch=True, verbose=False)
+    provider = register(
+        project_name="sparekey-case-brain", endpoint=SETTINGS.phoenix_endpoint, batch=True, verbose=False
+    )
     GoogleADKInstrumentor().instrument(tracer_provider=provider)
     _ready = True
     return True

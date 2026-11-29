@@ -1,4 +1,4 @@
-import { hotWaterExample, publish, type Playbook } from "@spare-key/playbook";
+import { hotWaterExample, publish, type Playbook } from "@sparekey/playbook";
 
 const hotWaterTicket = hotWaterExample.steps.find((step) => step.id === "hw.ticket");
 if (hotWaterTicket?.kind !== "ticket") throw new Error("Demo requires the hot-water ticket step");

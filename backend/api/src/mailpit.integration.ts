@@ -25,7 +25,7 @@ async function getJson(url: URL) {
 
 test("SMTP mail reaches the on-call recipient in Mailpit", async () => {
   const env = envSchema.parse(process.env);
-  const subject = `Spare Key mail check ${randomUUID()}`;
+  const subject = `SpareKey mail check ${randomUUID()}`;
   const message = { to: env.ON_CALL_EMAIL, subject, text: "Local mail delivery check." };
   await createSmtpMailTransport().send(message);
 

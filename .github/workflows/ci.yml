@@ -78,7 +78,7 @@ jobs:
           no-cache: true
       - run: bun install --frozen-lockfile
       - run: bun test
-      - run: bun run --filter @spare-key/api test:built
+      - run: bun run --filter @sparekey/api test:built
 
   web:
     name: Web (${{ matrix.renderer }})

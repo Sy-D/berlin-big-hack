@@ -22,7 +22,7 @@ and `Authorization`; the speech timing headers `x-tts-*` and `x-audio-ms` are ex
 
 Conversation, speech and call endpoints for UIs (`/api/speech/*`, `/api/channels/*`, `/api/calls/outbound`, the
 `run_id` and `timings` of `/api/ask`) are documented in
-[`docs/BRAIN_VOICE_UI_ENDPOINTS.md`](../../../docs/BRAIN_VOICE_UI_ENDPOINTS.md) at the repository root; phone channels
+[`docs/ENDPOINTS.md`](../../../docs/ENDPOINTS.md) at the repository root; phone channels
 in [`CHANNELS.md`](CHANNELS.md).
 
 Other settings, all read from the environment or `backend/case-brain/.env`:
@@ -72,7 +72,7 @@ Other settings, all read from the environment or `backend/case-brain/.env`:
 | Ops questions            | `POST /api/ask` with `role: "operator"`                                                |
 | Ticket board             | `GET /api/tickets`, `POST /api/cases/{id}/action`, `POST /api/cases/{id}/budget`       |
 | Vendor drop-out          | `POST /api/jobs/{job_id}/disruption`                                                   |
-| Speech and calls         | `/api/speech/stt`, `/api/speech/tts`, `/api/channels/*`, `/api/calls/outbound` (see BRAIN_VOICE_UI_ENDPOINTS.md) |
+| Speech and calls         | `/api/speech/stt`, `/api/speech/tts`, `/api/channels/*`, `/api/calls/outbound` (see docs/ENDPOINTS.md) |
 | Case detail              | `GET /api/cases`, `GET /api/cases/{id}/branches`, `/decisions`, `/evolution`           |
 | Knowledge graph          | `GET /api/graph`, `GET /api/graph/node/{id}`, `GET /api/graph/stats`                   |
 | Graph hygiene            | `/api/graph/tag`, `/prune`, `/restore`, `/candidates`, `/prune/auto`, `/janitor`       |

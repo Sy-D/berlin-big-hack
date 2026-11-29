@@ -13,7 +13,7 @@ session, the brain and the routes never know which network carried the call:
 Channels today:
 - `vonage`, `twilio`: hosted telephony (PSTN numbers).
 - `selfhosted`: an open protocol for our own infrastructure (Asterisk/FreeSWITCH bridge, SIP gateway, chat server).
-  Signed HTTP (X-Poppy-Timestamp / X-Poppy-Signature) plus plain WebSocket media. See docs/CHANNELS.md.
+  Signed HTTP (X-SpareKey-Timestamp / X-SpareKey-Signature) plus plain WebSocket media. See docs/CHANNELS.md.
 - `browser`: the softphone page; speaks the same open media protocol as `selfhosted`.
 
 Adding a channel = one subclass of ChannelAdapter plus one line in `build_registry`. Nothing else changes.
@@ -79,7 +79,7 @@ async def _json_frame(ws: WebSocket) -> dict | None:
 
 
 class OpenMediaTransport:
-    """Poppy open media protocol v1 (selfhosted bridges, browser softphone).
+    """SpareKey open media protocol v1 (selfhosted bridges, browser softphone).
 
     client -> server: text {"type":"start","grant":"…","format":"pcm_16000"}, then binary audio frames
                       (any size; 20 ms recommended), optional text {"type":"stop"},
@@ -450,9 +450,9 @@ class SelfHostedChannel(ChannelAdapter):
     async def verify(self, request: Request, body: bytes) -> bool:
         return signature_ok(
             self.secret,
-            request.headers.get("x-poppy-timestamp", ""),
+            request.headers.get("x-sparekey-timestamp", ""),
             body,
-            request.headers.get("x-poppy-signature", ""),
+            request.headers.get("x-sparekey-signature", ""),
         )
 
     def caller(self, request: Request, body: bytes) -> str:
@@ -478,8 +478,8 @@ class SelfHostedChannel(ChannelAdapter):
                 content=body,
                 headers={
                     "content-type": "application/json",
-                    "x-poppy-timestamp": ts,
-                    "x-poppy-signature": sign(self.secret, ts, body),
+                    "x-sparekey-timestamp": ts,
+                    "x-sparekey-signature": sign(self.secret, ts, body),
                 },
             )
             resp.raise_for_status()
@@ -521,30 +521,30 @@ class BrowserChannel(ChannelAdapter):
         return await OpenMediaTransport.accept(ws, self.name, transcripts=True)
 
 
-class PoppyChannel(ChannelAdapter):
-    """Calls through the Poppy app by username: no phone number, no SIM, only internet.
+class SpareKeyChannel(ChannelAdapter):
+    """Calls through the SpareKey app by username: no phone number, no SIM, only internet.
 
-    The brain dials a reservation; the Poppy API knows which username belongs to it (the brain never sees the
+    The brain dials a reservation; the SpareKey API knows which username belongs to it (the brain never sees the
     username) and rings that user's devices (open app, or a Web Push notification when it is closed). When the
     guest accepts, their browser opens this channel's WebSocket with the single-use grant and speaks the open media
     protocol, so the call runs on the same CallSession as the softphone. The guest can also call in from the app:
-    the Poppy API then asks for a grant with POST /api/channels/poppy/session.
+    the SpareKey API then asks for a grant with POST /api/channels/sparekey/session.
     """
 
-    name = "poppy"
+    name = "sparekey"
     can_answer = False
 
     def ready(self) -> bool:
-        return bool(self.settings.poppy_api_url and len(self.settings.poppy_token) >= 32)
+        return bool(self.settings.sparekey_api_url and len(self.settings.sparekey_token) >= 32)
 
     @property
     def ws_url(self) -> str:
-        return f"{self.settings.poppy_media_url}/api/channels/{self.name}/ws"
+        return f"{self.settings.sparekey_media_url}/api/channels/{self.name}/ws"
 
     def authorized(self, request: Request) -> bool:
-        """The Poppy API, server to server."""
+        """The SpareKey API, server to server."""
         supplied = request.headers.get("authorization", "").removeprefix("Bearer ")
-        return self.ready() and hmac.compare_digest(supplied.encode(), self.settings.poppy_token.encode())
+        return self.ready() and hmac.compare_digest(supplied.encode(), self.settings.sparekey_token.encode())
 
     async def verify(self, request: Request, body: bytes) -> bool:
         return self.authorized(request)
@@ -553,7 +553,7 @@ class PoppyChannel(ChannelAdapter):
         return ""
 
     def answer(self, grant: str, call_id: str) -> Response:
-        raise ChannelError("poppy calls are answered in the app")
+        raise ChannelError("sparekey calls are answered in the app")
 
     def reject(self) -> Response:
         return JSONResponse({"error": "rejected"}, status_code=403)
@@ -561,19 +561,19 @@ class PoppyChannel(ChannelAdapter):
     async def _post(self, path: str, body: dict) -> dict:
         async with httpx.AsyncClient(timeout=10) as client:
             r = await client.post(
-                f"{self.settings.poppy_api_url}{path}",
+                f"{self.settings.sparekey_api_url}{path}",
                 json=body,
-                headers={"authorization": f"Bearer {self.settings.poppy_token}"},
+                headers={"authorization": f"Bearer {self.settings.sparekey_token}"},
             )
         if r.status_code >= 400:
             detail = ""
             with contextlib.suppress(ValueError):
                 detail = str(r.json().get("error") or "")[:120]
-            raise ChannelError(detail or f"Poppy answered {r.status_code}")
+            raise ChannelError(detail or f"SpareKey answered {r.status_code}")
         return r.json()
 
     async def dial(self, to: str, grant: str, call_id: str, opening: str = "") -> str:
-        """`to` is the reservation id; the Poppy API resolves it to the guest's username."""
+        """`to` is the reservation id; the SpareKey API resolves it to the guest's username."""
         out = await self._post(
             "/api/brain/calls",
             {"reservationId": to, "grant": grant, "callId": call_id, "wsUrl": self.ws_url, "opening": opening},
@@ -581,11 +581,11 @@ class PoppyChannel(ChannelAdapter):
         return str(out.get("callId") or call_id)
 
     async def invite(self, reservation_id: str, guest_name: str) -> dict:
-        """A one-use link that lets the guest pick a username in the Poppy app, bound to this reservation."""
+        """A one-use link that lets the guest pick a username in the SpareKey app, bound to this reservation."""
         return await self._post("/api/brain/passes", {"reservationId": reservation_id, "guestName": guest_name})
 
     async def send_voice_message(self, reservation_id: str, text: str, wav: bytes, seconds: float) -> str:
-        """A recorded message into the guest's app; Poppy finds their username, we never learn it."""
+        """A recorded message into the guest's app; SpareKey finds their username, we never learn it."""
         body = {
             "reservationId": reservation_id,
             "text": text,
@@ -605,7 +605,7 @@ def build_registry(settings: VoiceSettings) -> dict[str, ChannelAdapter]:
         TwilioChannel(settings),
         SelfHostedChannel(settings),
         BrowserChannel(settings),
-        PoppyChannel(settings),
+        SpareKeyChannel(settings),
     ]
     return {a.name: a for a in adapters}
 

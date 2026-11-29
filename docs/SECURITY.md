@@ -1,4 +1,4 @@
-# Spare Key security
+# SpareKey security
 
 ## Threat model
 

@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { connect, schema, type Database } from "@spare-key/db";
+import { connect, schema, type Database } from "@sparekey/db";
 import { z } from "zod";
 import { digest } from "./staff";
 

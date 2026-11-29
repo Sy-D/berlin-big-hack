@@ -160,7 +160,7 @@ def jev_classify(text: str, client: httpx.Client | None = None) -> Category | No
         resp = http.post(
             SETTINGS.openrouter_decisions_url,
             json=jev_request(text),
-            headers={"Authorization": f"Bearer {SETTINGS.openrouter_api_key}", "X-Title": "poppy-case-brain"},
+            headers={"Authorization": f"Bearer {SETTINGS.openrouter_api_key}", "X-Title": "sparekey-case-brain"},
         )
         if resp.status_code != 200:
             return None

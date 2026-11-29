@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "spare-key",
+      "name": "sparekey",
       "devDependencies": {
         "@oxlint/plugins": "1.95.0",
         "@types/bun": "1.4.5",
@@ -13,13 +13,13 @@
       },
     },
     "backend/api": {
-      "name": "@spare-key/api",
+      "name": "@sparekey/api",
       "dependencies": {
         "@better-auth/drizzle-adapter": "1.7.28",
         "@better-auth/utils": "0.5.1",
-        "@spare-key/db": "workspace:*",
-        "@spare-key/integrations": "workspace:*",
-        "@spare-key/playbook": "workspace:*",
+        "@sparekey/db": "workspace:*",
+        "@sparekey/integrations": "workspace:*",
+        "@sparekey/playbook": "workspace:*",
         "@vonage/verify2": "1.23.1",
         "better-auth": "1.7.28",
         "hono": "4.13.22",
@@ -30,7 +30,7 @@
       },
     },
     "backend/packages/db": {
-      "name": "@spare-key/db",
+      "name": "@sparekey/db",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "pg": "8.23.1",
@@ -41,7 +41,7 @@
       },
     },
     "backend/packages/integrations": {
-      "name": "@spare-key/integrations",
+      "name": "@sparekey/integrations",
       "dependencies": {
         "@clickhouse/client": "1.25.0",
         "@google/genai": "3.6.1",
@@ -55,28 +55,28 @@
       },
     },
     "backend/packages/playbook": {
-      "name": "@spare-key/playbook",
+      "name": "@sparekey/playbook",
       "dependencies": {
         "zod": "4.6.7",
       },
     },
     "frontend/packages/building": {
-      "name": "@spare-key/building",
+      "name": "@sparekey/building",
       "dependencies": {
         "zod": "4.6.7",
       },
     },
     "frontend/packages/shared": {
-      "name": "@spare-key/shared",
+      "name": "@sparekey/shared",
       "dependencies": {
         "zod": "4.6.7",
       },
     },
     "frontend/web": {
-      "name": "@spare-key/web",
+      "name": "@sparekey/web",
       "dependencies": {
         "@fontsource-variable/inter": "5.3.0",
-        "@spare-key/shared": "workspace:*",
+        "@sparekey/shared": "workspace:*",
         "@tanstack/react-query": "5.108.2",
         "@tanstack/react-router": "1.170.46",
         "class-variance-authority": "0.7.1",
@@ -579,19 +579,19 @@
 
     "@sindresorhus/merge-streams": ["@sindresorhus/merge-streams@4.0.0", "", {}, "sha512-tlqY9xq5ukxTUZBmoOp+m61cqwQD5pHJtFY3Mn8CA8ps6yghLH/Hw8UPdqg4OLmFW3IFlcXnQNmo/dh8HzXYIQ=="],
 
-    "@spare-key/api": ["@spare-key/api@workspace:backend/api"],
+    "@sparekey/api": ["@sparekey/api@workspace:backend/api"],
 
-    "@spare-key/building": ["@spare-key/building@workspace:frontend/packages/building"],
+    "@sparekey/building": ["@sparekey/building@workspace:frontend/packages/building"],
 
-    "@spare-key/db": ["@spare-key/db@workspace:backend/packages/db"],
+    "@sparekey/db": ["@sparekey/db@workspace:backend/packages/db"],
 
-    "@spare-key/integrations": ["@spare-key/integrations@workspace:backend/packages/integrations"],
+    "@sparekey/integrations": ["@sparekey/integrations@workspace:backend/packages/integrations"],
 
-    "@spare-key/playbook": ["@spare-key/playbook@workspace:backend/packages/playbook"],
+    "@sparekey/playbook": ["@sparekey/playbook@workspace:backend/packages/playbook"],
 
-    "@spare-key/shared": ["@spare-key/shared@workspace:frontend/packages/shared"],
+    "@sparekey/shared": ["@sparekey/shared@workspace:frontend/packages/shared"],
 
-    "@spare-key/web": ["@spare-key/web@workspace:frontend/web"],
+    "@sparekey/web": ["@sparekey/web@workspace:frontend/web"],
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 

@@ -14,7 +14,7 @@ function Overview() {
         height="128"
         alt=""
       />
-      <h1 className="font-heading text-2xl font-semibold">Spare Key</h1>
+      <h1 className="font-heading text-2xl font-semibold">SpareKey</h1>
       <p className="max-w-prose text-muted-foreground">
         Browse furnished apartments and their reservations.
       </p>

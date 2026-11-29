@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-os.environ.setdefault("ARBIO_DATA_DIR", str(ROOT.parents[2] / "arbio" / "arbio-bbh-2026" / "data"))
+os.environ.setdefault("ARBIO_DATA_DIR", str(ROOT.parents[2] / "arbio-bbh-2026" / "data"))
 os.environ["GRAPH_ENABLED"] = "0"
 os.environ["USE_LLM"] = "0"
 os.environ["CLASSIFIER_ENABLED"] = "0"

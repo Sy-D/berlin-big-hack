@@ -24,7 +24,7 @@ function Shell() {
   return (
     <div className="mx-auto max-w-3xl px-6 pb-16" data-renderer={webRenderer}>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b py-4">
-        <span className="font-heading text-sm font-semibold">Spare Key</span>
+        <span className="font-heading text-sm font-semibold">SpareKey</span>
         <nav aria-label="Main" className="flex flex-wrap items-center gap-1">
           <Link to="/" activeOptions={{ exact: true }} className={navLink}>
             Overview

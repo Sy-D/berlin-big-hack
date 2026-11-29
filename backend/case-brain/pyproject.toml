@@ -1,7 +1,7 @@
 [project]
-name = "poppy-case-brain"
+name = "sparekey-case-brain"
 version = "0.1.0"
-description = "Poppy case brain: event-sourced case management with ADK agents, MCP tools and a knowledge graph"
+description = "SpareKey case brain: event-sourced case management with ADK agents, MCP tools and a knowledge graph"
 requires-python = ">=3.12,<3.14"
 dependencies = [
   "google-adk>=2.15.1",

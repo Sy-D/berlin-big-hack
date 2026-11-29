@@ -1,0 +1,24 @@
+{
+  "id": "/sparekey-guest",
+  "name": "SpareKey \u00b7 Guest calls",
+  "short_name": "SpareKey",
+  "start_url": "/sparekey-guest.html",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#30194f",
+  "background_color": "#faf8fd",
+  "icons": [
+    {
+      "src": "/sparekey-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/sparekey-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

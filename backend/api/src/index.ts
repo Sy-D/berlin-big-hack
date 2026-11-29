@@ -1,10 +1,10 @@
 import {
   createClickHouseCaseEventWriter,
   createGradiumVoiceAdapter,
-} from "@spare-key/integrations";
+} from "@sparekey/integrations";
 import { reservationAccess } from "./reservations";
 import { startCaseTimers } from "./case-timer";
-import { connect } from "@spare-key/db";
+import { connect } from "@sparekey/db";
 import { configSchema } from "./config";
 import { createApp } from "./app";
 import { vonage } from "./verify";

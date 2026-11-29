@@ -1,5 +1,5 @@
 import { open } from "node:fs/promises";
-import { connect } from "@spare-key/db";
+import { connect } from "@sparekey/db";
 import { z } from "zod";
 import { staffAuth } from "./staff";
 const env = z

@@ -13,7 +13,7 @@ ids). Run it with `make eval`, `POST /api/eval/run` or the button on `/tickets`.
    mean over scenarios. `metrics` groups the checks by family (case type, priority, grounded, executed, ...).
 3. Below `eval.min_score` (0.8), or a drop of more than `eval.max_drop` (0.1) against the previous run, the
    brain runs `eval.on_low` on the live store: the graph janitor and memory compaction. Both write events.
-4. Results go to `STATE_DIR/eval_results.json` (last 20) and to Phoenix: dataset `poppy-brain-golden`, one
+4. Results go to `STATE_DIR/eval_results.json` (last 20) and to Phoenix: dataset `sparekey-brain-golden`, one
    experiment per run, one run per scenario linked to its trace, one evaluation per check.
 5. The whole run stops spending at `eval.max_cost_usd` (1 USD); the remaining scenarios are marked not run.
 

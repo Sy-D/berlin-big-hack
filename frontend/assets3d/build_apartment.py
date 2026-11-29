@@ -1,4 +1,4 @@
-"""Build the Spare Key hero apartment (issue #16) inside Blender 5.2.
+"""Build the SpareKey hero apartment (issue #16) inside Blender 5.2.
 
 Run headless from the repo root:
     blender -b --factory-startup -P assets3d/build_apartment.py

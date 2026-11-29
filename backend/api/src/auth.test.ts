@@ -4,10 +4,10 @@ import { get } from "node:http";
 import type { Duplex } from "node:stream";
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
-import { connect, eq, schema, sql } from "@spare-key/db";
-import { fakeVoiceAdapter } from "@spare-key/integrations/testing";
-import { voiceMaxFrameBytes } from "@spare-key/integrations";
-import { migrateAuth } from "@spare-key/db/migrate";
+import { connect, eq, schema, sql } from "@sparekey/db";
+import { fakeVoiceAdapter } from "@sparekey/integrations/testing";
+import { voiceMaxFrameBytes } from "@sparekey/integrations";
+import { migrateAuth } from "@sparekey/db/migrate";
 import { z } from "zod";
 import { createApp } from "./app";
 import { voiceServer } from "./voice";
@@ -556,7 +556,7 @@ test("wide events identify staff and name factor failures, throttles and provide
 // SAFETY: Bun provides the options overload, which the DOM WebSocket type hides.
 const BunWebSocket = WebSocket as typeof WebSocket &
   (new (url: URL, options: Bun.WebSocketOptions) => WebSocket);
-const voiceProtocol = "spare-key.voice.v1";
+const voiceProtocol = "sparekey.voice.v1";
 const guestProtocols = [voiceProtocol, "reservation.a"];
 
 function voiceUpgrade(

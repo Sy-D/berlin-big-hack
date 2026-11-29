@@ -1,6 +1,6 @@
 # Hero apartment (3D)
 
-One furnished apartment template for the Spare Key cutaway view (issue #16, design in #4). It is
+One furnished apartment template for the SpareKey cutaway view (issue #16, design in #4). It is
 modelled in Blender 5.2 from low-poly primitives and exported as glTF for the web app.
 
 | File                 | What it is                                                                        |

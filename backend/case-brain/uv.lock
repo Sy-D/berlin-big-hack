@@ -1313,7 +1313,7 @@ wheels = [
 ]
 
 [[package]]
-name = "poppy-case-brain"
+name = "sparekey-case-brain"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

@@ -127,7 +127,7 @@ def test_no_sends_a_voice_message_to_the_app(client, tmp_path):
     assert any("voice message" in t for r, t in line.said if r == "agent")
     assert sent and sent[0][0] == SARAH and sent[0][2] == b"RIFF" and "Sarah" in sent[0][1]
     [msg] = client.get(f"/api/reservations/{SARAH}/voice-messages").json()["messages"]
-    assert msg["delivered"] == "poppy_app"
+    assert msg["delivered"] == "sparekey_app"
     wav = client.get(f"/api/voice-messages/{msg['id']}")
     assert wav.status_code == 200 and wav.headers["content-type"] == "audio/wav" and wav.content[:4] == b"RIFF"
     assert client.get("/api/voice-messages/vm-00000000000000000000").status_code == 404

@@ -92,7 +92,7 @@ test("cold overview and warm navigation work under CSP with extracted CSS", asyn
   });
   const response = await page.goto("/");
   expect(response?.headers()["content-security-policy"]).toBe(csp);
-  await expect(page.getByRole("heading", { name: "Spare Key" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "SpareKey" })).toBeVisible();
   await expect(page.locator("[data-renderer]")).toHaveAttribute(
     "data-renderer",
     process.env.RENDERER ?? "redact",
@@ -367,7 +367,7 @@ test("buffered CLS uses the route rendered when it occurred during the vitals im
   });
 
   await page.getByRole("link", { name: "Overview" }).dispatchEvent("click");
-  await expect(page.getByRole("heading", { name: "Spare Key" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "SpareKey" })).toBeVisible();
   releaseVitals.resolve();
   await expect(page.locator("html")).toHaveAttribute("data-cls-observer-ready", "true");
 

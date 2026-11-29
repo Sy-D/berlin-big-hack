@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { parseEnv } from "node:util";
-import { createGradiumVoiceAdapter } from "@spare-key/integrations";
-import type { VoiceAdapter, VoiceCloseReason, VoiceSession } from "@spare-key/integrations";
+import { createGradiumVoiceAdapter } from "@sparekey/integrations";
+import type { VoiceAdapter, VoiceCloseReason, VoiceSession } from "@sparekey/integrations";
 
 const origin = "https://voice-smoke.example";
 const phrase = "The spare key is ready.";

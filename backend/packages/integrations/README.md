@@ -1,7 +1,7 @@
 # Server-side integrations
 
-Import production clients from `@spare-key/integrations` and credential-free fakes from
-`@spare-key/integrations/testing`. Each factory validates only its own environment variables at creation.
+Import production clients from `@sparekey/integrations` and credential-free fakes from
+`@sparekey/integrations/testing`. Each factory validates only its own environment variables at creation.
 Pass an `IntegrationLogger` to forward the structured events to the API logger. The default writes one JSON
 event per provider operation, voice session, or admission rejection. Events carry outcomes, duration and
 ClickHouse row counts. Provider messages, credentials, guest identifiers, inputs and transcripts stay out of logs.

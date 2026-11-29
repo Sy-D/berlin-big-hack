@@ -1,14 +1,14 @@
-# Poppy, whole stack on one machine: the Poppy API and web app, the case brain, its two MCP servers, Neo4j and
+# SpareKey, whole stack on one machine: the SpareKey API and web app, the case brain, its two MCP servers, Neo4j and
 # Phoenix. Run it with `make up` from the repository root. Secrets come from backend/case-brain/.env and
-# backend/poppy-api/.env (both git-ignored). Every port binds to 127.0.0.1; host ports can be moved with
-# POPPY_PORT, BRAIN_PORT, MCP_DATA_PORT, MCP_TOOLS_PORT, NEO4J_HTTP_PORT, NEO4J_BOLT_PORT and PHOENIX_PORT.
-name: poppy
+# backend/sparekey-api/.env (both git-ignored). Every port binds to 127.0.0.1; host ports can be moved with
+# SPAREKEY_PORT, BRAIN_PORT, MCP_DATA_PORT, MCP_TOOLS_PORT, NEO4J_HTTP_PORT, NEO4J_BOLT_PORT and PHOENIX_PORT.
+name: sparekey
 
 x-app: &app
   build:
     context: ../..
     dockerfile: backend/case-brain/Dockerfile
-  image: poppy-case-brain:dev
+  image: sparekey-case-brain:dev
   env_file: [../../backend/case-brain/.env]
   environment:
     ARBIO_DATA_DIR: /data
@@ -101,29 +101,29 @@ services:
       PHOENIX_COLLECTOR_ENDPOINT: http://phoenix:6006/v1/traces
       PHOENIX_API_KEY: ${PHOENIX_ADMIN_SECRET}
       CORS_ORIGINS: http://localhost:3100
-      # username calls through the Poppy app; the media URL is what the guest's browser opens
-      POPPY_API_URL: http://poppy-api:3100
-      POPPY_MEDIA_URL: ws://localhost:${BRAIN_PORT:-8000}
+      # username calls through the SpareKey app; the media URL is what the guest's browser opens
+      SPAREKEY_API_URL: http://sparekey-api:3100
+      SPAREKEY_MEDIA_URL: ws://localhost:${BRAIN_PORT:-8000}
 
-  poppy-api:
+  sparekey-api:
     build:
       context: ../..
-      dockerfile: backend/poppy-api/Dockerfile
-    image: poppy-api:dev
+      dockerfile: backend/sparekey-api/Dockerfile
+    image: sparekey-api:dev
     env_file:
-      - path: ../../backend/poppy-api/.env
+      - path: ../../backend/sparekey-api/.env
         required: false
     environment:
-      ORIGIN: http://localhost:${POPPY_PORT:-3100}
+      ORIGIN: http://localhost:${SPAREKEY_PORT:-3100}
       BRAIN_URL: http://brain:8000
       HOST: 0.0.0.0
       PORT: "3100"
-      DB_PATH: /data/poppy.sqlite
-    ports: ["127.0.0.1:${POPPY_PORT:-3100}:3100"]
-    volumes: [poppy-data:/data]
+      DB_PATH: /data/sparekey.sqlite
+    ports: ["127.0.0.1:${SPAREKEY_PORT:-3100}:3100"]
+    volumes: [sparekey-data:/data]
     security_opt: ["no-new-privileges:true"]
 
 volumes:
   neo4j-data:
   state:
-  poppy-data:
+  sparekey-data:

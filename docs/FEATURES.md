@@ -1,10 +1,11 @@
-# Case brain and Poppy: components and features
+# SpareKey: components and features
 
 Arbio track "From Guest Problem to Fixed". A guest reports a problem by chat, voice call or photo; the case brain
 opens or continues one case, decides the next steps from a playbook, acts (books a technician, alerts a team,
 offers a call-back), tells the guest only what they need, and keeps the ticket board current while things change.
 
-How to run it: [`DEMO.md`](DEMO.md). Every endpoint: [`ENDPOINTS.md`](ENDPOINTS.md). Brain internals:
+How to run it: [`DEMO.md`](DEMO.md). Every endpoint: [`ENDPOINTS.md`](ENDPOINTS.md). Building twin pipeline:
+[`BUILDING_TWIN.md`](BUILDING_TWIN.md). Brain internals:
 [`backend/case-brain/docs/ARCHITECTURE.md`](../backend/case-brain/docs/ARCHITECTURE.md). Voice and channels:
 [`backend/case-brain/docs/CHANNELS.md`](../backend/case-brain/docs/CHANNELS.md).
 
@@ -14,15 +15,16 @@ How to run it: [`DEMO.md`](DEMO.md). Every endpoint: [`ENDPOINTS.md`](ENDPOINTS.
 | --- | --- | --- |
 | `backend/case-brain` | The case brain: event-sourced cases, agent pipeline, playbook, guards, voice calls, call-backs | Python 3.12, FastAPI, Google ADK, Gemini, Gradium, Neo4j, FastMCP |
 | `backend/case-brain` (MCP) | Two MCP servers the agents use: data (reservations, units, jobs, knowledge, graph) and tools (web search, ops) | FastMCP, Tavily |
-| `backend/poppy-api` | Poppy: office console, field app, username calls, guest app bridge, Web Push, voice messages | Node, Express, libsql |
+| `backend/sparekey-api` | Operations API: public assistant, office console, staff app, username calls, guest app bridge, Web Push, voice messages | Node, Express, libsql |
 | `frontend/brain-dashboard` | Brain pages: chat and run panel (`/`), decision trace, ticket board, guest page, softphone | Plain HTML and JavaScript |
-| `frontend/poppy-web` | Poppy pages: public assistant, office console, staff app, guest app (installable PWA) | Plain HTML and JavaScript |
-| `frontend/poppy-android` | Android launcher (Trusted Web Activity) for a hosted Poppy, built by the manual `android-cloud` workflow | Java, Gradle |
-| `deploy/local` | One-command local stack: 7 containers on 127.0.0.1 (`make up`) | Docker Compose |
-| `backend/api`, `frontend/web` | Spare Key: TypeScript case API and web app (auth, Vonage Verify 2FA, ClickHouse events) | Bun, TypeScript |
+| `frontend/3d-building-twin-lindenhof-sample` | 3D building twin for the Verwaltung: buildings, flats, equipment, live cases and jobs; served by the case brain at `/twin/` | React, three.js, Vite, Bun |
+| `frontend/sparekey-web` | Operations pages: public assistant, office console, staff app, guest app (installable PWA) | Plain HTML and JavaScript |
+| `frontend/sparekey-android` | Android launcher (Trusted Web Activity) for a hosted deployment (`-PsparekeyOrigin=`) | Java, Gradle |
+| `deploy/local` | One-command demo stack: 7 containers on 127.0.0.1 (`make up`); the case brain image includes the twin | Docker Compose |
+| `backend/api`, `frontend/web` | TypeScript case API and web app (auth, Vonage Verify 2FA, ClickHouse events) | Bun, TypeScript |
 | `backend/packages`, `frontend/packages` | Shared TypeScript libraries: db, integrations, playbook (API side); shared, building (web side) | Bun, TypeScript |
-| `deploy/dev` | Dev services for Spare Key: PostgreSQL, Mailpit, ClickHouse | Docker Compose |
-| `deploy/gcp-vm` | Google Cloud deployment of Spare Key | OpenTofu |
+| `deploy/dev` | Dev services for the TypeScript API: PostgreSQL, Mailpit, ClickHouse | Docker Compose |
+| `deploy/gcp-vm` | Google Cloud deployment of the TypeScript API and web app | OpenTofu |
 
 ## Features by layer
 
@@ -35,7 +37,7 @@ How to run it: [`DEMO.md`](DEMO.md). Every endpoint: [`ENDPOINTS.md`](ENDPOINTS.
   guards (budgets, compensation caps, safety escalation) run before anything executes; blocked steps wait for a
   person.
 - **Voice calls.** Gradium speech-to-text and text-to-speech, five languages. Calls by phone (Vonage, Twilio,
-  selfhosted bridge), from the browser, or by username in the Poppy app (no phone number, no SIM).
+  selfhosted bridge), from the browser, or by username in the SpareKey app (no phone number, no SIM).
 - **Natural turn-taking.** Hold-to-talk in the apps. On phone lines: Smart Turn v3.2 end-of-turn detection, no stop
   for "mhm" or the agent's own echo, no answer to a sentence the caller already moved past.
 - **Call-back offer.** When work is handed to someone else, the agent asks "Would you like us to call you back when
@@ -55,12 +57,15 @@ How to run it: [`DEMO.md`](DEMO.md). Every endpoint: [`ENDPOINTS.md`](ENDPOINTS.
 
 ### Layer 3: manage everything behind the problem
 
+- **Building twin.** The Verwaltung sees Lindenhof in 3D: each flat coloured by its case (red needs a person,
+  amber in progress, green fixed), jobs with team, vendor and ETA, building-wide cases, and approvals for steps
+  the guards held back. It follows the case brain's event stream, so it changes while the case moves.
 - **Ticket board** with scope (reservation, unit, building; scope widens when several guests report the same
   thing), owner team, job teams, priority and the next guest update time.
 - **Tickets change themselves.** A vendor who cancels, falls sick, does not show up or is late triggers a
   replacement and an updated guest message (`POST /api/jobs/{id}/disruption`).
 - **Case lifetime.** Cases stay open until resolved and archived; the conversation ends with the archive.
-- **Field side (Poppy).** Office console assigns tasks by property code to workers by username; the AI dispatcher
+- **Field side.** Office console assigns tasks by property code to workers by username; the AI dispatcher
   calls workers in the app; follow-ups and schedules per task.
 - **Guest-safe status.** A fact check and leak filter run on every reply: no internal notes, codes or contact data.
 
@@ -111,7 +116,7 @@ the graph above.
 | Knowledge of what to do (ontology, rule set, playbook) | Done: playbook, guardrails, graph with precedents, bootstrap data ontology |
 | Tickets of different scope, changing while open | Done: reservation, unit and building scope; scope widening; replacements |
 | Guest knows what is going on without hearing too much | Done: leak filter, next-update times, call-backs and voice messages |
-| UX counts as much as function | Brain pages and Poppy apps are plain HTML; not unified with `frontend/web` |
+| UX counts as much as function | 3D building twin for the Verwaltung; brain pages and operations apps are plain HTML; not unified with `frontend/web` |
 | Would Arbio use it on Monday | Runs on their data shape and team names; phone channels need provider keys |
 
 Hackathon rules: partner technologies used are Google DeepMind (Gemini), Gradium, Tavily, Vonage (Verify 2FA in
@@ -121,6 +126,6 @@ Aikido scan with a screenshot of the report, a public repository, and the 2-minu
 Open gaps worth closing:
 
 - Layer 2 live widget: listen to a conversation handled by a person and suggest the next message.
-- One front end: the brain pages, Poppy apps and `frontend/web` are separate.
+- One front end: the brain pages, operations apps, building twin and `frontend/web` are separate.
 - `backend/api` (TypeScript case API) and the case brain keep separate case models; neither calls the other.
 - A real auto-ontology run and an Ossie reader.

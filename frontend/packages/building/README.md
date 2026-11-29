@@ -1,6 +1,6 @@
 # Procedural building layout
 
-`@spare-key/building` converts property data to a serializable scene for the operator's building and unit views. The generated layout is illustrative. Use `buildingInputSchema.parse(payload)` for external data. `buildBuildingScene(input)` also validates its typed input and throws a Zod error when the layout cannot be built.
+`@sparekey/building` converts property data to a serializable scene for the operator's building and unit views. The generated layout is illustrative. Use `buildingInputSchema.parse(payload)` for external data. `buildBuildingScene(input)` also validates its typed input and throws a Zod error when the layout cannot be built.
 
 ## Input
 

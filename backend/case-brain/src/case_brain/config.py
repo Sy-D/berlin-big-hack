@@ -6,6 +6,7 @@ from pathlib import Path
 
 # backend/case-brain/src/case_brain/config.py → the repository root is five levels up
 REPO_DASHBOARD = Path(__file__).resolve().parents[4] / "frontend" / "brain-dashboard"
+REPO_TWIN = Path(__file__).resolve().parents[4] / "frontend" / "3d-building-twin-lindenhof-sample" / "dist"
 
 
 def _flag(name: str, default: str) -> bool:
@@ -40,6 +41,7 @@ class Settings:
     jev_force_ipv4: bool
     snapshot_at: str
     dashboard_dir: Path  # the dashboard pages (frontend/brain-dashboard); DASHBOARD_DIR in containers
+    twin_dir: Path  # the built 3D building twin (make twin-build); TWIN_DIR in containers
     cors_origins: tuple[str, ...]  # browser origins allowed to call the API (the web app); empty = same origin only
 
     @property
@@ -86,6 +88,7 @@ def load_settings() -> Settings:
         jev_force_ipv4=_flag("JEV_FORCE_IPV4", "1"),
         snapshot_at=os.environ.get("SNAPSHOT_AT", "2026-11-28T10:00:00+01:00"),
         dashboard_dir=Path(os.environ.get("DASHBOARD_DIR") or REPO_DASHBOARD),
+        twin_dir=Path(os.environ.get("TWIN_DIR") or REPO_TWIN),
         cors_origins=tuple(o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()),
     )
 

@@ -1,6 +1,6 @@
 # Demo on one laptop
 
-Everything runs locally: the Poppy API and web app, the case brain with its dashboard, two MCP servers, Neo4j and
+Everything runs locally: the SpareKey API and web app, the case brain with its dashboard, two MCP servers, Neo4j and
 Phoenix. The guest's phone is either an Android emulator or a second Chrome window. Plan about 15 minutes.
 
 ## Before the demo
@@ -13,8 +13,8 @@ make guest-reset         # optional: forget guest usernames from earlier runs
 
 Keys in `backend/case-brain/.env`: `GEMINI_API_KEY` (agents), `GRADIUM_API_KEY` (speech), optionally
 `OPENROUTER_API_KEY` (Jev classifier) and `TAVILY_API_KEY` (web search). `make env` copies the Gradium key to the
-Poppy API if it has none. Check: http://localhost:8000/api/channels shows `"speech": "gradium"` and
-`poppy` with `"ready": true`.
+SpareKey API if it has none. Check: http://localhost:8000/api/channels shows `"speech": "gradium"` and
+`sparekey` with `"ready": true`.
 
 The phone, pick one:
 
@@ -45,17 +45,23 @@ Allow the microphone and notifications on the phone when asked.
 5. **The brain calls the guest.** Back on `/voice`, press **Call guest in the app**. The phone rings (with the app
    closed it rings through a notification). Accept and talk: "is the technician still coming today?". The answer
    comes from the case. Say "thanks, bye" to end. The call and its turns appear in the case's events.
-6. **The guest calls Poppy**: on the phone, **Call Poppy**, then hold the talk button while speaking. Report a new
+6. **The guest calls SpareKey**: on the phone, **Call SpareKey**, then hold the talk button while speaking. Report a new
    problem ("water is leaking under the kitchen sink"). The answer ends with "Would you like us to call you back?":
    - say **yes**: `/voice` lists the call-back under "Booked call-backs"; it rings after 2 minutes, or press
      **Ring now**. The call opens with the case's latest status.
    - say **no**: a voice message with the status arrives in the app (notification, player on the home screen).
    `make -C backend/case-brain call-check ARGS=--ptt=yes` (or `no`) runs the same flow with a scripted caller.
-7. **The team side** (http://localhost:3100/poppy-staff.html and `/poppy.html`): the Poppy office console and the
-   field app from the `poppy` branch: tasks by property code, workers by username, username calls to workers,
-   follow-ups. Local sign-in shows the email code on screen; the office email is `POPPY_OFFICE_EMAIL` in
-   `backend/poppy-api/.env`.
-8. **Observability**: http://localhost:6006 (Phoenix) has a trace per run with a span per agent (model, tokens,
+7. **The Verwaltung sees the building** (http://localhost:8000/twin/). Open it next to `/guest` and pick a Lindenhof
+   guest (Loft 31, Balcony 21 or Studio 11). When the guest reports a cold radiator, that flat turns amber, or red
+   when it needs a person, without reloading. Click the flat to see the case, its jobs (team, vendor, ETA) and the
+   evidence. A step the guards held back shows **Approve**; approving it updates every open twin. The header says
+   **● LIVE**; without the case brain it plays a recorded day (**REPLAY**). `make twin-check` runs this pipeline
+   automatically (`docs/BUILDING_TWIN.md`).
+8. **The team side** (http://localhost:3100/sparekey-staff.html and `/sparekey.html`): the office console and the
+   staff app: tasks by property code, workers by username, username calls to workers,
+   follow-ups. Local sign-in shows the email code on screen; the office email is `SPAREKEY_OFFICE_EMAIL` in
+   `backend/sparekey-api/.env`.
+9. **Observability**: http://localhost:6006 (Phoenix) has a trace per run with a span per agent (model, tokens,
    tokens per second); http://localhost:8000/api/metrics/inference summarises latency and cost per stage and agent;
    http://localhost:7474 shows the knowledge graph.
 
@@ -64,7 +70,7 @@ Allow the microphone and notifications on the phone when asked.
 | Symptom                                   | Fix                                                                       |
 | ----------------------------------------- | ------------------------------------------------------------------------- |
 | "speech is off: set GRADIUM_API_KEY"      | add the key to `backend/case-brain/.env`, `make env`, `make up`           |
-| "The guest has not joined the Poppy app"  | send the invite and open it on the phone first                            |
+| "The guest has not joined the SpareKey app"  | send the invite and open it on the phone first                            |
 | "The guest app is offline …"              | open the guest app on the phone, or turn on call notifications there      |
 | phone shows "site can't be reached"       | `make phone` again (it re-runs `adb reverse`)                             |
 | no ring with the app closed               | emulator needs the Google Play image (the default); allow notifications   |

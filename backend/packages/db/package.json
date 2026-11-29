@@ -1,5 +1,5 @@
 {
-  "name": "@spare-key/db",
+  "name": "@sparekey/db",
   "private": true,
   "type": "module",
   "exports": {

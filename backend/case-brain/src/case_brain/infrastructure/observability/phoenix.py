@@ -19,7 +19,7 @@ import httpx
 from case_brain.config import SETTINGS
 
 log = logging.getLogger("case_brain")
-DATASET = "poppy-brain-golden"
+DATASET = "sparekey-brain-golden"
 
 
 def base_url() -> str:

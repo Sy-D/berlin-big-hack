@@ -8,7 +8,7 @@ SIGNATURE_WINDOW_S = 300
 
 
 def sign(secret: str, timestamp: str, body: bytes) -> str:
-    """`v1=<hex HMAC-SHA256(secret, "<timestamp>.<raw body>")>`, sent as X-Poppy-Signature."""
+    """`v1=<hex HMAC-SHA256(secret, "<timestamp>.<raw body>")>`, sent as X-SpareKey-Signature."""
     mac = hmac.new(secret.encode(), timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
     return f"v1={mac}"
 

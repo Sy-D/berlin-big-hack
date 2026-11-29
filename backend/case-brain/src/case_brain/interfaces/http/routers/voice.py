@@ -46,7 +46,7 @@ from case_brain.infrastructure.speech.gradium import (
 from case_brain.interfaces.http.channels import (
     ChannelAdapter,
     ChannelError,
-    PoppyChannel,
+    SpareKeyChannel,
     build_registry,
     pick_dialer,
 )
@@ -178,44 +178,47 @@ def browser_session(body: BrowserSession, request: Request) -> dict:
     return {"call_id": g.call_id, "grant": grant, "ws_path": "/api/channels/browser/ws", "format": "pcm_16000"}
 
 
-# ---------------- Poppy app: username calls ----------------
+# ---------------- SpareKey app: username calls ----------------
 
 
-def _poppy(request: Request) -> PoppyChannel:
-    adapter = request.app.state.channels.get("poppy")
-    if not isinstance(adapter, PoppyChannel) or not adapter.ready():
-        raise HTTPException(404, "poppy channel not configured: set POPPY_API_URL and POPPY_BRAIN_TOKEN")
+def _sparekey(request: Request) -> SpareKeyChannel:
+    adapter = request.app.state.channels.get("sparekey")
+    if not isinstance(adapter, SpareKeyChannel) or not adapter.ready():
+        raise HTTPException(404, "sparekey channel not configured: set SPAREKEY_API_URL and SPAREKEY_BRAIN_TOKEN")
     return adapter
 
 
-@router.post("/api/channels/poppy/session")
-def poppy_session(body: BrowserSession, request: Request) -> dict:
-    """The guest calls in from the Poppy app. Only the Poppy API may ask (shared token); it vouches for the user."""
-    adapter = _poppy(request)
+@router.post("/api/channels/sparekey/session")
+def sparekey_session(body: BrowserSession, request: Request) -> dict:
+    """The guest calls in from the SpareKey app.
+
+    Only the SpareKey API may ask (shared token); it vouches for the user.
+    """
+    adapter = _sparekey(request)
     if not adapter.authorized(request):
-        raise HTTPException(401, "poppy token required")
+        raise HTTPException(401, "sparekey token required")
     if not request.app.state.speech_enabled:
         raise HTTPException(503, "speech is off: set GRADIUM_API_KEY")
     if not body.reservation_id or not pack().reservation_view(body.reservation_id):
         raise HTTPException(404, "reservation not found")
-    grant, g = new_grant("poppy", body.reservation_id, "inbound")
-    _event("poppy", "voice.app_call", call_id=g.call_id, reservation_id=body.reservation_id)
+    grant, g = new_grant("sparekey", body.reservation_id, "inbound")
+    _event("sparekey", "voice.app_call", call_id=g.call_id, reservation_id=body.reservation_id)
     return {"call_id": g.call_id, "grant": grant, "ws_url": adapter.ws_url, "format": "pcm_16000"}
 
 
-@router.post("/api/channels/poppy/invite")
-async def poppy_invite(body: BrowserSession, request: Request) -> dict:
-    """A one-use link for the guest to join the Poppy app with a username (no phone number, no e-mail)."""
+@router.post("/api/channels/sparekey/invite")
+async def sparekey_invite(body: BrowserSession, request: Request) -> dict:
+    """A one-use link for the guest to join the SpareKey app with a username (no phone number, no e-mail)."""
     _admin(request)
-    adapter = _poppy(request)
+    adapter = _sparekey(request)
     res = pack().reservation_view(body.reservation_id or "")
     if not res:
         raise HTTPException(404, "reservation not found")
     try:
         out = await adapter.invite(body.reservation_id or "", res.get("guestFirstName") or "")
     except (ChannelError, httpx.HTTPError) as exc:
-        raise HTTPException(502, f"Poppy refused the invitation: {str(exc)[:120]}") from exc
-    _event("poppy", "voice.invite", reservation_id=body.reservation_id)
+        raise HTTPException(502, f"SpareKey refused the invitation: {str(exc)[:120]}") from exc
+    _event("sparekey", "voice.invite", reservation_id=body.reservation_id)
     return {"link": out.get("link"), "expires_at": out.get("expiresAt"), "joined": out.get("joined", False)}
 
 
@@ -264,8 +267,8 @@ async def place_call(app: FastAPI, reservation_id: str, channel: str | None, mes
         adapter = pick_dialer(app.state.channels, channel, voice.default_channel)
     except ChannelError as exc:
         raise DialError(503, str(exc)) from exc
-    if isinstance(adapter, PoppyChannel):
-        to = reservation_id  # the Poppy API maps it to the guest's username; no number anywhere
+    if isinstance(adapter, SpareKeyChannel):
+        to = reservation_id  # the SpareKey API maps it to the guest's username; no number anywhere
     else:
         if not voice.public_url:
             raise DialError(503, "VOICE_PUBLIC_URL is not set")
@@ -276,14 +279,14 @@ async def place_call(app: FastAPI, reservation_id: str, channel: str | None, mes
     opening = phrase(lang, "outbound", name=res.get("guestFirstName") or "") + (f" {message}" if message else "")
     grant, g = new_grant(adapter.name, reservation_id, "outbound", opening)
     try:
-        if isinstance(adapter, PoppyChannel):
+        if isinstance(adapter, SpareKeyChannel):
             call_ref = await adapter.dial(to, grant, g.call_id, opening)
         else:
             call_ref = await adapter.dial(to, grant, g.call_id)
-    except ChannelError as exc:  # Poppy says why (no username yet, nobody reachable); never a number or a key
+    except ChannelError as exc:  # SpareKey says why (no username yet, nobody reachable); never a number or a key
         GRANTS.redeem(grant, adapter.name)
         _event(adapter.name, "voice.dial_failed", call_id=g.call_id, error="refused")
-        raise DialError(409 if isinstance(adapter, PoppyChannel) else 502, str(exc)[:160]) from exc
+        raise DialError(409 if isinstance(adapter, SpareKeyChannel) else 502, str(exc)[:160]) from exc
     except Exception as exc:  # provider errors must not leak numbers or keys back to the caller
         GRANTS.redeem(grant, adapter.name)
         _event(adapter.name, "voice.dial_failed", call_id=g.call_id, error=type(exc).__name__)
@@ -312,15 +315,15 @@ async def outbound(body: Outbound, request: Request) -> dict:
 # ---------------- call-backs and voice messages ----------------
 def _callbacks(app: FastAPI) -> Callbacks:
     async def dial(rid: str, message: str) -> str:
-        poppy = app.state.channels.get("poppy")
-        channel = "poppy" if poppy and poppy.ready() else None
+        sparekey = app.state.channels.get("sparekey")
+        channel = "sparekey" if sparekey and sparekey.ready() else None
         return (await place_call(app, rid, channel, message))["call_id"]
 
     async def send(rid: str, text: str, wav: bytes, seconds: float) -> str:
-        poppy = app.state.channels.get("poppy")
-        if not (isinstance(poppy, PoppyChannel) and poppy.ready()):
-            raise ChannelError("the Poppy app channel is off")
-        return await poppy.send_voice_message(rid, text, wav, seconds)
+        sparekey = app.state.channels.get("sparekey")
+        if not (isinstance(sparekey, SpareKeyChannel) and sparekey.ready()):
+            raise ChannelError("the SpareKey app channel is off")
+        return await sparekey.send_voice_message(rid, text, wav, seconds)
 
     return Callbacks(app.state.store, lambda: app.state.speech, dial, send, SETTINGS.state_dir)
 

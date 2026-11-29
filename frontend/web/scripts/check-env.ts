@@ -8,7 +8,7 @@ const publicMarker = "synthetic-public-build-marker";
 process.env.VITE_PRIVATE_CANARY = canary;
 process.env.VITE_PUBLIC_CANARY = publicMarker;
 
-const output = mkdtempSync(join(tmpdir(), "spare-key-env-"));
+const output = mkdtempSync(join(tmpdir(), "sparekey-env-"));
 try {
   await build({
     build: { outDir: output, emptyOutDir: false },

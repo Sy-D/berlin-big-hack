@@ -1,6 +1,6 @@
 # Case brain: architecture
 
-The Poppy case brain turns a guest message, an operator question or a vendor drop-out into a managed case: events,
+The SpareKey case brain turns a guest message, an operator question or a vendor drop-out into a managed case: events,
 decisions with evidence, booked work and a reviewed reply. This document describes how the code is organised and
 why. The agents are described in [AGENTIC_SYSTEM.md](AGENTIC_SYSTEM.md), the HTTP contract in [API.md](API.md).
 
@@ -36,7 +36,7 @@ interfaces/http  ──▶  application  ──▶  domain  ◀──  infrastru
 
 ```
 backend/case-brain/
-  pyproject.toml, uv.lock     Python 3.12 package `poppy-case-brain` (src layout, hatchling)
+  pyproject.toml, uv.lock     Python 3.12 package `sparekey-case-brain` (src layout, hatchling)
   Makefile                    setup, test, lint, run, dev, eval, eval-offline, janitor, ontology-*
   Dockerfile                  one non-root image for brain, both MCP servers and the seed job (built from the repo root)
   docs/                       ARCHITECTURE.md, AGENTIC_SYSTEM.md, API.md, GOLDEN.md
@@ -103,7 +103,7 @@ backend/case-brain/
   tests/                      106 tests: domain rules, pipeline end to end, API, layer rules
 
 frontend/brain-dashboard/     index.html (scenarios, chat, decision tree, graph), tickets.html, trace.html, common.*
-deploy/local/compose.yaml     neo4j, phoenix, seed, mcp-data, mcp-tools, brain, poppy-api
+deploy/local/compose.yaml     neo4j, phoenix, seed, mcp-data, mcp-tools, brain, sparekey-api
 ```
 
 ### Design choices
@@ -407,7 +407,7 @@ published to Phoenix.
   `brain.run` / `brain.disruption` root spans with `case_brain.metric.*`, tokens and cost as attributes.
 - Trace annotations per run (CODE annotator): `grounding`, `reference_coverage`, `cost_usd`, `latency_s`,
   `guardrails`, `ticket_budget_use`, visible and filterable in the trace list.
-- Golden eval: dataset `poppy-brain-golden` (inputs, expected behaviour, best answer), one experiment per eval run,
+- Golden eval: dataset `sparekey-brain-golden` (inputs, expected behaviour, best answer), one experiment per eval run,
   one experiment run per scenario linked to its trace, one evaluation per check plus the scenario score. Comparing
   experiments shows what a change did.
 - Phoenix being down never blocks a reply: annotations are sent from a worker thread and failures are logged.

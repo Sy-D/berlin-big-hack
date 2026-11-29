@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="data:," />
-    <title>Poppy · call</title>
+    <link rel="icon" type="image/svg+xml" href="/static/sparekey-logo.svg" />
+    <title>SpareKey · call</title>
     <style>
       :root {
         --bg: #f4f4f1;
@@ -141,7 +141,7 @@
     </style>
   </head>
   <body>
-    <header><b>Poppy</b><span id="nav"></span></header>
+    <header><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" style="margin-right: 6px; vertical-align: -5px" /><b>SpareKey</b><span id="nav"></span></header>
     <main>
       <div class="card">
         <div class="row">
@@ -156,17 +156,17 @@
         <button id="talk" class="talk" hidden>Hold to talk (or hold the space bar)</button>
         <div class="chan mut" id="chan"></div>
       </div>
-      <div class="card" id="poppyCard" hidden>
+      <div class="card" id="sparekeyCard" hidden>
         <b>Guest app (username calls, no phone number)</b>
         <p class="mut">
-          Invite the selected guest to the Poppy app, then call them there. The brain only sends the reservation;
-          the Poppy app knows the username and rings the guest's phone over the internet.
+          Invite the selected guest to the SpareKey app, then call them there. The brain only sends the reservation;
+          the SpareKey app knows the username and rings the guest's phone over the internet.
         </p>
         <div class="row">
           <button id="invite">Invite guest to the app</button>
           <button id="ring" class="call">Call guest in the app</button>
         </div>
-        <p id="poppyState" class="mut"></p>
+        <p id="sparekeyState" class="mut"></p>
         <p><a id="inviteLink" target="_blank" rel="noopener" hidden></a></p>
         <div id="cbs" class="mut"></div>
       </div>
@@ -208,7 +208,7 @@
           o.textContent = `${r.guestFirstName} · ${r.unitName} · ${r.state} (${r.language})`;
           $("rsv").appendChild(o);
         }
-        $("poppyCard").hidden = !chans.channels.poppy?.ready;
+        $("sparekeyCard").hidden = !chans.channels.sparekey?.ready;
         $("chan").innerHTML =
           `speech: ${esc(chans.speech)} · ` +
           Object.entries(chans.channels)
@@ -369,10 +369,10 @@
       loadCallbacks();
       setInterval(loadCallbacks, 5000);
 
-      async function poppyAction(path, body, busy) {
+      async function sparekeyAction(path, body, busy) {
         const rid = $("rsv").value;
-        if (!rid) return ($("poppyState").textContent = "Pick a guest first.");
-        $("poppyState").textContent = busy;
+        if (!rid) return ($("sparekeyState").textContent = "Pick a guest first.");
+        $("sparekeyState").textContent = busy;
         const r = await fetch(path, {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -383,20 +383,20 @@
         return out;
       }
       $("invite").onclick = () =>
-        poppyAction("/api/channels/poppy/invite", {}, "Creating a one-use link…")
+        sparekeyAction("/api/channels/sparekey/invite", {}, "Creating a one-use link…")
           .then((out) => {
             $("inviteLink").href = out.link;
             $("inviteLink").textContent = out.link;
             $("inviteLink").hidden = false;
-            $("poppyState").textContent = out.joined
+            $("sparekeyState").textContent = out.joined
               ? "The guest already has a username; this link signs in another device."
               : "Open this link on the guest's phone (or the emulator). It works once, for 7 days.";
           })
-          .catch((e) => ($("poppyState").textContent = "Invite failed: " + e.message));
+          .catch((e) => ($("sparekeyState").textContent = "Invite failed: " + e.message));
       $("ring").onclick = () =>
-        poppyAction("/api/calls/outbound", { channel: "poppy" }, "Ringing the guest's app…")
-          .then((out) => ($("poppyState").textContent = "Ringing the guest. Answer on their phone; the case and events update live."))
-          .catch((e) => ($("poppyState").textContent = "Call failed: " + e.message));
+        sparekeyAction("/api/calls/outbound", { channel: "sparekey" }, "Ringing the guest's app…")
+          .then((out) => ($("sparekeyState").textContent = "Ringing the guest. Answer on their phone; the case and events update live."))
+          .catch((e) => ($("sparekeyState").textContent = "Call failed: " + e.message));
 
       $("go").onclick = () =>
         ws ? stop("Hung up.") : start().catch((e) => stop("Error: " + e.message));

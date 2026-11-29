@@ -95,7 +95,7 @@ const prose = [
   "lookup:web",
   "Note: call us",
   "Fehlercode:E4",
-  "WLAN:Spare-Key-5G",
+  "WLAN:SpareKey-5G",
   "Data: 3 cases in 60 min",
   "File: heater manual",
   "Tel: 030 1234",

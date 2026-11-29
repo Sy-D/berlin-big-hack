@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="data:," />
-    <title>Poppy · guest</title>
+    <link rel="icon" type="image/svg+xml" href="/static/sparekey-logo.svg" />
+    <title>SpareKey · guest</title>
     <style>
       :root {
         --bg: #f4f4f1;
@@ -270,7 +270,7 @@
     </style>
   </head>
   <body>
-    <header><b>Poppy</b><span id="nav"></span></header>
+    <header><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" style="margin-right: 6px; vertical-align: -5px" /><b>SpareKey</b><span id="nav"></span></header>
     <main>
       <select id="rsv" aria-label="Your stay"></select>
       <div id="vms" class="vms" hidden></div>
@@ -331,7 +331,7 @@
         $("status").textContent = t;
       }
 
-      // Voice messages Poppy recorded for this stay (when the guest declined a call-back, or one could not ring)
+      // Voice messages SpareKey recorded for this stay (when the guest declined a call-back, or one could not ring)
       async function loadVoiceMessages() {
         const rid = $("rsv").value;
         if (!rid) return;
@@ -344,13 +344,13 @@
         box.dataset.ids = ids;
         box.hidden = !data.messages.length;
         const title = document.createElement("b");
-        title.textContent = "Voice messages from Poppy";
+        title.textContent = "Voice messages from SpareKey";
         box.replaceChildren(
           title,
           ...data.messages.slice(0, 3).map((m) => {
             const row = document.createElement("div");
             const meta = document.createElement("div");
-            meta.textContent = `${new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${Math.round(m.seconds)} s · ${m.delivered === "poppy_app" ? "also in the Poppy app" : "waiting here"}: ${m.text}`;
+            meta.textContent = `${new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${Math.round(m.seconds)} s · ${m.delivered === "sparekey_app" ? "also in the SpareKey app" : "waiting here"}: ${m.text}`;
             const audio = document.createElement("audio");
             audio.controls = true;
             audio.preload = "none";

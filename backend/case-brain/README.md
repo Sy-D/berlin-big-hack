@@ -1,13 +1,13 @@
-# Poppy case brain
+# SpareKey case brain
 
-The case brain is the part of Poppy that thinks. A guest writes "the heating is off and my baby is cold"; the brain
+The case brain is the part of SpareKey that thinks. A guest writes "the heating is off and my baby is cold"; the brain
 finds the flat and the building, sees that two other guests in the building reported the same thing, opens one
 building incident, books one heating technician within the ticket budget, tells the guest when the technician
 arrives, and records every decision with the evidence behind it. When the technician calls in sick, it books a
 replacement, tells the supervisor and updates the guest. Operators can ask it questions about the portfolio.
 
-It is a Python service in `backend/case-brain`, next to the Poppy API (`backend/poppy-api`). Its dashboard pages live in
-`frontend/brain-dashboard`; the service serves them. The Poppy web app calls it over HTTP.
+It is a Python service in `backend/case-brain`, next to the SpareKey API (`backend/sparekey-api`). Its dashboard pages live in
+`frontend/brain-dashboard`; the service serves them. The SpareKey web app calls it over HTTP.
 
 - **Agents propose, code decides.** Gemini agents (Google ADK) classify, investigate, plan and write. Code checks
   every proposal against the playbook, the budget and the evidence before anything happens.
@@ -35,7 +35,7 @@ make run                        # API and dashboard on http://localhost:8000 (in
 make dev                        # same with hot reload and the keys from .env (needs Neo4j, or GRAPH_ENABLED=0)
 ```
 
-Full stack (Neo4j, Phoenix, both MCP servers, graph seed, brain, Poppy API) from the repository root, using
+Full stack (Neo4j, Phoenix, both MCP servers, graph seed, brain, SpareKey API) from the repository root, using
 `deploy/local/compose.yaml`:
 
 ```bash
@@ -169,17 +169,18 @@ incidents, lock batteries, budgets, vendor drop-outs, follow-ups and safety. A l
 graph janitor and memory compaction. Scenarios written in the dashboard are stored separately and checked reply by
 reply.
 
-## Using it from the Poppy web app
+## Using it from the SpareKey web app
 
-The Poppy UI (port 3100) can call the brain directly once `CORS_ORIGINS=http://localhost:3100` is set:
+The SpareKey UI (port 3100) can call the brain directly once `CORS_ORIGINS=http://localhost:3100` is set:
 
 - `POST /api/ask` with `{role: "guest", reservation_id, text}` returns the reply, the case id and a run id.
 - `GET /api/stream` (server-sent events) shows the brain's steps live; filter by run id.
 - `GET /api/tickets`, `GET /api/cases`, `GET /api/cases/{id}/branches` feed an operator view.
 - `POST /api/jobs/{job_id}/disruption` reports a vendor drop-out.
 
-The brain identifies guests by Arbio reservation id. Mapping Poppy's property codes and public case references to
-reservations is the first integration step; see "Integration gaps" in `docs/POPPY_UI_ENDPOINTS.md` at the repository root.
+The brain identifies guests by Arbio reservation id. The public assistant in `backend/sparekey-api` identifies them
+by property code and case reference; mapping those to reservations is still open. The building twin reads
+`GET /api/cases` and `/api/stream` (see `docs/BUILDING_TWIN.md` at the repository root).
 
 ## Security and privacy
 

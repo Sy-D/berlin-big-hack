@@ -3,10 +3,10 @@ import { get } from "node:http";
 import { randomBytes, randomUUID } from "node:crypto";
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
-import { connect, eq, schema, sql } from "@spare-key/db";
-import { migrateAuth } from "@spare-key/db/migrate";
-import { caseEventSchema, type CaseEvent } from "@spare-key/integrations";
-import { fakeCaseEventWriter, fakeVoiceAdapter } from "@spare-key/integrations/testing";
+import { connect, eq, schema, sql } from "@sparekey/db";
+import { migrateAuth } from "@sparekey/db/migrate";
+import { caseEventSchema, type CaseEvent } from "@sparekey/integrations";
+import { fakeCaseEventWriter, fakeVoiceAdapter } from "@sparekey/integrations/testing";
 import { z } from "zod";
 import { createApp } from "./app";
 import { runCaseTimers } from "./case-timer";
@@ -634,7 +634,7 @@ function upgradeGuestVoice(token: string) {
       Upgrade: "websocket",
       "Sec-WebSocket-Version": "13",
       "Sec-WebSocket-Key": randomBytes(16).toString("base64"),
-      "Sec-WebSocket-Protocol": "spare-key.voice.v1, reservation." + token,
+      "Sec-WebSocket-Protocol": "sparekey.voice.v1, reservation." + token,
     },
   });
   handshake.once("response", (response) => {

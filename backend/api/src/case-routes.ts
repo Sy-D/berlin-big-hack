@@ -14,9 +14,9 @@ import {
   schema,
   type Database,
   type Transaction,
-} from "@spare-key/db";
-import type { CaseEventWriter } from "@spare-key/integrations";
-import { caseEventSchema } from "@spare-key/playbook";
+} from "@sparekey/db";
+import type { CaseEventWriter } from "@sparekey/integrations";
+import { caseEventSchema } from "@sparekey/playbook";
 import type { GuestAccess } from "./app";
 import { append, applyTurn, deliver, startChange, type CaseChanges } from "./case-actions";
 import {

@@ -1,8 +1,8 @@
-# Spare Key API
+# SpareKey API
 
-Run `bun run --filter @spare-key/db migrate` with `DATABASE_URL` before starting a new installation. Run `bun run --filter @spare-key/api seed` with `DATABASE_URL`, `AUTH_ORIGIN`, `AUTH_SECRET`, `STAFF_EMAIL`, `STAFF_PASSWORD` and `ENROLLMENT_FILE`. The seed script provisions one account and creates a new owner-readable file containing the authenticator URI and recovery codes. Deliver that file to the staff member through the enrollment channel.
+Run `bun run --filter @sparekey/db migrate` with `DATABASE_URL` before starting a new installation. Run `bun run --filter @sparekey/api seed` with `DATABASE_URL`, `AUTH_ORIGIN`, `AUTH_SECRET`, `STAFF_EMAIL`, `STAFF_PASSWORD` and `ENROLLMENT_FILE`. The seed script provisions one account and creates a new owner-readable file containing the authenticator URI and recovery codes. Deliver that file to the staff member through the enrollment channel.
 
-Build with `bun run --filter @spare-key/api build` and launch with `bun run --filter @spare-key/api start`. The server reads the database URL, HTTPS origin, authentication secret, Vonage application ID/private key and `EDGE_IP_HEADER` from its environment. Configure the edge to overwrite this header on every request and restrict direct access to the origin. Missing addresses share one quota bucket. The country allowlist defaults to DE. Daily caps default to 5 per account, 5 per destination, 20 per IP bucket and 100 globally.
+Build with `bun run --filter @sparekey/api build` and launch with `bun run --filter @sparekey/api start`. The server reads the database URL, HTTPS origin, authentication secret, Vonage application ID/private key and `EDGE_IP_HEADER` from its environment. Configure the edge to overwrite this header on every request and restrict direct access to the origin. Missing addresses share one quota bucket. The country allowlist defaults to DE. Daily caps default to 5 per account, 5 per destination, 20 per IP bucket and 100 globally.
 
 Send JSON and the configured Origin on every POST. Preserve the session cookie from each successful login and verification.
 
@@ -27,7 +27,7 @@ Send JSON and the configured Origin on every POST. Preserve the session cookie f
 
 GET /auth/session returns the session state. GET /guest/step-up returns `{ phoneHint, channel }`: the booked phone as country code plus its last three digits (for example `+49 •••• 789`) and the booked channel. GET /auth/protected requires a full staff session. Guest routes require a reservation bearer token. The server looks up its SHA-256 hash and checks expiry on every request. For the seeded demo, set `DEMO_KEY_BOX_CODE` in the server environment to enable key-box release after a successful Vonage step-up.
 
-For local integration tests, point `AUTH_TEST_DATABASE_URL` at a dedicated PostgreSQL database with a name ending in `_test`. Tests clear its challenge and quota tables. Run `bun test` and `bun run --filter @spare-key/api test:built`.
+For local integration tests, point `AUTH_TEST_DATABASE_URL` at a dedicated PostgreSQL database with a name ending in `_test`. Tests clear its challenge and quota tables. Run `bun test` and `bun run --filter @sparekey/api test:built`.
 
 Login admits 10 attempts per account and 50 per trusted IP bucket per five-minute window. All instances share these counters.
 
@@ -41,7 +41,7 @@ A provider check error consumes one PIN attempt. A failed start counts against t
 
 ## Case API and demo data
 
-After running the migrations, set `DEMO_GUEST_A_PHONE` and `DEMO_GUEST_B_PHONE` to consented E.164 demo numbers if using Vonage. Run `bun run --filter @spare-key/api seed:demo` with `DATABASE_URL`. Each run creates a labelled demo building with three floors and three units per floor, numbered 1–9 floor by floor. Units 1, 4, and 7 share a hot-water riser. The two reservations are in units 4 and 7. The command returns two 24-hour bearer tokens. Share them privately with the demo participants.
+After running the migrations, set `DEMO_GUEST_A_PHONE` and `DEMO_GUEST_B_PHONE` to consented E.164 demo numbers if using Vonage. Run `bun run --filter @sparekey/api seed:demo` with `DATABASE_URL`. Each run creates a labelled demo building with three floors and three units per floor, numbered 1–9 floor by floor. Units 1, 4, and 7 share a hot-water riser. The two reservations are in units 4 and 7. The command returns two 24-hour bearer tokens. Share them privately with the demo participants.
 
 | Method and path                          | Input and result                                                                                                                                                                                |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -75,8 +75,8 @@ Set `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID` and `GRADIUM_BROWSER_ORIGINS` on the A
 `GET /api/voice/stt` and `GET /api/voice/tts`. The origins are a comma-separated list of exact origins.
 A staff browser connects from `AUTH_ORIGIN` with its full-session cookie. Include `AUTH_ORIGIN` in
 `GRADIUM_BROWSER_ORIGINS` to enable staff voice. A guest browser opens the WebSocket with protocols
-`["spare-key.voice.v1", "reservation." + token]`, using its reservation access token.
-The server selects only `spare-key.voice.v1`. Use a token that fits WebSocket subprotocol syntax, such as a
+`["sparekey.voice.v1", "reservation." + token]`, using its reservation access token.
+The server selects only `sparekey.voice.v1`. Use a token that fits WebSocket subprotocol syntax, such as a
 base64url token or a compact signed JWT. Keep the `Sec-WebSocket-Protocol` request header out of proxy logs.
 
 Wait for the JSON `ready` message. For STT, send `{"type":"audio","audio":"…"}` with base64 mono PCM16
