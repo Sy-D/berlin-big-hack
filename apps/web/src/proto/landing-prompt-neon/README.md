@@ -2,12 +2,12 @@
 
 Route `/proto/landing-prompt-neon`. One of several landing-page directions for Spare Key (issue #4).
 
-The first screen, top to bottom: the question, the 3D building, the field and the example pills (the same examples swap
-inside the empty field). A switch in the top bar puts the field under the building or docks it at the bottom of the
-screen (`?field=docked`). A report turns the hero into a chat, as deindeutschland's HeroChat does: the title steps
-aside, the field moves to the bottom, the reports and Spare Key's triage cards stack above it. The chat goes full
-screen, Escape or the close button ends it, and ended chats stay in a list of earlier reports for the tab. Below the
-hero the building stays pinned on the right while three story panels scroll past on the left.
+The first screen, top to bottom: the question, one apartment (Unit 4, a still), the example pills (the same examples
+swap inside the empty field) and the field, docked at the bottom of the screen. A report turns the hero into a chat, as
+deindeutschland's HeroChat does: the title steps aside and the reports and Spare Key's triage cards stack above the
+field. The chat goes full screen, Escape or the close button ends it, and ended chats stay in a list of earlier reports
+for the tab. Scrolling on fades the apartment out (scroll-linked; reduced motion cuts) and the 3D building fades in,
+pinned on the right while three story panels scroll past on the left.
 
 | File                          | Role                                                                                                      |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------- |

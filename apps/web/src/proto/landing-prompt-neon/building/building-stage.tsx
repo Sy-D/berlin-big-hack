@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { BuildingScene, HeroFrame, SceneExtras } from "./scene";
+import type { BuildingScene, SceneExtras } from "./scene";
 import { settle, timelinePosition } from "./timeline";
 import styles from "./building.module.css";
 
@@ -32,8 +32,8 @@ interface BuildingStageProps {
 }
 
 /**
- * The 3D building from the landing-immersive prototype: behind the hero first, then pinned on the right while the story
- * panels scroll past on the left. Phones and browsers without WebGL 2 get PNG stills instead.
+ * The 3D building from the landing-immersive prototype, pinned on the right while the story panels scroll past on the
+ * left. It fades in as the hero's unit fades out. Phones and browsers without WebGL 2 get PNG stills instead.
  */
 export function BuildingStage({ children, reported, chatting }: BuildingStageProps) {
   const wide = useSyncExternalStore(subscribeToWidth, () => matchMedia(wideViewport).matches);
@@ -60,7 +60,7 @@ export function BuildingStage({ children, reported, chatting }: BuildingStagePro
   useEffect(() => {
     const journeyElement = journey.current;
     const stageElement = stage.current;
-    if (!journeyElement || !stageElement || !immersive) {
+    if (!journeyElement || !stageElement) {
       return;
     }
     let scene: BuildingScene | undefined;
@@ -105,7 +105,8 @@ export function BuildingStage({ children, reported, chatting }: BuildingStagePro
         if (!settled) requestFrame();
       }
       const position = reducedMotion() ? shown : settle(shown);
-      stageElement.style.setProperty("--hero", String(Math.max(0, 1 - position * 1.6)));
+      // The hero's unit fades out as the page scrolls towards the story; the building fades in.
+      journeyElement.style.setProperty("--hero", String(Math.max(0, 1 - position * 1.6)));
       const key = `${position}:${extras.reported}:${extras.daylight}`;
       if (key === drawn) return;
       drawn = key;
@@ -118,24 +119,7 @@ export function BuildingStage({ children, reported, chatting }: BuildingStagePro
     };
     redrawRef.current = redraw;
 
-    let heroFrame: HeroFrame | undefined;
     const measure = () => {
-      // The hero's slot for the building, read where it rests at the top of the page. A hidden slot (the chat) keeps
-      // the last frame.
-      const slotElement = journeyElement.querySelector<HTMLElement>("[data-building-slot]");
-      if (slotElement && slotElement.offsetHeight > 0) {
-        const rect = slotElement.getBoundingClientRect();
-        const top = rect.top + window.scrollY;
-        heroFrame = {
-          centre: {
-            x: (rect.left + rect.width / 2) / window.innerWidth - 0.5,
-            y: (top + rect.height / 2) / window.innerHeight - 0.5,
-          },
-          width: rect.width / window.innerWidth,
-          height: rect.height / window.innerHeight,
-        };
-        scene?.setHeroFrame(heroFrame);
-      }
       stepCentres = Array.from(journeyElement.querySelectorAll("[data-step]"), (step) => {
         const { top, height } = step.getBoundingClientRect();
         return top + window.scrollY + height / 2;
@@ -146,10 +130,6 @@ export function BuildingStage({ children, reported, chatting }: BuildingStagePro
 
     const resizeObserver = new ResizeObserver(measure);
     resizeObserver.observe(journeyElement);
-    const slot = journeyElement.querySelector<HTMLElement>("[data-building-slot]");
-    if (slot) {
-      resizeObserver.observe(slot);
-    }
     measure();
     window.addEventListener("scroll", requestFrame, { passive: true });
 
@@ -157,7 +137,7 @@ export function BuildingStage({ children, reported, chatting }: BuildingStagePro
     const unit4 = unit4Label.current;
     const unit7 = unit7Label.current;
     const fault = faultLabel.current;
-    if (canvasElement && unit4 && unit7 && fault) {
+    if (immersive && canvasElement && unit4 && unit7 && fault) {
       void import("./scene")
         .then(({ createBuildingScene }) =>
           createBuildingScene(canvasElement, { unit4, unit7, fault }),
@@ -169,9 +149,6 @@ export function BuildingStage({ children, reported, chatting }: BuildingStagePro
               return;
             }
             scene = created;
-            if (heroFrame) {
-              created.setHeroFrame(heroFrame);
-            }
             setSceneReady(true);
             redraw();
           },
@@ -237,8 +214,8 @@ export function BuildingStage({ children, reported, chatting }: BuildingStagePro
           <div className={styles.note}>
             <p className={styles.noteTitle}>One ticket for Units 4 and 7</p>
             <p className={styles.noteBody}>
-              Owner: Lukas Brenner, plumber. Reason: both bathrooms sit on riser-1, and both reports
-              say the hot water stopped.
+              Owner: Lukas Brenner, plumber. Reason: both bathrooms sit on the same hot-water riser,
+              and both reports say the hot water stopped.
             </p>
           </div>
         </Panel>
@@ -312,18 +289,18 @@ export function BuildingStage({ children, reported, chatting }: BuildingStagePro
 }
 
 /**
- * The room the hero leaves for the building, between the copy and the field. Wide screens draw the 3D scene into it
- * from the pinned stage; phones and browsers without WebGL 2 show the still.
+ * The hero's picture: one calm apartment, Unit 4. It fades out as the page scrolls on, and the building takes over in
+ * the story below.
  */
-export function BuildingSlot() {
+export function HeroUnit() {
   return (
-    <div className={styles.slot} data-building-slot>
+    <div className={styles.slot} data-hero-unit>
       <img
-        className={styles.slotStill}
-        src="/proto/landing-prompt-neon/building-report.png"
-        alt="The demo building: three floors of three apartments"
-        width={980}
-        height={952}
+        className={styles.unit}
+        src="/models/apartment_unit.png"
+        alt="Unit 4, a one-bedroom apartment"
+        width={960}
+        height={720}
         decoding="async"
       />
     </div>
