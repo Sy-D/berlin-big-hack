@@ -25,6 +25,8 @@ import { demoMarksFor, isActive } from "./overlay";
 import { caretakerPortfolio, PROBLEM_CATEGORIES, problemLabel } from "./search";
 import styles from "./tickets-panel.module.css";
 
+const NO_TICKETS: readonly never[] = [];
+
 export type RightPanelTab = "chat" | "tickets";
 
 interface CaretakerRightPanelProps {
@@ -68,7 +70,9 @@ export function CaretakerRightPanel({
   const [ticketId, setTicketId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
-  const all = tickets.data ?? [];
+  // A stable empty list: a fresh [] on every render re-runs the marks effect below, which sets state in the
+  // parent and re-renders this panel forever (the /ops page froze).
+  const all = tickets.data ?? NO_TICKETS;
   const activeCount = all.filter(isActive).length;
   const here = building ? all.filter((t) => t.building_id === building.id) : [];
 
