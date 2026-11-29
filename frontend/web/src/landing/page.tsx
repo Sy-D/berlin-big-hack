@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
+import { Link } from "@tanstack/react-router";
 import type { ChatThread } from "@/components/chat/chat-panel";
 import { Chat, type Turn } from "./chat";
 import { ModelPanel } from "./model-panel";
@@ -39,6 +40,13 @@ function litBy(turns: readonly Turn[]): Lit {
   const reply = turns.findLast((turn) => turn.reply && turn.reply.tickets.length > 0)?.reply;
   return reply ? { litUnits: reply.litUnits, riserLit: reply.riserLit } : NOTHING_LIT;
 }
+
+// Staff log in through the Poppy staff app on its own origin; without it configured there is no link.
+const poppyUrl = (import.meta.env.VITE_PUBLIC_POPPY_URL ?? "http://localhost:3100").replace(
+  /\/+$/,
+  "",
+);
+const staffLogin = `${poppyUrl}/sparekey-staff.html`;
 
 /** Split view: the building on one side, the chat on the other. Parts marked in the model travel with the message. */
 export function LandingSplitPage() {
@@ -149,12 +157,6 @@ export function LandingSplitPage() {
     setTurns([]);
   }
 
-  // The guest flow is the chat at the top of the page: scroll back up and put the cursor in its field.
-  function tryGuestFlow() {
-    window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
-    inputRef.current?.focus({ preventScroll: true });
-  }
-
   function reopen(thread: ChatThread) {
     const entry = earlier.find((candidate) => candidate.thread.id === thread.id);
     if (!entry) return;
@@ -173,9 +175,16 @@ export function LandingSplitPage() {
     <div className={styles.page} data-full={full || undefined}>
       <header className={styles.topBar}>
         <h1 className={styles.brand}>SpareKey</h1>
-        <span className={styles.demoTag}>Demo building, Torstrasse 112</span>
-        {/* Account slot, top right: the Log in button and dialog land here (feat/auth-ui). */}
-        <div className={styles.account} data-slot="account" />
+        <Link className={styles.barLink} to="/proto/explore">
+          Explore
+        </Link>
+        <div className={styles.account} data-slot="account">
+          {staffLogin ? (
+            <a className={styles.login} href={staffLogin}>
+              Log in
+            </a>
+          ) : null}
+        </div>
       </header>
       <main>
         <div className={styles.split}>
@@ -213,7 +222,7 @@ export function LandingSplitPage() {
             reducedMotion={reducedMotion}
           />
         </div>
-        {full ? null : <LandingSections onTryGuestFlow={tryGuestFlow} />}
+        {full ? null : <LandingSections />}
       </main>
     </div>
   );
