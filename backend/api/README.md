@@ -59,7 +59,7 @@ After running the migrations, set `DEMO_GUEST_A_PHONE` and `DEMO_GUEST_B_PHONE` 
 
 Guest and staff routes use a reservation token and a full 2FA session respectively. A key-box release accepts each TOTP time step once across all sessions, including the step used to sign in, and counts misses towards the lockout. Show the code for 60 seconds, then hide it. The request log line carries `event: "keybox.released"` with the user and ticket IDs only. Like the guest path, only labelled demo units return `DEMO_KEY_BOX_CODE`; other units return 404 until a key-box source exists, before the TOTP code is checked. Report hot water in both reservations to exercise scope widening. Report a smell of gas to create an emergency ticket on the ops board and stream. The API sends no external notification. Report a request for a temporary heater to exercise action approval and queue a guest-support follow-up. The API evaluates overdue ticket rules every 30 seconds.
 
-Postgres stores case history. When configured, the ClickHouse writer receives committed event metadata without report text, guest updates, or phone numbers. Apply the [ClickHouse schema instructions](../../packages/integrations/README.md#clickhouse-case-events) before enabling the writer. The Arbio reservation importer is a follow-up once the mock data format is available.
+Postgres stores case history. When configured, the ClickHouse writer receives committed event metadata without report text, guest updates, or phone numbers. Apply the [ClickHouse schema instructions](../packages/integrations/README.md#clickhouse-case-events) before enabling the writer. The Arbio reservation importer is a follow-up once the mock data format is available.
 
 ### Pending demo beats
 

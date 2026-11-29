@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as AppRouteImport } from "./routes/app";
+import { Route as GuestRouteImport } from "./routes/guest";
 import { Route as HausmeisterRouteImport } from "./routes/hausmeister";
 import { Route as ProtoExploreRouteImport } from "./routes/proto.explore";
 import { Route as ProtoLandingSplitRouteImport } from "./routes/proto.landing-split";
@@ -25,6 +26,11 @@ const IndexRoute = IndexRouteImport.update({
 const AppRoute = AppRouteImport.update({
   id: "/app",
   path: "/app",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const GuestRoute = GuestRouteImport.update({
+  id: "/guest",
+  path: "/guest",
   getParentRoute: () => rootRouteImport,
 } as any);
 const HausmeisterRoute = HausmeisterRouteImport.update({
@@ -56,6 +62,7 @@ const UnitsUnitIdRoute = UnitsUnitIdRouteImport.update({
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/app": typeof AppRoute;
+  "/guest": typeof GuestRoute;
   "/hausmeister": typeof HausmeisterRoute;
   "/proto/explore": typeof ProtoExploreRoute;
   "/proto/landing-split": typeof ProtoLandingSplitRoute;
@@ -65,6 +72,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/app": typeof AppRoute;
+  "/guest": typeof GuestRoute;
   "/hausmeister": typeof HausmeisterRoute;
   "/proto/explore": typeof ProtoExploreRoute;
   "/proto/landing-split": typeof ProtoLandingSplitRoute;
@@ -75,6 +83,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
   "/app": typeof AppRoute;
+  "/guest": typeof GuestRoute;
   "/hausmeister": typeof HausmeisterRoute;
   "/proto/explore": typeof ProtoExploreRoute;
   "/proto/landing-split": typeof ProtoLandingSplitRoute;
@@ -86,6 +95,7 @@ export interface FileRouteTypes {
   fullPaths:
     | "/"
     | "/app"
+    | "/guest"
     | "/hausmeister"
     | "/proto/explore"
     | "/proto/landing-split"
@@ -95,6 +105,7 @@ export interface FileRouteTypes {
   to:
     | "/"
     | "/app"
+    | "/guest"
     | "/hausmeister"
     | "/proto/explore"
     | "/proto/landing-split"
@@ -104,6 +115,7 @@ export interface FileRouteTypes {
     | "__root__"
     | "/"
     | "/app"
+    | "/guest"
     | "/hausmeister"
     | "/proto/explore"
     | "/proto/landing-split"
@@ -114,6 +126,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   AppRoute: typeof AppRoute;
+  GuestRoute: typeof GuestRoute;
   HausmeisterRoute: typeof HausmeisterRoute;
   ProtoExploreRoute: typeof ProtoExploreRoute;
   ProtoLandingSplitRoute: typeof ProtoLandingSplitRoute;
@@ -135,6 +148,13 @@ declare module "@tanstack/react-router" {
       path: "/app";
       fullPath: "/app";
       preLoaderRoute: typeof AppRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/guest": {
+      id: "/guest";
+      path: "/guest";
+      fullPath: "/guest";
+      preLoaderRoute: typeof GuestRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/hausmeister": {
@@ -178,6 +198,7 @@ declare module "@tanstack/react-router" {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRoute,
+  GuestRoute: GuestRoute,
   HausmeisterRoute: HausmeisterRoute,
   ProtoExploreRoute: ProtoExploreRoute,
   ProtoLandingSplitRoute: ProtoLandingSplitRoute,

@@ -21,7 +21,8 @@
     "check": "bun run --filter '*' check",
     "test": "bun test",
     "build": "bun run --filter '*' build",
-    "audit": "bun audit --audit-level=high"
+    "audit": "bun audit --audit-level=high",
+    "lockfile:yarn": "bun install --yarn --frozen-lockfile"
   },
   "devDependencies": {
     "@oxlint/plugins": "1.95.0",

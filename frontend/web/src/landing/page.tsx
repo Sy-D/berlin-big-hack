@@ -42,8 +42,11 @@ function litBy(turns: readonly Turn[]): Lit {
 }
 
 // Staff log in through the Poppy staff app on its own origin; without it configured there is no link.
-const poppyUrl = import.meta.env.VITE_PUBLIC_POPPY_URL?.replace(/\/+$/, "");
-const staffLogin = poppyUrl ? `${poppyUrl}/sparekey-staff.html` : null;
+const poppyUrl = (import.meta.env.VITE_PUBLIC_POPPY_URL ?? "http://localhost:3100").replace(
+  /\/+$/,
+  "",
+);
+const staffLogin = `${poppyUrl}/sparekey-staff.html`;
 
 /** Split view: the building on one side, the chat on the other. Parts marked in the model travel with the message. */
 export function LandingSplitPage() {
@@ -121,8 +124,13 @@ export function LandingSplitPage() {
 
   function setFullScreen(next: boolean) {
     const flip = () => flushSync(() => setFull(next));
-    if (reducedMotion || !document.startViewTransition) flip();
-    else document.startViewTransition(flip);
+    if (reducedMotion || !document.startViewTransition) {
+      flip();
+      return;
+    }
+    // A second toggle (Escape right after Full screen) skips the running transition, and its `ready` promise rejects.
+    // The state has already flipped, so the skipped animation needs no handling.
+    document.startViewTransition(flip).ready.catch(() => undefined);
   }
 
   function closeChat() {
@@ -149,12 +157,6 @@ export function LandingSplitPage() {
     setTurns([]);
   }
 
-  // The guest flow is the chat at the top of the page: scroll back up and put the cursor in its field.
-  function tryGuestFlow() {
-    window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
-    inputRef.current?.focus({ preventScroll: true });
-  }
-
   function reopen(thread: ChatThread) {
     const entry = earlier.find((candidate) => candidate.thread.id === thread.id);
     if (!entry) return;
@@ -173,7 +175,6 @@ export function LandingSplitPage() {
     <div className={styles.page} data-full={full || undefined}>
       <header className={styles.topBar}>
         <h1 className={styles.brand}>SpareKey</h1>
-        <span className={styles.demoTag}>Demo building, Torstrasse 112</span>
         <Link className={styles.barLink} to="/proto/explore">
           Explore
         </Link>
@@ -221,7 +222,7 @@ export function LandingSplitPage() {
             reducedMotion={reducedMotion}
           />
         </div>
-        {full ? null : <LandingSections onTryGuestFlow={tryGuestFlow} />}
+        {full ? null : <LandingSections />}
       </main>
     </div>
   );

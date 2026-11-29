@@ -51,6 +51,74 @@
       * {
         box-sizing: border-box;
       }
+      .limits {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 8px 10px;
+        margin: 8px 0;
+      }
+      .limits summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      .limits[open] {
+        max-height: 340px;
+        overflow: auto;
+      }
+      #limitsBadge {
+        font-weight: 600;
+        margin-left: 6px;
+      }
+      .limits .lrow {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        align-items: end;
+        margin: 6px 0;
+      }
+      .limits .lrow label {
+        display: flex;
+        flex-direction: column;
+        font-size: 12px;
+        color: var(--mut);
+      }
+      .limits .lrow input {
+        width: 110px;
+      }
+      .comp {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 3px 10px;
+        font-size: 12px;
+        margin-top: 6px;
+      }
+      .comp .tag {
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .comp .ok {
+        color: var(--ok);
+      }
+      .comp .no {
+        color: var(--no);
+      }
+      .comp .by {
+        color: var(--mut);
+        white-space: nowrap;
+      }
+      .dayMeter {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--line);
+        position: relative;
+        margin: 4px 0 2px;
+        max-width: 320px;
+      }
+      .dayMeter i {
+        position: absolute;
+        inset: 0 auto 0 0;
+        border-radius: 3px;
+      }
       body {
         margin: 0;
         font:
@@ -926,6 +994,36 @@
             <span id="photoPrev"></span>
           </div>
           <div class="small" id="fwho"></div>
+          <details class="limits" id="limits">
+            <summary>Budget and limits<span id="limitsBadge" class="small"></span></summary>
+            <div class="small">
+              The agent must stay inside these. Money limits are enforced in code: a step that does not fit
+              goes to a person. Changes apply to the next message.
+            </div>
+            <div class="lrow">
+              <label for="askBudget"
+                >Ticket budget for this message, EUR<input
+                  id="askBudget"
+                  type="number"
+                  min="0"
+                  max="10000"
+                  step="10"
+                  placeholder="by priority"
+              /></label>
+              <label for="lDaily"
+                >Daily repair budget, EUR (0 = none)<input id="lDaily" type="number" min="0" step="50"
+              /></label>
+              <label for="lJobs">Live jobs per ticket<input id="lJobs" type="number" min="1" max="20" /></label>
+              <label for="lComp"
+                >Compensation per ticket, EUR<input id="lComp" type="number" min="0" step="5"
+              /></label>
+              <button id="saveLimits" type="button">Save limits</button>
+              <span class="small" id="limitsMsg"></span>
+            </div>
+            <div id="dayLine" class="small"></div>
+            <div class="comp" id="comp" aria-live="polite"></div>
+            <div class="small" id="compNote"></div>
+          </details>
           <details>
             <summary class="small">Time, tokens and cost of the last run</summary>
             <div id="meter"></div>
@@ -1067,12 +1165,72 @@
         scenarioRuns = [],
         scenarioCase = null,
         viewGv = null;
-      const post = (path, body) =>
-        api(path, {
+      const post = async (path, body) => {
+        const out = await api(path, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
         });
+        if (/^\/api\/(ask|jobs\/)/.test(path)) loadCompliance(); // every run is measured against the limits
+        return out;
+      };
+
+      // ---------------- budget and limits (guardrails `spend`, GET /api/guardrails/compliance) ----------------
+      const ENFORCED = { code: "enforced in code", fallback: "falls back to rules", target: "target, measured" };
+      async function loadLimits() {
+        const g = await api("/api/guardrails");
+        $("lDaily").value = g.spend.daily_repair_budget_eur;
+        $("lJobs").value = g.spend.max_jobs_per_ticket;
+        $("lComp").value = g.spend.compensation_per_ticket_eur;
+        loadCompliance();
+      }
+      async function loadCompliance() {
+        let rep;
+        try {
+          rep = await api("/api/guardrails/compliance");
+        } catch {
+          return;
+        }
+        const day = rep.rows.find((r) => r.key === "daily_repair_budget");
+        if (day && typeof day.limit === "number") {
+          const share = Math.min(100, (day.measured / day.limit) * 100);
+          $("dayLine").innerHTML = `<b>Repairs booked today:</b> ${esc(day.detail)}
+            <div class="dayMeter" role="img" aria-label="${Math.round(share)} % of the daily repair budget"><i style="width:${share}%;background:${day.ok ? "var(--ok)" : "var(--no)"}"></i></div>`;
+        } else $("dayLine").innerHTML = day ? `<b>Repairs booked today:</b> ${esc(day.detail)}` : "";
+        $("comp").innerHTML = rep.rows
+          .map(
+            (r) =>
+              `<span class="tag ${r.ok ? "ok" : "no"}">${r.ok ? "within" : "over"}</span><span>${esc(r.label)}: ${esc(r.detail)}</span><span class="by">${esc(ENFORCED[r.enforced] || r.enforced)}</span>`,
+          )
+          .join("");
+        const over = rep.rows.filter((r) => !r.ok).length;
+        $("limitsBadge").textContent = rep.runs
+          ? over
+            ? `· ${over} limit(s) broken`
+            : `· every guardrail held over ${rep.runs} run(s)${day && typeof day.limit === "number" ? `, ${day.measured} of ${day.limit} EUR repairs today` : ""}`
+          : "";
+        $("limitsBadge").style.color = over ? "var(--no)" : "var(--ok)";
+        $("compNote").textContent = `${rep.runs} run(s), ${rep.tickets} ticket(s) on ${rep.day} · ${rep.handed_to_a_person.steps} step(s) handed to a person (${rep.handed_to_a_person.for_money} for money) · ${rep.within ? "every guardrail held" : "a guardrail was broken: open the ticket's trace"}`;
+      }
+      $("saveLimits").onclick = async () => {
+        try {
+          await api("/api/guardrails", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              spend: {
+                daily_repair_budget_eur: Number($("lDaily").value || 0),
+                max_jobs_per_ticket: Number($("lJobs").value || 1),
+                compensation_per_ticket_eur: Number($("lComp").value || 0),
+              },
+            }),
+          });
+          $("limitsMsg").textContent = "Saved. Applies to the next message.";
+          loadLimits();
+        } catch (err) {
+          $("limitsMsg").textContent = "Not saved: " + err.message;
+        }
+      };
 
       // ---------------- status ----------------
       async function status() {
@@ -1492,11 +1650,13 @@
         try {
           const photo = role === "guest" && $("photo").files[0] ? await photoPayload($("photo").files[0]) : null;
           if (photo) chat.typing("SpareKey is reading the photo and the message…");
+          const askBudget = $("askBudget").value === "" ? null : Number($("askBudget").value);
           const res = await post("/api/ask", {
             text,
             role,
             reservation_id: role === "guest" ? conv.rid : null,
             ...(photo ? { photo } : {}),
+            ...(role === "guest" && askBudget != null ? { budget_eur: askBudget } : {}),
           });
           chat.typing(null);
           if (photo) {
@@ -3045,6 +3205,7 @@
       if (q.get("view") === "3d") setView("3d");
       else if (scopeAll) renderGraph();
       status();
+      loadLimits();
       loadReservations().then(loadScenarios);
       renderFollowups();
       renderVersions();
