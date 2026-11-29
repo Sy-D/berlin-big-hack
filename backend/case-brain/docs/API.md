@@ -492,6 +492,13 @@ its checks, score and latency. `GET /api/eval/golden` returns the golden scenari
 - `GET /api/guardrails`: per-run limits (seconds, tokens, cost, tool calls), `on_breach` (`fallback` or `stop`),
   agent timeouts, model prices, ticket budgets per priority, SLA settings, graph and janitor policy.
   `PUT /api/guardrails` takes any subset of those keys; `POST /api/guardrails/reset` restores the defaults.
+  `spend` holds the limits across tickets: `daily_repair_budget_eur` (what booked technicians and vendors may cost
+  per operational day over all tickets; 0 = none), `max_jobs_per_ticket` (live jobs), `compensation_per_ticket_eur`
+  (total the agent may pay on one ticket). A step that does not fit is blocked and goes to a person.
+- `GET /api/guardrails/compliance`: every guardrail measured over the active graph version. `rows[]` with `key`,
+  `label`, `limit`, `measured`, `ok`, `detail` and `enforced` (`code`: a guard blocks the step, a breach is a bug;
+  `fallback`: the run switches to rules at the limit; `target`: measured only), plus `runs`, `tickets`, `within`
+  and `handed_to_a_person`. The Ask page shows it under "Budget and limits".
 - `GET /api/status`: `{ llm, model, reasoning, graph, tavily, classifier, phoenix, snapshot, graph_version }`;
   `reasoning` is the active profile: `{reasoning, label, how, llm, jev_fast_triage, jev_fast_confidence,
   agents: {<agent>: {model, thinking}}, available}`.

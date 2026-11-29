@@ -37,6 +37,17 @@ graph_policy:
 # fits, the job is blocked and a human must approve more budget. Amounts are team assumptions.
 ticket_budget_eur: { P1: 500, P2: 350, P3: 200, P4: 80 }
 
+# Limits across tickets (team assumptions; change them on the Ask page or with PUT /api/guardrails).
+# daily_repair_budget_eur: what the booked technicians and vendors may cost per operational day over all tickets;
+#   a job that does not fit what is left goes to a person. 0 = no daily limit.
+# max_jobs_per_ticket: live jobs one ticket may have before a person looks at it (stops runaway job creation).
+# compensation_per_ticket_eur: compensation the agent may pay on one ticket in total, over all turns; above it
+#   Guest Experience decides (HOW_WE_WORK.md; the playbook's per-payment limit is compensation_limit_eur).
+spend:
+  daily_repair_budget_eur: 1500
+  max_jobs_per_ticket: 3
+  compensation_per_ticket_eur: 50
+
 # Graph janitor agent (POST /api/graph/janitor, or every interval_minutes; 0 = only on demand).
 janitor:
   interval_minutes: 30
