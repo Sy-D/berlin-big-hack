@@ -43,7 +43,7 @@ Each frame shows a live/offline dot. Offline frames show how to start that servi
 | O                                | overview                                                                                       |
 | F                                | fullscreen                                                                                     |
 
-When you click into a live app, keys go to that app. Click on the dark slide area (or use the ← → buttons bottom
+When you click into a live app, keys go to that app. Click on the slide area (or use the ← → buttons bottom
 right) to drive the deck again.
 
 ## Known issue: the SpareKey API forbids framing

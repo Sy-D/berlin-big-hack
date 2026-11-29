@@ -7,33 +7,33 @@
     <link rel="icon" href="assets/sparekey-logo.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Inter+Tight:wght@400&family=Inter:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
     <script src="config.js"></script>
     <style>
-      /* Tokens: same as design/poppy-ui-studio.html and the SpareKey logo (violet tile, lime sparkle). */
+      /* Tokens: the Arbio brand (frontend/shared-tokens/arbio.css), light mode. */
       :root {
-        --bg: #0b0b0d;
-        --panel: #131317;
-        --panel-2: #1b1b21;
-        --line: #26262d;
-        --ink: #f1f1f3;
-        --ink-2: #c4c4cb;
-        --muted: #8b8b94;
-        --violet: #8b5cf6; /* SpareKey / Poppy acted */
-        --violet-deep: #3b0d8c;
-        --violet-soft: #241a36;
-        --lime: #c6f432; /* SpareKey sparkle */
-        --arbio: #ddf299; /* Arbio guest world */
+        --bg: #ffffff;
+        --panel: #f3f3f3;
+        --panel-2: #e2e2e2;
+        --line: #e2e2e2;
+        --ink: #121212;
+        --ink-2: #121212;
+        --muted: #666666;
+        --faint: #939393;
+        --violet: #7c3aed; /* source */
+        --lime: #b8d65c; /* deeper lime, strokes */
+        --arbio: #ddf299; /* lime fill behind ink text */
         --red: #e5484d;
-        --amber: #e69a0e;
-        --blue: #4f7fee;
-        --green: #18a058;
-        --display: "Space Grotesk", system-ui, sans-serif;
-        --sans: "DM Sans", system-ui, sans-serif;
-        --mono: "JetBrains Mono", ui-monospace, monospace;
-        --ease: cubic-bezier(0.23, 1, 0.32, 1);
+        --amber: #f5a524;
+        --blue: #1d4ed8;
+        --green: #2f7d4f;
+        --display: "Inter Tight", system-ui, sans-serif;
+        --sans: "Inter", system-ui, sans-serif;
+        --mono: "Geist Mono", ui-monospace, monospace;
+        --ease: cubic-bezier(0.22, 1, 0.36, 1);
+        --hover: inset 0 0 0 9999px rgb(18 18 18 / 0.1);
       }
       * {
         box-sizing: border-box;
@@ -42,7 +42,7 @@
       body {
         margin: 0;
         height: 100%;
-        background: #050506;
+        background: #ffffff;
         color: var(--ink);
         font: 16px/1.5 var(--sans);
         -webkit-font-smoothing: antialiased;
@@ -52,7 +52,7 @@
       h2,
       h3 {
         font-family: var(--display);
-        letter-spacing: -0.025em;
+        font-weight: 400;
         margin: 0;
       }
       p {
@@ -69,15 +69,6 @@
         background: var(--bg);
         overflow: hidden;
       }
-      #stage::before {
-        content: "";
-        position: absolute;
-        inset: -30% -20% auto auto;
-        width: 1200px;
-        height: 1200px;
-        background: radial-gradient(circle, rgb(139 92 246 / 0.18), transparent 60%);
-        pointer-events: none;
-      }
       .slide {
         position: absolute;
         inset: 0;
@@ -87,13 +78,13 @@
         opacity: 0;
         visibility: hidden;
         transition:
-          opacity 0.45s var(--ease),
-          visibility 0s 0.45s;
+          opacity 0.25s var(--ease),
+          visibility 0s 0.25s;
       }
       .slide.on {
         opacity: 1;
         visibility: visible;
-        transition: opacity 0.45s var(--ease);
+        transition: opacity 0.25s var(--ease);
       }
       .top {
         display: flex;
@@ -104,7 +95,7 @@
         display: flex;
         align-items: center;
         gap: 14px;
-        font: 600 22px var(--display);
+        font: 400 22px var(--display);
       }
       .brand img {
         width: 40px;
@@ -115,36 +106,31 @@
         color: var(--muted);
       }
       .pane {
-        font: 600 14px var(--mono);
-        letter-spacing: 0.1em;
+        font: 500 14px var(--mono);
+        letter-spacing: 0.04em;
         text-transform: uppercase;
         padding: 8px 14px;
-        border-radius: 10px;
-        border: 1.5px solid var(--line);
-        color: var(--ink-2);
+        border-radius: 8px;
+        background: var(--panel);
+        color: var(--ink);
       }
-      .pane[data-k="landing"] {
-        border-color: var(--lime);
-        color: var(--lime);
-      }
+      .pane[data-k="landing"],
       .pane[data-k="guest"] {
-        border-color: var(--arbio);
-        color: var(--arbio);
+        background: var(--arbio);
+        color: var(--ink);
       }
       .pane[data-k="tech"] {
-        border-color: var(--violet);
-        color: #c9b2f0;
+        color: var(--violet);
       }
       .pane[data-k="technician"] {
-        border-color: var(--blue);
-        color: #a9c1f7;
+        color: var(--blue);
       }
       .pane[data-k="graph"] {
-        border-color: var(--ink-2);
+        background: var(--line);
         color: var(--ink);
       }
       .step {
-        font: 600 15px var(--mono);
+        font: 500 15px var(--mono);
         color: var(--muted);
         margin-right: 14px;
       }
@@ -161,10 +147,15 @@
         align-content: center;
       }
       .eyebrow {
-        font: 600 14px var(--mono);
-        letter-spacing: 0.12em;
+        font: 500 14px var(--mono);
+        letter-spacing: 0.04em;
         text-transform: uppercase;
-        color: var(--muted);
+        color: var(--ink);
+        background: var(--arbio);
+        border-radius: 8px;
+        padding: 6px 12px;
+        justify-self: start;
+        width: fit-content;
       }
       .copy h2 {
         font-size: 64px;
@@ -172,7 +163,12 @@
       }
       .copy h2 em {
         font-style: normal;
-        color: var(--violet);
+        color: var(--ink);
+        background: var(--arbio);
+        box-decoration-break: clone;
+        -webkit-box-decoration-break: clone;
+        padding: 0 0.12em;
+        border-radius: 8px;
       }
       .lead {
         font-size: 22px;
@@ -198,11 +194,11 @@
         width: 8px;
         height: 8px;
         border-radius: 50%;
-        background: var(--violet);
+        background: var(--ink);
         margin-top: 10px;
       }
       ul.points.lime li::before {
-        background: var(--arbio);
+        background: var(--lime);
       }
       ul.points b {
         color: var(--ink);
@@ -214,22 +210,19 @@
         gap: 8px;
       }
       .chip {
-        font: 500 14px var(--sans);
+        font: 400 14px var(--sans);
         padding: 6px 12px;
         border-radius: 999px;
-        background: var(--panel-2);
-        color: var(--ink-2);
-        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
       }
       .chip.v {
-        background: var(--violet-soft);
-        color: #c9b2f0;
-        border-color: #3a2a5a;
+        background: var(--panel);
+        color: var(--violet);
       }
       .chip.l {
-        background: rgb(221 242 153 / 0.12);
-        color: var(--arbio);
-        border-color: rgb(221 242 153 / 0.3);
+        background: var(--arbio);
+        color: var(--ink);
       }
       .facts {
         display: grid;
@@ -238,14 +231,12 @@
       }
       .fact {
         background: var(--panel);
-        border: 1px solid var(--line);
-        border-radius: 16px;
+        border-radius: 20px;
         padding: 16px 18px;
       }
       .fact b {
         display: block;
-        font: 600 34px var(--display);
-        letter-spacing: -0.02em;
+        font: 400 34px var(--mono);
       }
       .fact span {
         font-size: 14px;
@@ -253,7 +244,7 @@
       }
       .src {
         font: 12px var(--mono);
-        color: #5e5e66;
+        color: var(--muted);
       }
       /* live frames */
       .live {
@@ -269,8 +260,6 @@
       .frame {
         position: relative;
         background: var(--panel);
-        border: 1px solid var(--line);
-        box-shadow: 0 40px 80px -30px rgb(0 0 0 / 0.7);
         overflow: hidden;
         display: flex;
         flex-direction: column;
@@ -278,7 +267,7 @@
       .frame.browser {
         width: 1100px;
         height: 800px;
-        border-radius: 18px;
+        border-radius: 20px;
       }
       .frame.browser.wide {
         width: 1130px;
@@ -293,16 +282,14 @@
         height: 880px;
         border-radius: 56px;
         padding: 12px;
-        background: #0d0d0f;
-        border: 2px solid #2b2b31;
+        background: var(--line);
       }
       .frame .bar {
         display: flex;
         align-items: center;
         gap: 8px;
         padding: 10px 14px;
-        background: #1a1a1f;
-        border-bottom: 1px solid var(--line);
+        background: var(--panel);
         font: 13px var(--mono);
         color: var(--muted);
       }
@@ -315,11 +302,11 @@
         width: 11px;
         height: 11px;
         border-radius: 50%;
-        background: #34343b;
+        background: var(--faint);
       }
       .frame .bar .url {
         flex: 1;
-        background: #0f0f12;
+        background: #ffffff;
         border-radius: 8px;
         padding: 4px 10px;
         white-space: nowrap;
@@ -336,7 +323,7 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        font: 600 11px var(--mono);
+        font: 500 11px var(--mono);
         letter-spacing: 0.06em;
         text-transform: uppercase;
       }
@@ -352,7 +339,7 @@
       }
       .status[data-s="live"]::before {
         background: var(--green);
-        box-shadow: 0 0 0 4px rgb(24 160 88 / 0.2);
+        box-shadow: 0 0 0 4px rgb(47 125 79 / 0.2);
       }
       .status[data-s="offline"] {
         color: var(--amber);
@@ -361,12 +348,16 @@
         background: var(--amber);
       }
       .open {
-        color: var(--ink-2);
+        color: var(--ink);
         text-decoration: none;
-        font: 600 12px var(--mono);
+        font: 500 12px var(--mono);
         padding: 3px 8px;
-        border-radius: 6px;
-        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #ffffff;
+        transition: box-shadow 0.15s var(--ease);
+      }
+      .open:hover {
+        box-shadow: var(--hover);
       }
       .view {
         position: relative;
@@ -392,9 +383,8 @@
         display: none;
         place-items: center;
         text-align: center;
-        background:
-          radial-gradient(circle at 50% 30%, rgb(139 92 246 / 0.16), transparent 60%), var(--panel);
-        color: var(--ink-2);
+        background: var(--panel);
+        color: var(--ink);
         padding: 32px;
       }
       .fallback img {
@@ -410,14 +400,17 @@
         display: grid;
         gap: 10px;
         max-width: 420px;
-        background: rgb(11 11 13 / 0.82);
-        border: 1px solid var(--line);
-        border-radius: 16px;
+        background: rgb(255 255 255 / 0.92);
+        border-radius: 20px;
         padding: 18px 20px;
       }
       .fallback code {
         font: 13px var(--mono);
-        color: var(--lime);
+        color: var(--ink);
+        background: var(--arbio);
+        padding: 2px 6px;
+        border-radius: 6px;
+        justify-self: start;
       }
       .frame.down .fallback,
       body.static .fallback {
@@ -428,13 +421,13 @@
       }
       .tag {
         position: absolute;
-        font: 600 13px var(--mono);
-        letter-spacing: 0.06em;
+        font: 500 13px var(--mono);
+        letter-spacing: 0.04em;
         text-transform: uppercase;
         padding: 6px 12px;
-        border-radius: 10px;
-        background: var(--violet);
-        color: #fff;
+        border-radius: 8px;
+        background: var(--arbio);
+        color: var(--ink);
         z-index: 3;
       }
       /* pipeline (slide 4) */
@@ -448,22 +441,21 @@
         gap: 14px;
         align-items: center;
         background: var(--panel);
-        border: 1px solid var(--line);
-        border-radius: 14px;
+        border-radius: 20px;
         padding: 12px 16px;
       }
       .pipe .n {
         width: 44px;
         height: 44px;
-        border-radius: 12px;
+        border-radius: 8px;
         display: grid;
         place-items: center;
-        font: 700 18px var(--display);
-        background: var(--violet-soft);
-        color: #c9b2f0;
+        font: 500 18px var(--mono);
+        background: var(--arbio);
+        color: var(--ink);
       }
       .pipe b {
-        font: 600 19px var(--display);
+        font: 400 19px var(--display);
         color: var(--ink);
       }
       .pipe span {
@@ -491,22 +483,21 @@
         grid-template-columns: repeat(7, auto);
         justify-content: space-between;
         align-items: center;
-        font: 600 15px var(--mono);
-        color: var(--ink-2);
+        font: 500 15px var(--mono);
+        color: var(--ink);
         background: var(--panel);
-        border: 1px solid var(--line);
-        border-radius: 16px;
+        border-radius: 20px;
         padding: 14px 22px;
       }
       .loop .arrow {
-        color: var(--violet);
+        color: var(--faint);
       }
       .col .tools .chip {
         font-size: 13.5px;
+        background: #ffffff;
       }
       .col {
         background: var(--panel);
-        border: 1px solid var(--line);
         border-radius: 20px;
         padding: 22px;
         display: grid;
@@ -517,18 +508,17 @@
         font-size: 24px;
       }
       .col .who {
-        font: 600 13px var(--mono);
-        letter-spacing: 0.08em;
+        font: 500 13px var(--mono);
+        letter-spacing: 0.04em;
         text-transform: uppercase;
       }
       .col a {
         font: 13px var(--mono);
-        color: var(--ink-2);
+        color: var(--muted);
       }
       .core {
         grid-column: 1 / -1;
-        background: linear-gradient(135deg, #22163c, #141019);
-        border: 1px solid #3a2a5a;
+        background: var(--panel);
         border-radius: 20px;
         padding: 22px 26px;
         display: grid;
@@ -543,6 +533,7 @@
       }
       .tools .chip {
         font-size: 15px;
+        background: #ffffff;
       }
       .tools .chip b {
         color: var(--ink);
@@ -557,22 +548,27 @@
         display: flex;
         gap: 6px;
         align-items: center;
-        font: 600 12px var(--mono);
+        font: 500 14px var(--mono);
         color: var(--muted);
-        background: rgb(19 19 23 / 0.85);
-        border: 1px solid var(--line);
+        background: var(--panel);
         border-radius: 12px;
         padding: 6px 8px;
-        backdrop-filter: blur(8px);
       }
       .hud button {
-        font: 600 12px var(--mono);
-        color: var(--ink-2);
-        background: var(--panel-2);
-        border: 1px solid var(--line);
+        font: 500 14px var(--mono);
+        text-transform: uppercase;
+        color: var(--ink);
+        background: #ffffff;
+        border: 0;
         border-radius: 8px;
-        padding: 5px 9px;
+        height: 40px;
+        min-width: 40px;
+        padding: 0 12px;
         cursor: pointer;
+        transition: box-shadow 0.15s var(--ease);
+      }
+      .hud button:hover {
+        box-shadow: var(--hover);
       }
       .hud .t {
         min-width: 112px;
@@ -591,9 +587,9 @@
         left: 0;
         bottom: 0;
         height: 3px;
-        background: linear-gradient(90deg, var(--violet), var(--lime));
+        background: var(--lime);
         z-index: 20;
-        transition: width 0.4s var(--ease);
+        transition: width 0.25s var(--ease);
       }
       .notes {
         display: none;
@@ -604,21 +600,20 @@
         bottom: 14px;
         z-index: 20;
         max-width: 620px;
-        background: rgb(19 19 23 / 0.94);
-        border: 1px solid var(--line);
-        border-radius: 14px;
+        background: var(--panel);
+        border-radius: 20px;
         padding: 14px 16px;
         font-size: 15px;
-        color: var(--ink-2);
+        color: var(--ink);
         display: none;
       }
       body.show-notes #notes {
         display: block;
       }
       #notes b {
-        font: 600 12px var(--mono);
+        font: 500 12px var(--mono);
         color: var(--muted);
-        letter-spacing: 0.08em;
+        letter-spacing: 0.04em;
         text-transform: uppercase;
         display: block;
         margin-bottom: 6px;
@@ -643,16 +638,20 @@
       #grid button {
         text-align: left;
         background: var(--panel);
-        border: 1px solid var(--line);
-        border-radius: 14px;
+        border: 0;
+        border-radius: 20px;
         padding: 16px;
         color: var(--ink);
         cursor: pointer;
         font: 15px var(--sans);
+        transition: box-shadow 0.15s var(--ease);
+      }
+      #grid button:hover {
+        box-shadow: var(--hover);
       }
       #grid button small {
         display: block;
-        font: 600 12px var(--mono);
+        font: 500 12px var(--mono);
         color: var(--muted);
         margin-bottom: 6px;
       }
@@ -673,10 +672,10 @@
         display: grid;
       }
       #presenter .clock {
-        font: 600 72px var(--display);
+        font: 400 72px var(--display);
       }
       #presenter .now {
-        font: 600 30px var(--display);
+        font: 400 30px var(--display);
       }
       #presenter .say {
         font-size: 24px;
@@ -1209,16 +1208,15 @@
           </div>
           <div class="arch">
             <div class="loop">
-              <span style="color: var(--arbio)">Guest calls Poppy</span><span class="arrow">→</span
-              ><span style="color: #c9b2f0">Brain plans, guards, books</span
-              ><span class="arrow">→</span><span style="color: #a9c1f7">Hausmeister fixes</span
-              ><span class="arrow">→</span
-              ><span style="color: var(--arbio)">Guest confirms · case closes</span>
+              <span>Guest calls Poppy</span><span class="arrow">→</span
+              ><span style="color: var(--violet)">Brain plans, guards, books</span
+              ><span class="arrow">→</span><span style="color: var(--blue)">Hausmeister fixes</span
+              ><span class="arrow">→</span><span>Guest confirms · case closes</span>
             </div>
             <div class="col">
-              <div class="who" style="color: var(--arbio)">Guest interface</div>
+              <div class="who">Guest interface</div>
               <h3>SpareKey Terminal</h3>
-              <p style="color: var(--ink-2)">
+              <p>
                 Chat, calls, photos, live progress, confirm the fix. Installable app and Android
                 launcher.
               </p>
@@ -1231,9 +1229,9 @@
               <a data-link="guestApp"></a>
             </div>
             <div class="col">
-              <div class="who" style="color: #c9b2f0">Arbio Customer Service interface</div>
+              <div class="who" style="color: var(--violet)">Arbio Customer Service interface</div>
               <h3>Case brain dashboard</h3>
-              <p style="color: var(--ink-2)">
+              <p>
                 Decision tree, trace, ticket board, knowledge graph, timings and cost per agent.
               </p>
               <div class="tools">
@@ -1244,9 +1242,9 @@
               <a data-link="brain"></a>
             </div>
             <div class="col">
-              <div class="who" style="color: #a9c1f7">Technician interface</div>
+              <div class="who" style="color: var(--blue)">Technician interface</div>
               <h3>Hausmeister 3D + staff app</h3>
-              <p style="color: var(--ink-2)">
+              <p>
                 Buildings lit by live tickets, jobs on the phone, alternatives when a vendor drops
                 out.
               </p>
@@ -1260,8 +1258,8 @@
             </div>
             <div class="core">
               <div>
-                <div class="eyebrow" style="color: #c9b2f0">One case brain underneath</div>
-                <p style="font-size: 19px; color: var(--ink-2); margin-top: 8px">
+                <div class="eyebrow">One case brain underneath</div>
+                <p style="font-size: 19px; color: var(--ink); margin-top: 8px">
                   Event-sourced cases · triage, investigator, planner, guards, dispatcher, writer ·
                   Arbio playbook and guardrails · knowledge graph with provenance · every step
                   traced and timed
