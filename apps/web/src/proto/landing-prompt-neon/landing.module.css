@@ -52,16 +52,9 @@
   inset: 0 0 auto;
   z-index: 3;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 24px 40px;
-}
-
-.brand {
-  display: flex;
   align-items: baseline;
   gap: 12px;
+  padding: 28px 40px;
 }
 
 .brandName {
@@ -76,37 +69,7 @@
   color: var(--ink-faint);
 }
 
-/* Prototype switch: where the field sits on the first screen. */
-.layoutSwitch {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.85);
-  box-shadow: var(--shadow-1);
-}
-
-.layoutSwitch button {
-  min-height: 32px;
-  padding: 4px 12px;
-  border: 0;
-  border-radius: 99px;
-  background: transparent;
-  color: var(--ink-muted);
-  font-size: 13px;
-  cursor: pointer;
-  transition:
-    background-color 150ms ease,
-    color 150ms ease;
-}
-
-.layoutSwitch button[aria-pressed="true"] {
-  background: var(--blue);
-  color: #ffffff;
-}
-
-/* The first screen, top to bottom: the question, the building, the field and the examples. With the docked layout the
-   field sits at the bottom of the screen from the start. */
+/* The first screen, top to bottom: the question, one apartment, the examples; the field is docked at the bottom. */
 .hero {
   position: relative;
   display: flex;
@@ -114,12 +77,8 @@
   align-items: center;
   height: 100svh;
   min-height: 600px;
-  padding: 0 24px 28px;
+  padding: 0 24px 148px;
   text-align: center;
-}
-
-.hero[data-layout="docked"] {
-  padding-bottom: 148px;
 }
 
 .heroCopy {
@@ -149,21 +108,14 @@
 }
 
 .heroSearch {
-  flex: none;
-  width: 660px;
-  max-width: calc(100% - 28px);
-  margin: 0 auto;
-  animation: blurRise 900ms var(--ease) 400ms backwards;
-}
-
-.hero[data-layout="docked"] .heroSearch,
-.hero[data-chatting] .heroSearch {
   position: absolute;
   z-index: 5;
   left: 50%;
   bottom: 28px;
   translate: -50% 0;
-  margin: 0;
+  width: 660px;
+  max-width: calc(100% - 28px);
+  animation: blurRise 900ms var(--ease) 400ms backwards;
 }
 
 .heroBelow {
@@ -192,7 +144,7 @@
 
 /* The chat: the title steps aside, the bar sits at the bottom, the answers stack above it. */
 .hero[data-chatting] .heroCopy,
-.hero[data-chatting] [data-building-slot] {
+.hero[data-chatting] [data-hero-unit] {
   display: none;
 }
 
@@ -568,32 +520,19 @@
     color: var(--ink);
     box-shadow: var(--shadow-2);
   }
-
-  .layoutSwitch button:not([aria-pressed="true"]):hover {
-    color: var(--ink);
-  }
 }
 
 @media (max-width: 760px) {
   .topBar {
-    padding: 16px;
+    padding: 20px 16px;
   }
 
   .brandName {
     font-size: 24px;
   }
 
-  .layoutSwitch button {
-    padding: 4px 10px;
-    font-size: 12px;
-  }
-
   .hero {
-    padding: 0 16px 20px;
-  }
-
-  .hero[data-layout="docked"] {
-    padding-bottom: 112px;
+    padding: 0 16px 112px;
   }
 
   .heroCopy {
@@ -610,11 +549,6 @@
   }
 
   .heroSearch {
-    max-width: calc(100% - 8px);
-  }
-
-  .hero[data-layout="docked"] .heroSearch,
-  .hero[data-chatting] .heroSearch {
     bottom: 16px;
     max-width: calc(100% - 24px);
   }
@@ -689,7 +623,6 @@
   .chip,
   .mic,
   .searchClear,
-  .layoutSwitch button,
   .examples span {
     transition: none;
   }

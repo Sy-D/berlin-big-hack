@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { buildBuildingScene, highlight } from "@spare-key/building";
 import { highlighted, layout } from "./building-layout";
 import { demoBuilding, demoTicket } from "./demo-building";
-import { sceneAnchor, sceneState, settle, timelinePosition } from "./timeline";
+import { sceneState, settle, timelinePosition } from "./timeline";
 
 test("the committed layout is what the building package produces for the demo building", () => {
   const expected = buildBuildingScene(demoBuilding);
@@ -37,11 +37,4 @@ test("the story: both units and the riser light, then the stopcock close-up, the
   expect(sceneState(2)).toMatchObject({ unit4: 0, unit7: 0, xray: 0, fault: 1, faultLabel: 1 });
   expect(sceneState(2).clear).toBeGreaterThan(10);
   expect(sceneState(3)).toMatchObject({ unit4: 1, unit7: 1, gap: 0, clear: 0, fault: 0, xray: 1 });
-});
-
-test("the building starts in the hero's slot, then moves right beside the panels", () => {
-  const slot = { x: 0, y: 0.05 };
-  expect(sceneAnchor(0, slot)).toEqual(slot);
-  expect(sceneAnchor(1, slot).x).toBeGreaterThan(0.2);
-  expect(sceneAnchor(3, slot)).toEqual(sceneAnchor(1, slot));
 });

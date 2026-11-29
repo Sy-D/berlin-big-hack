@@ -35,9 +35,9 @@ const PLUMBING_PLAN: ResolutionPlan = {
   unitLabel: "Unit 4, Torstrasse 112",
   urgency: "Immediate",
   summary: "No hot water in the Unit 4 shower. The bathroom sits on the shared hot-water riser.",
-  playbookStep: "Dispatch plumbing technician to inspect riser-1 on floor 2",
+  playbookStep: "Dispatch a plumber to inspect the hot-water riser on floor 2",
   triageReasoning:
-    "Matched against the Berlin Mitte plumbing playbook. Any other unit on riser-1 that reports cold water joins the same ticket.",
+    "Matched against the Berlin Mitte plumbing playbook. Any other unit on the same riser that reports cold water joins the same ticket.",
   technicianName: "Lukas Brenner",
   technicianTrade: "Licensed plumber",
   etaLabel: "Arriving in 22 min",

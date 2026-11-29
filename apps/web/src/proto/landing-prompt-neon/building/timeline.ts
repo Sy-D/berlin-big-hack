@@ -1,6 +1,6 @@
 /**
- * The building's timeline, one position per screen: 0 is the hero (the building rests behind the field), 1 to 3 are
- * the story panels. Adapted from the landing-immersive prototype's journey, without the Europe map.
+ * The building's timeline, one position per screen: 0 is the hero (the building is not shown yet), 1 to 3 are the story
+ * panels. Adapted from the landing-immersive prototype's journey, without the Europe map.
  */
 export const STORY_STEPS = ["hero", "two-reports", "stopcock", "confirm"] as const;
 
@@ -10,8 +10,8 @@ export const STOREY_GAP = 3.2;
 export type Point = { readonly x: number; readonly y: number };
 type Stop = readonly [position: number, value: number];
 
-/** Beside the panels the building sits right of centre. In the hero it sits where the page leaves room for it. */
-const STORY_ANCHOR: Point = { x: 0.24, y: 0.02 };
+/** Where the point the camera looks at sits in the viewport, as a fraction from the centre: right of the panels. */
+export const SCENE_ANCHOR: Point = { x: 0.24, y: 0.02 };
 
 /**
  * Timeline position for a viewport centre between step centres (both in document pixels).
@@ -123,17 +123,5 @@ export function sceneState(position: number): SceneState {
     xray: track(tracks.xray, position),
     fault: track(tracks.fault, position),
     faultLabel: track(tracks.faultLabel, position),
-  };
-}
-
-/**
- * Where the point the camera looks at sits in the viewport, as a fraction from the centre: the hero's slot for the
- * building first, then right of the panels.
- */
-export function sceneAnchor(position: number, hero: Point): Point {
-  const travel = Math.min(1, Math.max(0, position / 0.8));
-  return {
-    x: hero.x + (STORY_ANCHOR.x - hero.x) * travel,
-    y: hero.y + (STORY_ANCHOR.y - hero.y) * travel,
   };
 }
