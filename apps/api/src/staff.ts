@@ -41,6 +41,10 @@ export async function issue(
 async function lock(tx: Transaction, subject: string) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${subject},123))`);
 }
+export interface EnrollmentKit {
+  totpURI: string;
+  backupCodes: string[];
+}
 export async function staffTransaction<T>(
   db: Database,
   token: string,
@@ -177,12 +181,15 @@ export function staffAuth(db: Database, origin: string, secret: string, screen =
   return {
     oldFactor,
     recordFailure,
-    async seed(email: string, password: string) {
+    // deliver runs before commit, so an account never exists without its delivered enrollment kit.
+    async seed(email: string, password: string, deliver?: (kit: EnrollmentKit) => Promise<void>) {
       const body = credentials.parse({ email, password }),
         hash = await newHash(body.password);
-      return db.transaction(async (tx) =>
-        setFactor(tx, await createStaff(tx, body.email, hash), body.email),
-      );
+      return db.transaction(async (tx) => {
+        const kit = await setFactor(tx, await createStaff(tx, body.email, hash), body.email);
+        await deliver?.(kit);
+        return kit;
+      });
     },
     // Creates an account without a factor. Its first login must set up an authenticator.
     async invite(email: string, password: string) {

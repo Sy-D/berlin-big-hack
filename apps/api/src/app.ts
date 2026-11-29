@@ -286,7 +286,7 @@ export function createApp(config: Config) {
     const binding = await withStaff(c, async (tx, s) =>
       (await staff.oldFactor(tx, s, oldCode)) ? enrollBinding(s, data) : null,
     );
-    if (!binding) return c.body(null, 401);
+    if (!binding) return c.json({ error: "invalid_factor" }, 401);
     const ok = await verify.check(id, binding, code, (finish) =>
       withStaff(c, async (tx, s) => {
         if (!(await finish(tx, enrollBinding(s, data))).verified) return false;
