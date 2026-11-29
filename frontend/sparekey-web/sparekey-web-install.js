@@ -1,22 +1,22 @@
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sparekey-sw.js', { scope: '/' }).catch(() => {});
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sparekey-sw.js", { scope: "/" }).catch(() => {});
 }
 
-const installButton = document.getElementById('installSpareKey');
+const installButton = document.getElementById("installSpareKey");
 if (installButton) {
   let prompt;
-  const standalone = window.matchMedia('(display-mode: standalone)');
+  const standalone = window.matchMedia("(display-mode: standalone)");
   installButton.hidden = standalone.matches;
 
-  window.addEventListener('beforeinstallprompt', event => {
+  window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
     prompt = event;
   });
-  window.addEventListener('appinstalled', () => {
+  window.addEventListener("appinstalled", () => {
     installButton.hidden = true;
     prompt = undefined;
   });
-  installButton.addEventListener('click', async () => {
+  installButton.addEventListener("click", async () => {
     if (prompt) {
       const request = prompt;
       prompt = undefined;
@@ -26,6 +26,6 @@ if (installButton) {
         return;
       } catch {}
     }
-    document.getElementById('installHelp').showModal();
+    document.getElementById("installHelp").showModal();
   });
 }

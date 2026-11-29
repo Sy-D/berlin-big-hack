@@ -1,0 +1,342 @@
+#asof {
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* KPI tiles: filled, mono tabular values. Alert fills red, warn tints the value amber. */
+      /* Two labelled groups: the ticket states first, then the brain's quality and cost. */
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+        gap: var(--sp-2);
+      }
+      .tiles-h {
+        grid-column: 1 / -1;
+        padding-top: var(--sp-2);
+      }
+      .tiles-h:not(:first-child) {
+        padding-top: var(--sp-4);
+      }
+      .tile {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: var(--sp-3);
+        min-height: 92px;
+        padding: var(--sp-3) var(--sp-4);
+        border-radius: var(--radius-xl);
+        background: var(--grey-100);
+      }
+      .tile .v {
+        font: 400 var(--fs-figure) / 1 var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .tile .k {
+        display: block;
+        font: 400 var(--fs-meta) / 1.35 var(--font-display);
+        color: var(--grey-600);
+      }
+      @media (max-width: 640px) {
+        .tiles {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .tile {
+          min-height: 80px;
+          padding: 10px 12px;
+        }
+        .tile .v {
+          font-size: var(--fs-h3);
+        }
+      }
+      /* The script writes labels in lower case; show them in sentence case. */
+      .tile .k::first-letter {
+        text-transform: uppercase;
+      }
+      .tile.alert {
+        background: var(--red-soft);
+      }
+      .tile.alert .v,
+      .tile.alert .k {
+        color: var(--red);
+      }
+      .tile.warn .v {
+        color: var(--amber);
+      }
+
+      /* Ticket board: on the white page, so the row hairlines read clearly. */
+      .board {
+        display: grid;
+        gap: var(--sp-3);
+        min-width: 0;
+        padding-top: var(--sp-6);
+      }
+      .board-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--sp-1) var(--sp-4);
+      }
+      #rules,
+      #actMsg {
+        font-variant-numeric: tabular-nums;
+      }
+      #rules::first-letter {
+        text-transform: uppercase;
+      }
+      #actMsg:empty {
+        display: none;
+      }
+
+      /* Filters: one segmented control, the pressed segment in ink. */
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px;
+        justify-self: start;
+        max-width: 100%;
+        padding: 3px;
+        border-radius: var(--radius-lg);
+        background: var(--grey-100);
+      }
+      .filters button {
+        min-height: 30px;
+        padding: 0 10px;
+        border-radius: var(--radius-md);
+        background: transparent;
+        font-size: var(--fs-meta);
+        font-variant-numeric: tabular-nums;
+      }
+      .filters button[aria-pressed="true"] {
+        background: var(--ink);
+        color: var(--white);
+      }
+
+      .tbl {
+        overflow-x: auto;
+        min-width: 0;
+      }
+      #tbl {
+        min-width: 1240px;
+      }
+      #tbl td {
+        padding: 10px 6px;
+      }
+      #tbl th {
+        padding: 8px 6px;
+        white-space: normal;
+      }
+      #tbl th:nth-child(n + 5):nth-child(-n + 7) {
+        text-align: right;
+      }
+      #tbl td:nth-child(10) {
+        text-align: left;
+      }
+      #tbl td:nth-child(2) {
+        min-width: 180px;
+      }
+      #tbl td:nth-child(2) b {
+        font-weight: 500;
+      }
+      #tbl td:nth-child(2) a {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+      #tbl td:nth-child(9) {
+        min-width: 210px;
+      }
+      #tbl td:nth-child(9) > div + div {
+        margin-top: 6px;
+      }
+      #tbl tbody tr {
+        transition: background-color var(--dur) var(--ease-out);
+      }
+      @media (hover: hover) {
+        #tbl tbody tr:hover {
+          background: var(--grey-100);
+        }
+      }
+
+      /* Priority and state: filled chips, one tone each. */
+      .prio,
+      .state {
+        display: inline-flex;
+        align-items: center;
+        min-height: 22px;
+        padding: 0 8px;
+        border-radius: var(--radius-md);
+        background: var(--grey-200);
+        color: var(--ink);
+        font: 400 var(--fs-label) / 1 var(--font-mono);
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+      .prio.P1 {
+        background: var(--ink);
+        color: var(--white);
+      }
+      .prio.P2 {
+        background: var(--amber-soft);
+        color: var(--amber);
+      }
+      .s-stuck {
+        background: var(--red-soft);
+        color: var(--red);
+      }
+      .s-needs_human {
+        background: var(--amber-soft);
+        color: var(--amber);
+      }
+      .s-waiting_guest {
+        background: var(--blue-soft);
+        color: var(--blue);
+      }
+      .s-waiting_team {
+        background: var(--violet-soft);
+        color: var(--violet);
+      }
+      .s-active {
+        background: var(--grey-200);
+        color: var(--ink);
+      }
+      .s-resolved {
+        background: var(--green-soft);
+        color: var(--green);
+      }
+
+      /* SLA and budget: a thin track over a mono figure. */
+      .sla {
+        width: 116px;
+        display: grid;
+        gap: 6px;
+      }
+      .sla .track {
+        height: 3px;
+      }
+      .sla .small {
+        font-family: var(--font-mono);
+        font-size: var(--fs-label);
+        font-variant-numeric: tabular-nums;
+      }
+      .sla b {
+        font-weight: 400;
+      }
+      .why {
+        min-width: 160px;
+        max-width: 240px;
+        font-size: var(--fs-meta);
+        color: var(--grey-600);
+      }
+
+      /* Row actions: compact buttons, stacked. */
+      #tbl td.act {
+        min-width: 120px;
+      }
+      .act button {
+        display: flex;
+        justify-content: flex-start;
+        width: 100%;
+        min-height: 32px;
+        padding: 4px 8px;
+        white-space: normal;
+        text-align: left;
+        margin-bottom: 4px;
+        border-radius: var(--radius-md);
+        font-size: var(--fs-label);
+      }
+      button.mini {
+        min-height: 28px;
+        padding: 0 6px;
+        margin-left: 4px;
+        border-radius: var(--radius-md);
+        font-size: var(--fs-label);
+        vertical-align: middle;
+      }
+      .gone {
+        text-decoration: line-through;
+        opacity: 0.6;
+      }
+
+      /* Side panels under the board. */
+      .side {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: var(--sp-4);
+        align-items: start;
+        padding-top: var(--sp-6);
+      }
+      .side .card {
+        display: grid;
+        gap: var(--sp-3);
+      }
+      .side .card h2 {
+        margin: 0;
+      }
+      .team {
+        display: grid;
+        grid-template-columns: 1fr repeat(3, 48px);
+        column-gap: 8px;
+        font-size: var(--fs-body);
+      }
+      .team > * {
+        padding: 6px 0;
+      }
+      .team > :nth-child(n + 5) {
+        border-top: 1px solid var(--grey-200);
+      }
+      .team > b {
+        padding-top: 0;
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1.3 var(--font-mono);
+        text-transform: uppercase;
+      }
+      .team > :not(:nth-child(4n + 1)) {
+        text-align: right;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+      #evalBox {
+        display: grid;
+        gap: 6px;
+        font-variant-numeric: tabular-nums;
+      }
+      #evalBox b {
+        font-weight: 500;
+      }
+      .badtag {
+        background: var(--red-soft);
+        color: var(--red);
+      }
+      .qbtns {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .qbtns button {
+        min-height: 32px;
+        padding: 0 10px;
+        font-size: var(--fs-meta);
+      }
+      #qMsg:empty {
+        display: none;
+      }
+      dl.rules {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 0 12px;
+        margin: 0;
+        font-size: var(--fs-meta);
+      }
+      dl.rules dt,
+      dl.rules dd {
+        padding: 8px 0;
+        border-top: 1px solid var(--grey-200);
+      }
+      dl.rules dt {
+        color: var(--grey-600);
+        font: 400 var(--fs-label) / 1.6 var(--font-mono);
+        text-transform: uppercase;
+      }
+      dl.rules dd {
+        margin: 0;
+      }
+    

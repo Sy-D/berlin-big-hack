@@ -1,93 +1,229 @@
 const $ = (id) => document.getElementById(id);
-const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let snapshot = { issues: [], routes: [], updates: [], jobs: [] }, filter = 'all', activeIssue = null, editedRole = null, updateIssueId = null, toastTimer;
-let activeView = 'overview', searchFrame;
-const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle:'medium', timeStyle:'short' });
-const roles = ['Heating & HVAC','Plumbing','Electrical','Field operations'];
-function toast(message) { $('toast').textContent = message; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 4500); }
-async function api(path, body) { const res = await fetch('/api/sparekey' + path, { method: body === undefined ? 'GET' : 'POST', headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }); if (res.status === 401) window.location.replace('/sparekey-staff.html'); const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Could not update SpareKey.'); return data; }
-function roleFor(value) { const text = value.toLowerCase(); if (/heat|radiator|boiler|air.?con|hvac|heizung/.test(text)) return roles[0]; if (/leak|water|tap|sink|toilet|pipe|drain|plumb/.test(text)) return roles[1]; if (/light|power|socket|electric|wiring|lamp/.test(text)) return roles[2]; if (/key|lock|door|clean|handover|access/.test(text)) return roles[3]; return 'Review needed'; }
-function tone(issue) { return issue.state === 'done' ? 'done' : issue.followupDue || issue.urgency === 'urgent' ? 'urgent' : issue.state === 'progress' ? 'progress' : 'waiting'; }
-function status(issue) { return issue.state === 'done' ? 'Confirmed done' : issue.followupDue ? 'Follow-up due' : issue.urgency === 'urgent' ? 'Urgent' : issue.state === 'progress' ? 'In progress' : 'Awaiting action'; }
-function due(issue) { return issue.nextFollowupAt ? dateTime.format(issue.nextFollowupAt) : 'No follow-up'; }
-function localInput(value) { if (!value) return ''; const date = new Date(value), pad = (n) => String(n).padStart(2,'0'); return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`; }
-function tag(issue) { return `<span class="status ${tone(issue)}">${status(issue)}</span>`; }
-function service(issue) { return `<div class="service"><div class="service-icon">✳</div><div><div class="service-title">${esc(issue.problem)}</div><div class="service-meta">${esc(issue.propertyCode)} · ${esc(issue.role || 'Office review')} · ${issue.workerHandle ? '@' + esc(issue.workerHandle) : 'Worker needed'}</div></div><div class="service-right">${tag(issue)}<div class="service-meta">${esc(due(issue))}</div></div></div>`; }
+const esc = (value) =>
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+  );
+let snapshot = { issues: [], routes: [], updates: [], jobs: [] },
+  filter = "all",
+  activeIssue = null,
+  editedRole = null,
+  updateIssueId = null,
+  toastTimer;
+let activeView = "overview",
+  searchFrame;
+const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const roles = ["Heating & HVAC", "Plumbing", "Electrical", "Field operations"];
+function toast(message) {
+  $("toast").textContent = message;
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($("toast").hidden = true), 4500);
+}
+async function api(path, body) {
+  const res = await fetch("/api/sparekey" + path, {
+    method: body === undefined ? "GET" : "POST",
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (res.status === 401) window.location.replace("/sparekey-staff.html");
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Could not update SpareKey.");
+  return data;
+}
+function roleFor(value) {
+  const text = value.toLowerCase();
+  if (/heat|radiator|boiler|air.?con|hvac|heizung/.test(text)) return roles[0];
+  if (/leak|water|tap|sink|toilet|pipe|drain|plumb/.test(text)) return roles[1];
+  if (/light|power|socket|electric|wiring|lamp/.test(text)) return roles[2];
+  if (/key|lock|door|clean|handover|access/.test(text)) return roles[3];
+  return "Review needed";
+}
+function tone(issue) {
+  return issue.state === "done"
+    ? "done"
+    : issue.followupDue || issue.urgency === "urgent"
+      ? "urgent"
+      : issue.state === "progress"
+        ? "progress"
+        : "waiting";
+}
+function status(issue) {
+  return issue.state === "done"
+    ? "Confirmed done"
+    : issue.followupDue
+      ? "Follow-up due"
+      : issue.urgency === "urgent"
+        ? "Urgent"
+        : issue.state === "progress"
+          ? "In progress"
+          : "Awaiting action";
+}
+function due(issue) {
+  return issue.nextFollowupAt ? dateTime.format(issue.nextFollowupAt) : "No follow-up";
+}
+function localInput(value) {
+  if (!value) return "";
+  const date = new Date(value),
+    pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+function tag(issue) {
+  return `<span class="status ${tone(issue)}">${status(issue)}</span>`;
+}
+function service(issue) {
+  return `<div class="service"><div class="service-icon">✳</div><div><div class="service-title">${esc(issue.problem)}</div><div class="service-meta">${esc(issue.propertyCode)} · ${esc(issue.role || "Office review")} · ${issue.workerHandle ? "@" + esc(issue.workerHandle) : "Worker needed"}</div></div><div class="service-right">${tag(issue)}<div class="service-meta">${esc(due(issue))}</div></div></div>`;
+}
 function groupProperties(issues) {
   const latest = new Map();
-  for (const issue of issues) if (!latest.has(issue.propertyCode)) latest.set(issue.propertyCode, issue);
+  for (const issue of issues)
+    if (!latest.has(issue.propertyCode)) latest.set(issue.propertyCode, issue);
   return [...latest.values()];
 }
 function render() {
   if (!snapshot.user) return;
   const issues = snapshot.issues;
-  $('navCount').textContent = issues.reduce((count, issue) => count + Number(issue.state !== 'done'), 0);
-  if (activeView === 'overview') renderOverview(issues);
-  if (activeView === 'calls') renderCalls(issues);
-  if (activeView === 'properties') renderProperties(issues);
-  if (activeView === 'requests') renderRequests(issues);
-  if (activeView === 'schedule') window.SpareKeyCalendar?.renderIssues(issues);
-  if (activeView === 'workers') renderRoutes();
+  $("navCount").textContent = issues.reduce(
+    (count, issue) => count + Number(issue.state !== "done"),
+    0,
+  );
+  if (activeView === "overview") renderOverview(issues);
+  if (activeView === "calls") renderCalls(issues);
+  if (activeView === "properties") renderProperties(issues);
+  if (activeView === "requests") renderRequests(issues);
+  if (activeView === "schedule") window.SpareKeyCalendar?.renderIssues(issues);
+  if (activeView === "workers") renderRoutes();
 }
 function renderOverview(issues) {
-  const open = issues.filter(issue => issue.state !== 'done');
-  const urgent = open.filter(issue => tone(issue) === 'urgent');
-  const moving = open.filter(issue => issue.state === 'progress').length;
-  $('metricOpen').textContent = open.length; $('metricUrgent').textContent = urgent.length; $('metricFollow').textContent = open.filter((i) => i.followupDue).length;
-  $('heroProgress').textContent = moving + ' / ' + open.length;
-  $('heroMeter').max = open.length || 1;
-  $('heroMeter').value = moving;
-  $('liveOpsNote').textContent = `Shared service records for @${snapshot.user.handle} · updates every 10 seconds`;
-  $('liveOps').innerHTML = issues.slice(0,5).map(service).join('') || '<div class="empty">No service records yet. Public reports will appear here.</div>';
+  const open = issues.filter((issue) => issue.state !== "done");
+  const urgent = open.filter((issue) => tone(issue) === "urgent");
+  const moving = open.filter((issue) => issue.state === "progress").length;
+  $("metricOpen").textContent = open.length;
+  $("metricUrgent").textContent = urgent.length;
+  $("metricFollow").textContent = open.filter((i) => i.followupDue).length;
+  $("heroProgress").textContent = moving + " / " + open.length;
+  $("heroMeter").max = open.length || 1;
+  $("heroMeter").value = moving;
+  $("liveOpsNote").textContent =
+    `Shared service records for @${snapshot.user.handle} · updates every 10 seconds`;
+  $("liveOps").innerHTML =
+    issues.slice(0, 5).map(service).join("") ||
+    '<div class="empty">No service records yet. Public reports will appear here.</div>';
   const groups = groupProperties(issues);
-  $('metricProperties').textContent = groups.length;
-  $('propertyPulse').innerHTML = groups.slice(0,3).map((i) => `<div class="service"><div class="service-icon">⌂</div><div><div class="service-title">${esc(i.propertyCode)}</div><div class="service-meta">${esc(i.problem)}</div></div>${tag(i)}</div>`).join('') || '<div class="empty">No properties with open records.</div>';
-  $('activityFeed').innerHTML = snapshot.updates.slice(0,5).map((u) => `<div class="activity-item"><div class="timeline-mark">✳</div><div><strong>${esc(u.kind.replaceAll('_',' '))}</strong><p>${esc(u.body)}</p><time>${new Date(u.createdAt).toLocaleString()}</time></div></div>`).join('') || '<div class="empty">Activity appears when cases move.</div>';
+  $("metricProperties").textContent = groups.length;
+  $("propertyPulse").innerHTML =
+    groups
+      .slice(0, 3)
+      .map(
+        (i) =>
+          `<div class="service"><div class="service-icon">⌂</div><div><div class="service-title">${esc(i.propertyCode)}</div><div class="service-meta">${esc(i.problem)}</div></div>${tag(i)}</div>`,
+      )
+      .join("") || '<div class="empty">No properties with open records.</div>';
+  $("activityFeed").innerHTML =
+    snapshot.updates
+      .slice(0, 5)
+      .map(
+        (u) =>
+          `<div class="activity-item"><div class="timeline-mark">✳</div><div><strong>${esc(u.kind.replaceAll("_", " "))}</strong><p>${esc(u.body)}</p><time>${new Date(u.createdAt).toLocaleString()}</time></div></div>`,
+      )
+      .join("") || '<div class="empty">Activity appears when cases move.</div>';
 }
 function renderCalls(issues) {
   const byId = new Map(issues.map((issue) => [issue.id, issue]));
   const reasons = {
-    no_worker_route: 'Worker route missing', not_opted_in: 'Calls disabled by worker', offline: 'Worker offline',
-    no_answer: 'No answer', no_feedback: 'No response after answering', push_failed: 'Device did not accept the alert',
-    worker_declined: 'Worker unavailable', system_error: 'Temporary service error'
+    no_worker_route: "Worker route missing",
+    not_opted_in: "Calls disabled by worker",
+    offline: "Worker offline",
+    no_answer: "No answer",
+    no_feedback: "No response after answering",
+    push_failed: "Device did not accept the alert",
+    worker_declined: "Worker unavailable",
+    system_error: "Temporary service error",
   };
-  $('automationRows').innerHTML = (snapshot.jobs || []).filter(job => job.state !== 'done').map(job => {
-    const issue = byId.get(job.issue_id);
-    if (!issue || issue.state === 'done') return '';
-    const attempts = Number(job.attempts);
-    const blocked = !issue.workerHandle || job.last_result === 'not_opted_in';
-    const awaiting = ['waiting','running'].includes(job.state);
-    const jobTone = blocked || attempts >= 3 ? 'urgent' : awaiting ? 'progress' : 'waiting';
-    const title = job.kind === 'followup' ? 'Follow-up' : 'Assignment';
-    const date = dateTime.format(Number(job.run_at));
-    const next = job.state === 'needs_attention' ? 'Waiting for scheduler' : awaiting ? 'Waiting for worker' : 'Next call '+date;
-    const label = blocked ? 'Needs route' : awaiting ? 'Calling' : attempts > 0 ? 'Retry scheduled' : 'Scheduled';
-    const detail = reasons[job.last_result] || (attempts ? attempts + ' previous attempts' : '');
-    return `<div class="queue-row"><div class="queue-case"><strong>${esc(issue.propertyCode)} · ${title}</strong><span class="service-meta">${esc(issue.problem)} · ${issue.workerHandle ? '@'+esc(issue.workerHandle) : 'Worker needed'}</span></div><div class="queue-next">${esc(next)}${detail ? '<br>'+esc(detail) : ''}</div><div class="queue-actions"><span class="status ${jobTone}">${label}</span><button class="mini-btn" data-open-issue="${esc(issue.id)}">Open case</button></div></div>`;
-  }).join('') || '<div class="empty">No active worker calls or follow-ups.</div>';
+  $("automationRows").innerHTML =
+    (snapshot.jobs || [])
+      .filter((job) => job.state !== "done")
+      .map((job) => {
+        const issue = byId.get(job.issue_id);
+        if (!issue || issue.state === "done") return "";
+        const attempts = Number(job.attempts);
+        const blocked = !issue.workerHandle || job.last_result === "not_opted_in";
+        const awaiting = ["waiting", "running"].includes(job.state);
+        const jobTone = blocked || attempts >= 3 ? "urgent" : awaiting ? "progress" : "waiting";
+        const title = job.kind === "followup" ? "Follow-up" : "Assignment";
+        const date = dateTime.format(Number(job.run_at));
+        const next =
+          job.state === "needs_attention"
+            ? "Waiting for scheduler"
+            : awaiting
+              ? "Waiting for worker"
+              : "Next call " + date;
+        const label = blocked
+          ? "Needs route"
+          : awaiting
+            ? "Calling"
+            : attempts > 0
+              ? "Retry scheduled"
+              : "Scheduled";
+        const detail =
+          reasons[job.last_result] || (attempts ? attempts + " previous attempts" : "");
+        return `<div class="queue-row"><div class="queue-case"><strong>${esc(issue.propertyCode)} · ${title}</strong><span class="service-meta">${esc(issue.problem)} · ${issue.workerHandle ? "@" + esc(issue.workerHandle) : "Worker needed"}</span></div><div class="queue-next">${esc(next)}${detail ? "<br>" + esc(detail) : ""}</div><div class="queue-actions"><span class="status ${jobTone}">${label}</span><button class="mini-btn" data-open-issue="${esc(issue.id)}">Open case</button></div></div>`;
+      })
+      .join("") || '<div class="empty">No active worker calls or follow-ups.</div>';
 }
 function renderProperties(issues) {
-  const byId = new Map(issues.map(issue => [issue.id, issue]));
-  const propertySearch = $('propertySearch').value.trim().toLowerCase();
+  const byId = new Map(issues.map((issue) => [issue.id, issue]));
+  const propertySearch = $("propertySearch").value.trim().toLowerCase();
   const notes = new Map();
   for (const update of snapshot.updates) {
     const property = byId.get(update.issueId)?.propertyCode;
-    if (property && !notes.has(property) && ['worker_feedback','guest_feedback','guest_message'].includes(update.kind)) notes.set(property, update.body);
+    if (
+      property &&
+      !notes.has(property) &&
+      ["worker_feedback", "guest_feedback", "guest_message"].includes(update.kind)
+    )
+      notes.set(property, update.body);
   }
-  $('propertyGrid').innerHTML = groupProperties(issues).filter((i) => i.propertyCode.toLowerCase().includes(propertySearch)).map((i) => `<div class="property-card"><div class="property-graphic">⌂</div><strong>${esc(i.propertyCode)}</strong><small>${esc(i.problem)}</small>${notes.has(i.propertyCode) ? `<p class="property-note">${esc(notes.get(i.propertyCode))}</p>` : ""}${tag(i)}</div>`).join('') || '<div class="empty">No matching property.</div>';
+  $("propertyGrid").innerHTML =
+    groupProperties(issues)
+      .filter((i) => i.propertyCode.toLowerCase().includes(propertySearch))
+      .map(
+        (i) =>
+          `<div class="property-card"><div class="property-graphic">⌂</div><strong>${esc(i.propertyCode)}</strong><small>${esc(i.problem)}</small>${notes.has(i.propertyCode) ? `<p class="property-note">${esc(notes.get(i.propertyCode))}</p>` : ""}${tag(i)}</div>`,
+      )
+      .join("") || '<div class="empty">No matching property.</div>';
 }
 function renderRequests(issues) {
-  const search = $('requestSearch').value.trim().toLowerCase();
-  const visible = issues.filter((i) => (filter === 'all' || tone(i) === filter || i.state === filter) && `${i.propertyCode} ${i.problem} ${i.guestName} ${i.role} ${i.workerHandle}`.toLowerCase().includes(search));
-  $('requestRows').innerHTML = visible.map((i) => `<tr><td><strong>${esc(i.problem)}</strong><small>${esc(i.guestName)}</small></td><td><strong>${esc(i.propertyCode)}</strong></td><td><strong>${esc(i.role || 'Review needed')}</strong><small>${i.workerHandle ? '@' + esc(i.workerHandle) : 'Unassigned'}</small></td><td>${tag(i)}</td><td><button class="mini-btn" data-update="${esc(i.id)}">Update guest</button> <button class="mini-btn" data-follow="${esc(i.id)}">Follow-up</button>${i.hasImage ? ` <a class="mini-btn" href="/api/sparekey/issues/${esc(i.id)}/image" target="_blank" rel="noopener">Photo</a>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">No matching records.</td></tr>';
+  const search = $("requestSearch").value.trim().toLowerCase();
+  const visible = issues.filter(
+    (i) =>
+      (filter === "all" || tone(i) === filter || i.state === filter) &&
+      `${i.propertyCode} ${i.problem} ${i.guestName} ${i.role} ${i.workerHandle}`
+        .toLowerCase()
+        .includes(search),
+  );
+  $("requestRows").innerHTML =
+    visible
+      .map(
+        (i) =>
+          `<tr><td><strong>${esc(i.problem)}</strong><small>${esc(i.guestName)}</small></td><td><strong>${esc(i.propertyCode)}</strong></td><td><strong>${esc(i.role || "Review needed")}</strong><small>${i.workerHandle ? "@" + esc(i.workerHandle) : "Unassigned"}</small></td><td>${tag(i)}</td><td><button class="mini-btn" data-update="${esc(i.id)}">Update guest</button> <button class="mini-btn" data-follow="${esc(i.id)}">Follow-up</button>${i.hasImage ? ` <a class="mini-btn" href="/api/sparekey/issues/${esc(i.id)}/image" target="_blank" rel="noopener">Photo</a>` : ""}</td></tr>`,
+      )
+      .join("") || '<tr><td colspan="5" class="empty">No matching records.</td></tr>';
 }
 function renderRoutes() {
-  $('workerGrid').innerHTML = roles.map((role) => { const route = snapshot.routes.find((r) => r.role === role); return `<div class="worker"><div class="avatar">✳</div><div><strong>${esc(role)}</strong><small>${route ? '@' + esc(route.handle) + (route.backupHandle ? ' · backup @' + esc(route.backupHandle) : ' · no backup') : 'No username assigned'}</small></div><button class="mini-btn" data-route="${esc(role)}">Edit routing</button></div>`; }).join('');
+  $("workerGrid").innerHTML = roles
+    .map((role) => {
+      const route = snapshot.routes.find((r) => r.role === role);
+      return `<div class="worker"><div class="avatar">✳</div><div><strong>${esc(role)}</strong><small>${route ? "@" + esc(route.handle) + (route.backupHandle ? " · backup @" + esc(route.backupHandle) : " · no backup") : "No username assigned"}</small></div><button class="mini-btn" data-route="${esc(role)}">Edit routing</button></div>`;
+    })
+    .join("");
 }
-let refreshSequence = 0, renderedSnapshot = '', polling = false;
+let refreshSequence = 0,
+  renderedSnapshot = "",
+  polling = false;
 async function refresh() {
   const sequence = ++refreshSequence;
-  const data = await api('/snapshot');
+  const data = await api("/snapshot");
   if (sequence !== refreshSequence) return;
   const serialized = JSON.stringify(data);
   if (renderedSnapshot !== serialized) {
@@ -97,29 +233,60 @@ async function refresh() {
   }
 }
 const views = {
-  overview: ['Overview', 'Property operations', 'Guest cases, worker calls, and upcoming visits.'],
-  properties: ['Properties', 'Properties', 'Find the latest case and notes for each property.'],
-  requests: ['Requests', 'Guest issues', 'Review cases, update guests, and schedule follow-ups.'],
-  calls: ['Calls', 'Username calls', 'Track dispatch, retries, and scheduled callbacks.'],
-  workers: ['Workers', 'Worker roles', 'Invite workers and assign primary and backup usernames.'],
-  schedule: ['Calendar', 'Operations calendar', 'See planned visits and follow-ups across all properties.'],
-  stress: ['Stress lab', 'Stress lab', 'Saved stress tests of the case brain: did the agent solve the problem, and at what cost.']
+  overview: ["Overview", "Property operations", "Guest cases, worker calls, and upcoming visits."],
+  properties: ["Properties", "Properties", "Find the latest case and notes for each property."],
+  requests: ["Requests", "Guest issues", "Review cases, update guests, and schedule follow-ups."],
+  calls: ["Calls", "Username calls", "Track dispatch, retries, and scheduled callbacks."],
+  workers: ["Workers", "Worker roles", "Invite workers and assign primary and backup usernames."],
+  schedule: [
+    "Calendar",
+    "Operations calendar",
+    "See planned visits and follow-ups across all properties.",
+  ],
+  stress: [
+    "Stress lab",
+    "Stress lab",
+    "Saved stress tests of the case brain: did the agent solve the problem, and at what cost.",
+  ],
 };
 // ---------------- Stress lab: saved stress tests of the case brain (stress/index.json, office account only) ----------------
 let stressTests = null;
-const eur = (x) => '€' + Number(x || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
-const stressDots = (n) => `<span class="st-dots" role="img" aria-label="judge ${n} of 5">${[1,2,3,4,5].map((i) => `<i class="${i <= Math.round(n) ? 'on' : ''}"></i>`).join('')}</span>`;
-const stressTime = (x) => x == null ? '' : x < 0.1 ? 'instant' : `${x.toFixed(1)} s per reply`;
-const stressWeek = { data: 'normal week', busy: 'busy week', overloaded: 'overloaded week' };
+const eur = (x) => "€" + Number(x || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
+const stressDots = (n) =>
+  `<span class="st-dots" role="img" aria-label="judge ${n} of 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= Math.round(n) ? "on" : ""}"></i>`).join("")}</span>`;
+const stressTime = (x) => (x == null ? "" : x < 0.1 ? "instant" : `${x.toFixed(1)} s per reply`);
+const stressWeek = { data: "normal week", busy: "busy week", overloaded: "overloaded week" };
 function stressCard(t) {
   const names = Object.entries(t.titles || {});
-  const title = names.length ? names.slice(0, 2).map(([, v]) => esc(v)).join(' · ') : esc(t.scenarios.join(', '));
-  const more = names.length > 2 ? `<small>and ${names.length - 2} more scenario${names.length - 2 === 1 ? '' : 's'}</small>` : '';
-  const rows = (t.per_technique || []).map((x) => `<div class="st-row"><span class="t">${esc(x.label)}</span>${x.judge == null ? '<span></span>' : stressDots(x.judge)}<span class="st-time">${x.uses_model ? stressTime(x.per_reply_s) : 'no AI'}</span></div>`).join('');
-  const solved = t.after_visit && t.with_repair ? `<span class="status ${t.solved === t.with_repair ? 'done' : t.solved ? 'waiting' : 'urgent'}">${t.solved} of ${t.with_repair} repairs solved</span>` : '';
+  const title = names.length
+    ? names
+        .slice(0, 2)
+        .map(([, v]) => esc(v))
+        .join(" · ")
+    : esc(t.scenarios.join(", "));
+  const more =
+    names.length > 2
+      ? `<small>and ${names.length - 2} more scenario${names.length - 2 === 1 ? "" : "s"}</small>`
+      : "";
+  const rows = (t.per_technique || [])
+    .map(
+      (x) =>
+        `<div class="st-row"><span class="t">${esc(x.label)}</span>${x.judge == null ? "<span></span>" : stressDots(x.judge)}<span class="st-time">${x.uses_model ? stressTime(x.per_reply_s) : "no AI"}</span></div>`,
+    )
+    .join("");
+  const solved =
+    t.after_visit && t.with_repair
+      ? `<span class="status ${t.solved === t.with_repair ? "done" : t.solved ? "waiting" : "urgent"}">${t.solved} of ${t.with_repair} repairs solved</span>`
+      : "";
   const d = t.day_budget;
-  const budget = d ? `<span class="status ${d.over.length ? 'urgent' : 'done'}">${d.over.length ? 'Over' : 'Within'} the ${eur(d.budget_eur)} daily budget</span>` : '';
-  const day = new Date(t.started).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const budget = d
+    ? `<span class="status ${d.over.length ? "urgent" : "done"}">${d.over.length ? "Over" : "Within"} the ${eur(d.budget_eur)} daily budget</span>`
+    : "";
+  const day = new Date(t.started).toLocaleDateString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
   return `<article class="st-card"><div class="st-when">${esc(day)} · ${esc(stressWeek[t.workload] || t.workload)}</div>
     <h3 class="st-title">${title}${more}</h3>
     <div class="st-rows">${rows}</div>
@@ -127,147 +294,296 @@ function stressCard(t) {
 }
 function stressHero(list) {
   const rep = list.filter((t) => t.after_visit && t.with_repair);
-  const solved = rep.reduce((a, t) => a + t.solved, 0), repairs = rep.reduce((a, t) => a + t.with_repair, 0);
-  const fast = list.flatMap((t) => (t.per_technique || []).filter((x) => x.uses_model && x.per_reply_s != null)).sort((a, b) => a.per_reply_s - b.per_reply_s)[0];
+  const solved = rep.reduce((a, t) => a + t.solved, 0),
+    repairs = rep.reduce((a, t) => a + t.with_repair, 0);
+  const fast = list
+    .flatMap((t) => (t.per_technique || []).filter((x) => x.uses_model && x.per_reply_s != null))
+    .sort((a, b) => a.per_reply_s - b.per_reply_s)[0];
   const runs = list.reduce((a, t) => a + t.runs, 0);
   const kpi = (v, l) => `<div class="st-kpi"><b>${v}</b><span>${l}</span></div>`;
-  return kpi(list.length, `saved tests, ${runs} conversations in all`) +
-    (repairs ? kpi(`${solved} of ${repairs}`, 'repairs solved and confirmed by the guest') : '') +
-    (fast ? kpi(`${fast.per_reply_s.toFixed(1)} s`, `fastest reply (${esc(fast.label)})`) : '');
+  return (
+    kpi(list.length, `saved tests, ${runs} conversations in all`) +
+    (repairs ? kpi(`${solved} of ${repairs}`, "repairs solved and confirmed by the guest") : "") +
+    (fast ? kpi(`${fast.per_reply_s.toFixed(1)} s`, `fastest reply (${esc(fast.label)})`) : "")
+  );
 }
 async function renderStress() {
   if (!stressTests) {
     try {
-      const res = await fetch('/stress/index.json', { credentials: 'same-origin' });
-      if (!res.ok) throw new Error(res.status === 403 ? 'The saved tests are for the office account.' : 'Could not load the saved tests.');
+      const res = await fetch("/stress/index.json", { credentials: "same-origin" });
+      if (!res.ok)
+        throw new Error(
+          res.status === 403
+            ? "The saved tests are for the office account."
+            : "Could not load the saved tests.",
+        );
       stressTests = (await res.json()).batches;
     } catch (error) {
-      $('stressCards').innerHTML = `<div class="empty">${esc(error.message)}</div>`;
+      $("stressCards").innerHTML = `<div class="empty">${esc(error.message)}</div>`;
       return;
     }
   }
-  $('stressHero').innerHTML = stressTests.length ? stressHero(stressTests) : '';
-  $('stressCards').innerHTML = stressTests.length ? stressTests.map(stressCard).join('') : '<div class="empty">No saved tests yet.</div>';
+  $("stressHero").innerHTML = stressTests.length ? stressHero(stressTests) : "";
+  $("stressCards").innerHTML = stressTests.length
+    ? stressTests.map(stressCard).join("")
+    : '<div class="empty">No saved tests yet.</div>';
 }
 function openStress(id) {
   const t = (stressTests || []).find((x) => x.id === id);
   if (!t) return;
   const url = `/stress/${encodeURIComponent(id)}.html`;
-  $('stressTitle').textContent = Object.values(t.titles || {}).slice(0, 2).join(' · ') || t.scenarios.join(', ');
-  $('stressSub').textContent = `Saved ${dateTime.format(new Date(t.started))}. Click a result to see the conversation and every step the agent took.`;
-  $('stressOpen').href = url;
-  $('stressFrame').src = url;
-  $('stressViewer').hidden = false;
-  $('stressViewer').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $("stressTitle").textContent =
+    Object.values(t.titles || {})
+      .slice(0, 2)
+      .join(" · ") || t.scenarios.join(", ");
+  $("stressSub").textContent =
+    `Saved ${dateTime.format(new Date(t.started))}. Click a result to see the conversation and every step the agent took.`;
+  $("stressOpen").href = url;
+  $("stressFrame").src = url;
+  $("stressViewer").hidden = false;
+  $("stressViewer").scrollIntoView({ behavior: "smooth", block: "start" });
 }
-document.addEventListener('click', (event) => {
-  const open = event.target.closest('[data-stress]');
+document.addEventListener("click", (event) => {
+  const open = event.target.closest("[data-stress]");
   if (open) openStress(open.dataset.stress);
-  if (event.target.closest('#stressClose')) { $('stressViewer').hidden = true; $('stressFrame').src = 'about:blank'; }
+  if (event.target.closest("#stressClose")) {
+    $("stressViewer").hidden = true;
+    $("stressFrame").src = "about:blank";
+  }
 });
 function openView(name) {
   if (!views[name]) return;
   activeView = name;
-  document.querySelectorAll('.section-view').forEach(view => view.classList.toggle('active', view.id === 'view-' + name));
-  document.querySelectorAll('.nav button').forEach(button => {
+  document
+    .querySelectorAll(".section-view")
+    .forEach((view) => view.classList.toggle("active", view.id === "view-" + name));
+  document.querySelectorAll(".nav button").forEach((button) => {
     const current = button.dataset.view === name;
-    button.classList.toggle('active', current);
-    if (current) button.setAttribute('aria-current', 'page');
-    else button.removeAttribute('aria-current');
+    button.classList.toggle("active", current);
+    if (current) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
   });
   const [label, title, subtitle] = views[name];
-  $('crumbName').textContent = label;
-  $('pageTitle').textContent = title;
-  $('pageSubtitle').textContent = subtitle;
+  $("crumbName").textContent = label;
+  $("pageTitle").textContent = title;
+  $("pageSubtitle").textContent = subtitle;
   render();
-  if (name === 'stress') renderStress();
+  if (name === "stress") renderStress();
   window.scrollTo(0, 0);
 }
-document.querySelectorAll('.nav button').forEach((b) => b.onclick = () => openView(b.dataset.view)); document.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => openView(b.dataset.go));
-document.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => $(b.dataset.close).close());
-$('newRequest').onclick = () => $('requestDialog').showModal();
-$('issueTitle').oninput = () => { const role = roleFor($('issueTitle').value); $('issueRole').value = role; $('routeHint').textContent = role === 'Review needed' ? 'Office review required before routing.' : `SpareKey suggests ${role}.`; };
-$('requestForm').onsubmit = async (event) => { event.preventDefault(); const f = new FormData(event.target); try { await api('/issues', { propertyCode:f.get('property'), guestName:f.get('guest'), problem:`${f.get('title')}. ${f.get('notes') || ''}`.trim(), role:f.get('role'), urgency:f.get('priority') === 'Urgent' ? 'urgent':'normal' }); $('requestDialog').close(); event.target.reset(); await refresh(); openView('requests'); toast('Issue saved in the SpareKey CRM.'); } catch (error) { toast(error.message); } };
-document.addEventListener('click', event => {
-  const button = event.target.closest('[data-open-issue],[data-follow],[data-task],[data-update],[data-route]');
+document
+  .querySelectorAll(".nav button")
+  .forEach((b) => (b.onclick = () => openView(b.dataset.view)));
+document.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => openView(b.dataset.go)));
+document
+  .querySelectorAll("[data-close]")
+  .forEach((b) => (b.onclick = () => $(b.dataset.close).close()));
+$("newRequest").onclick = () => $("requestDialog").showModal();
+$("issueTitle").oninput = () => {
+  const role = roleFor($("issueTitle").value);
+  $("issueRole").value = role;
+  $("routeHint").textContent =
+    role === "Review needed"
+      ? "Office review required before routing."
+      : `SpareKey suggests ${role}.`;
+};
+$("requestForm").onsubmit = async (event) => {
+  event.preventDefault();
+  const f = new FormData(event.target);
+  try {
+    await api("/issues", {
+      propertyCode: f.get("property"),
+      guestName: f.get("guest"),
+      problem: `${f.get("title")}. ${f.get("notes") || ""}`.trim(),
+      role: f.get("role"),
+      urgency: f.get("priority") === "Urgent" ? "urgent" : "normal",
+    });
+    $("requestDialog").close();
+    event.target.reset();
+    await refresh();
+    openView("requests");
+    toast("Issue saved in the SpareKey CRM.");
+  } catch (error) {
+    toast(error.message);
+  }
+};
+document.addEventListener("click", (event) => {
+  const button = event.target.closest(
+    "[data-open-issue],[data-follow],[data-task],[data-update],[data-route]",
+  );
   if (!button) return;
   if (button.dataset.route) {
     editedRole = button.dataset.route;
-    const route = snapshot.routes.find(item => item.role === editedRole);
-    $('routeTitle').textContent = editedRole + ' routing';
-    $('primaryWorker').value = route?.handle || '';
-    $('backupWorker').value = route?.backupHandle || '';
-    $('routeDialog').showModal();
+    const route = snapshot.routes.find((item) => item.role === editedRole);
+    $("routeTitle").textContent = editedRole + " routing";
+    $("primaryWorker").value = route?.handle || "";
+    $("backupWorker").value = route?.backupHandle || "";
+    $("routeDialog").showModal();
     return;
   }
-  const id = button.dataset.openIssue || button.dataset.follow || button.dataset.task || button.dataset.update;
-  const issue = snapshot.issues.find(item => item.id === id);
+  const id =
+    button.dataset.openIssue ||
+    button.dataset.follow ||
+    button.dataset.task ||
+    button.dataset.update;
+  const issue = snapshot.issues.find((item) => item.id === id);
   if (!issue) return;
   if (button.dataset.openIssue) {
-    $('requestSearch').value = issue.propertyCode;
-    filter = 'all';
-    document.querySelectorAll('.filter').forEach(item => item.classList.toggle('active', item.dataset.filter === 'all'));
-    openView('requests');
+    $("requestSearch").value = issue.propertyCode;
+    filter = "all";
+    document
+      .querySelectorAll(".filter")
+      .forEach((item) => item.classList.toggle("active", item.dataset.filter === "all"));
+    openView("requests");
     return;
   }
   if (button.dataset.update) {
     updateIssueId = id;
-    $('guestUpdateCase').textContent = issue.propertyCode + ' · ' + issue.problem;
-    $('guestUpdateText').value = '';
-    $('guestUpdateDialog').showModal();
+    $("guestUpdateCase").textContent = issue.propertyCode + " · " + issue.problem;
+    $("guestUpdateText").value = "";
+    $("guestUpdateDialog").showModal();
     return;
   }
   activeIssue = id;
-  const field = button.dataset.follow ? 'follow' : 'task';
-  $(field + 'Issue').textContent = issue.propertyCode + ' · ' + issue.problem;
-  $(field + 'When').value = localInput(field === 'follow' ? issue.nextFollowupAt : issue.taskScheduledAt);
-  $(field + 'Dialog').showModal();
+  const field = button.dataset.follow ? "follow" : "task";
+  $(field + "Issue").textContent = issue.propertyCode + " · " + issue.problem;
+  $(field + "When").value = localInput(
+    field === "follow" ? issue.nextFollowupAt : issue.taskScheduledAt,
+  );
+  $(field + "Dialog").showModal();
 });
-$('routeEditor').onsubmit = async event => {
+$("routeEditor").onsubmit = async (event) => {
   event.preventDefault();
   try {
-    await api('/routes', {role:editedRole, handle:$('primaryWorker').value, backupHandle:$('backupWorker').value});
-    $('routeDialog').close(); await refresh(); toast('Worker routing saved.');
-  } catch (error) { toast(error.message); }
+    await api("/routes", {
+      role: editedRole,
+      handle: $("primaryWorker").value,
+      backupHandle: $("backupWorker").value,
+    });
+    $("routeDialog").close();
+    await refresh();
+    toast("Worker routing saved.");
+  } catch (error) {
+    toast(error.message);
+  }
 };
-$('guestUpdateForm').onsubmit = async event => {
+$("guestUpdateForm").onsubmit = async (event) => {
   event.preventDefault();
-  const body = $('guestUpdateText').value.trim();
+  const body = $("guestUpdateText").value.trim();
   if (!body) return;
   try {
-    await api(`/issues/${updateIssueId}/update`, {body});
-    $('guestUpdateDialog').close(); await refresh(); toast('Guest update saved.');
-  } catch (error) { toast(error.message); }
+    await api(`/issues/${updateIssueId}/update`, { body });
+    $("guestUpdateDialog").close();
+    await refresh();
+    toast("Guest update saved.");
+  } catch (error) {
+    toast(error.message);
+  }
 };
-$('followForm').onsubmit = async (event) => { event.preventDefault(); try { await api(`/issues/${activeIssue}/followup`, { when: new Date($('followWhen').value).toISOString() }); $('followDialog').close(); await refresh(); toast('Follow-up rescheduled.'); } catch (error) { toast(error.message); } };
-$('taskForm').onsubmit = async (event) => { event.preventDefault(); try { await api(`/issues/${activeIssue}/schedule`, { when: new Date($('taskWhen').value).toISOString() }); $('taskDialog').close(); await refresh(); toast('Work task added to the calendar.'); } catch (error) { toast(error.message); } };
-$('filters').onclick = (event) => { const button = event.target.closest('[data-filter]'); if (!button) return; filter = button.dataset.filter; document.querySelectorAll('.filter').forEach((b) => b.classList.toggle('active',b === button)); render(); };
+$("followForm").onsubmit = async (event) => {
+  event.preventDefault();
+  try {
+    await api(`/issues/${activeIssue}/followup`, {
+      when: new Date($("followWhen").value).toISOString(),
+    });
+    $("followDialog").close();
+    await refresh();
+    toast("Follow-up rescheduled.");
+  } catch (error) {
+    toast(error.message);
+  }
+};
+$("taskForm").onsubmit = async (event) => {
+  event.preventDefault();
+  try {
+    await api(`/issues/${activeIssue}/schedule`, {
+      when: new Date($("taskWhen").value).toISOString(),
+    });
+    $("taskDialog").close();
+    await refresh();
+    toast("Work task added to the calendar.");
+  } catch (error) {
+    toast(error.message);
+  }
+};
+$("filters").onclick = (event) => {
+  const button = event.target.closest("[data-filter]");
+  if (!button) return;
+  filter = button.dataset.filter;
+  document.querySelectorAll(".filter").forEach((b) => b.classList.toggle("active", b === button));
+  render();
+};
 function scheduleSearch() {
   cancelAnimationFrame(searchFrame);
   searchFrame = requestAnimationFrame(render);
 }
-$('requestSearch').oninput = scheduleSearch;
-$('propertySearch').oninput = scheduleSearch;
-$('chatForm').onsubmit = (event) => { event.preventDefault(); const input = $('chatInput').value.trim(); if (!input) return; $('chatInput').value = ''; const log = $('chatLog'); const user = document.createElement('div'), reply = document.createElement('div'); user.className = 'message user'; user.textContent = input; reply.className = 'message agent'; reply.textContent = /urgent|today|priorit/i.test(input) ? `${snapshot.issues.filter((i) => tone(i) === 'urgent').length} cases need urgent attention. Check Service requests for details.` : 'I can help you review cases in the CRM. Use Service requests to update a guest or schedule a follow-up.'; log.append(user,reply); log.scrollTop = log.scrollHeight; };
-document.querySelectorAll('[data-prompt]').forEach((b) => b.onclick = () => { $('chatInput').value = b.dataset.prompt; $('chatForm').requestSubmit(); });
-$('imageUpload').onchange = () => toast('Attach case photos from the public SpareKey conversation or the staff app.'); $('removeAttachment').onclick = () => { $('imageUpload').value = ''; };
-$('officeLogout').onclick = async event => {
+$("requestSearch").oninput = scheduleSearch;
+$("propertySearch").oninput = scheduleSearch;
+$("chatForm").onsubmit = (event) => {
+  event.preventDefault();
+  const input = $("chatInput").value.trim();
+  if (!input) return;
+  $("chatInput").value = "";
+  const log = $("chatLog");
+  const user = document.createElement("div"),
+    reply = document.createElement("div");
+  user.className = "message user";
+  user.textContent = input;
+  reply.className = "message agent";
+  reply.textContent = /urgent|today|priorit/i.test(input)
+    ? `${snapshot.issues.filter((i) => tone(i) === "urgent").length} cases need urgent attention. Check Service requests for details.`
+    : "I can help you review cases in the CRM. Use Service requests to update a guest or schedule a follow-up.";
+  log.append(user, reply);
+  log.scrollTop = log.scrollHeight;
+};
+document.querySelectorAll("[data-prompt]").forEach(
+  (b) =>
+    (b.onclick = () => {
+      $("chatInput").value = b.dataset.prompt;
+      $("chatForm").requestSubmit();
+    }),
+);
+$("imageUpload").onchange = () =>
+  toast("Attach case photos from the public SpareKey conversation or the staff app.");
+$("removeAttachment").onclick = () => {
+  $("imageUpload").value = "";
+};
+$("officeLogout").onclick = async (event) => {
   const button = event.currentTarget;
   button.disabled = true;
   try {
-    const response = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
-    if (!response.ok) throw new Error('Sign-out is temporarily unavailable. Please try again.');
-    window.location.replace('/sparekey-staff.html');
-  } catch (error) { toast(error.message); button.disabled = false; }
+    const response = await fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "same-origin",
+    });
+    if (!response.ok) throw new Error("Sign-out is temporarily unavailable. Please try again.");
+    window.location.replace("/sparekey-staff.html");
+  } catch (error) {
+    toast(error.message);
+    button.disabled = false;
+  }
 };
-window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
-$('notifyBtn').onclick = () => toast(`${snapshot.updates.filter((u) => u.kind === 'followup_due').length} follow-up reminders in the CRM.`);
-$('today').textContent = new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
-void refresh().catch(error => toast(error.message));
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) window.location.reload();
+});
+$("notifyBtn").onclick = () =>
+  toast(
+    `${snapshot.updates.filter((u) => u.kind === "followup_due").length} follow-up reminders in the CRM.`,
+  );
+$("today").textContent = new Date().toLocaleDateString(undefined, {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+});
+void refresh().catch((error) => toast(error.message));
 setInterval(async () => {
   if (document.hidden || polling) return;
   polling = true;
-  try { await refresh(); }
-  catch { /* Keep the last successful dashboard visible. */ }
-  finally { polling = false; }
+  try {
+    await refresh();
+  } catch {
+    /* Keep the last successful dashboard visible. */
+  } finally {
+    polling = false;
+  }
 }, 10000);

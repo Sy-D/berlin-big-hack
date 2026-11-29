@@ -73,3 +73,29 @@ test("a map zoomed in by hand finds the nearest city, and a building only when o
   expect(nearestBuilding([13.4013, 52.529], 0.01)).toBe("linienstrasse");
   expect(nearestBuilding([13.3, 52.45], 0.01)).toBeUndefined();
 });
+
+test("a building picked on the city map is entered by zooming in, and any other move drops it", () => {
+  const city = run({ type: "goTo", level: "city" });
+  const picked = explore(city, { type: "pick", buildingId: "graefestrasse" });
+  expect(picked.picked).toBe("graefestrasse");
+  expect(picked.level).toBe("city");
+  expect(picked.buildingId).toBe("linienstrasse");
+
+  const entered = explore(picked, { type: "zoomIn" });
+  expect(entered).toMatchObject({ level: "building", buildingId: "graefestrasse" });
+  expect(entered.picked).toBeUndefined();
+
+  expect(explore(picked, { type: "unpick" }).picked).toBeUndefined();
+  expect(explore(picked, { type: "zoomOut" }).picked).toBeUndefined();
+  expect(
+    explore(picked, { type: "selectBuilding", buildingId: "kastanienallee" }).picked,
+  ).toBeUndefined();
+});
+
+test("only a building in the city on screen can be picked", () => {
+  const city = run({ type: "goTo", level: "city" });
+  expect(explore(city, { type: "pick", buildingId: "neubaugasse" }).picked).toBeUndefined();
+  expect(
+    explore(initialState, { type: "pick", buildingId: "linienstrasse" }).picked,
+  ).toBeUndefined();
+});

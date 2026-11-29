@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { CaretakerRightPanel, type RightPanelTab } from "@/caretaker/tickets-panel";
 import type { ChatThread } from "@/components/chat/chat-panel";
+import { depth, explore, type ExploreEvent, initialState } from "@/explore/levels";
+import { buildingOf } from "@/explore/places";
 import { Chat, type Turn } from "./chat";
 import { ModelPanel } from "./model-panel";
 import type { SceneMark } from "./scene";
@@ -59,10 +61,9 @@ export function LandingSplitPage() {
     subscribeToMotion,
     () => matchMedia(reducedMotionQuery).matches,
   );
+  const [exploreState, dispatchExplore] = useReducer(explore, initialState);
   const [marks, setMarks] = useState<readonly Mark[]>([]);
   const [status, setStatus] = useState<MarkStatus>("broken");
-  const [selectedUnitId, setSelectedUnitId] = useState("4");
-  const [focusUnitId, setFocusUnitId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [turns, setTurns] = useState<readonly Turn[]>([]);
   const [earlier, setEarlier] = useState<readonly Earlier[]>([]);
@@ -71,6 +72,9 @@ export function LandingSplitPage() {
   const nextId = useRef(1);
   const timer = useRef(0);
   const lit = litBy(turns);
+  const selectedUnitId = exploreState.unitId;
+  const focusUnitId = depth(exploreState.level) >= depth("apartment") ? exploreState.unitId : null;
+  const building = buildingOf(exploreState.buildingId);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -86,9 +90,18 @@ export function LandingSplitPage() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  function handleExplore(event: ExploreEvent) {
+    const next = explore(exploreState, event);
+    dispatchExplore(event);
+    if (next.buildingId !== exploreState.buildingId) {
+      clearTimeout(timer.current);
+      setMarks([]);
+      setTurns([]);
+    }
+  }
+
   function focusUnit(unitId: string) {
-    setSelectedUnitId(unitId);
-    setFocusUnitId(unitId);
+    dispatchExplore({ type: "selectUnit", unitId });
   }
 
   function toggle(part: Part) {
@@ -123,7 +136,7 @@ export function LandingSplitPage() {
       const reply = planReply(request);
       setTurns((current) => current.map((turn) => (turn.id === id ? { ...turn, reply } : turn)));
       // Step back to the whole building, so every lit unit is in view.
-      if (reply.tickets.length > 0) setFocusUnitId(null);
+      if (reply.tickets.length > 0) dispatchExplore({ type: "goTo", level: "building" });
     }, THINKING_MS);
   }
 
@@ -188,6 +201,8 @@ export function LandingSplitPage() {
       <main>
         <div className={styles.split}>
           <ModelPanel
+            exploreState={exploreState}
+            onExplore={handleExplore}
             view={{ marks: [...ticketMarks, ...marks], ...lit, focusUnitId, reducedMotion }}
             selectedUnitId={selectedUnitId}
             status={status}
@@ -195,7 +210,7 @@ export function LandingSplitPage() {
             onSelectUnit={focusUnit}
             onToggle={toggle}
             onPick={handlePick}
-            onShowBuilding={() => setFocusUnitId(null)}
+            onShowBuilding={() => dispatchExplore({ type: "goTo", level: "building" })}
           />
           <CaretakerRightPanel
             panel={panel}
@@ -203,11 +218,12 @@ export function LandingSplitPage() {
             focusUnitId={focusUnitId}
             onFocusUnit={(unitId) => {
               if (unitId) focusUnit(unitId);
-              else setFocusUnitId(null);
+              else dispatchExplore({ type: "goTo", level: "building" });
             }}
             onTicketMarksChange={setTicketMarks}
           >
             <Chat
+              buildingName={building.name}
               inputRef={inputRef}
               turns={turns}
               draft={draft}

@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { type RefObject, useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
 import { useReducedMotion, useZoomLock } from "./gestures";
 import { type Part, partName, RISER_UNIT_IDS, UNIT_IDS, unitList } from "./landing";
 import {
@@ -15,8 +15,16 @@ import {
 } from "./levels";
 import { MapLayer } from "./map-layer";
 import { PlaceButton } from "./place-button";
-import { buildingsIn, CITIES } from "./places";
+import {
+  type BuildingId,
+  buildingOf,
+  buildingsIn,
+  CITIES,
+  type DemoBuilding,
+  formatReportTime,
+} from "./places";
 import { BuildingLayer, CloseupLayer } from "./scene-layers";
+import { TicketLine } from "./ticket-line";
 import styles from "./explore.module.css";
 
 const LEVEL_KIND = {
@@ -29,7 +37,7 @@ const LEVEL_KIND = {
 
 const HINT = {
   globe: "Pick a city, or zoom in.",
-  city: "Pick a building, or zoom in on one.",
+  city: "Pick a building for its details, or zoom in on one.",
   building: "Tap an apartment to look inside.",
   apartment: "Tap a fitting for a close-up.",
 } as const satisfies Record<Exclude<Level, "object">, string>;
@@ -79,6 +87,35 @@ export function ExplorePage() {
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
+  }, []);
+
+  // A building picked on the map: its panel in the tray. A pick from the keyboard moves focus to "Enter building";
+  // Escape or Close drops the pick and returns focus to the dot.
+  const enterRef = useRef<HTMLButtonElement | null>(null);
+  const focusEnter = useRef(false);
+  const onPick = (buildingId: BuildingId, viaKeyboard: boolean) => {
+    focusEnter.current = viaKeyboard;
+    dispatch({ type: "pick", buildingId });
+  };
+  const closePanel = () => {
+    const dot = state.picked;
+    if (!dot) return false;
+    dispatch({ type: "unpick" });
+    document.querySelector<HTMLElement>(`[data-place="${dot}"]`)?.focus();
+    return true;
+  };
+  const escape = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === "Escape" && closePanel()) event.preventDefault();
+  });
+  useEffect(() => {
+    if (state.picked && focusEnter.current) enterRef.current?.focus();
+    focusEnter.current = false;
+  }, [state.picked]);
+  useEffect(() => {
+    // Capture phase: the dot's hover card closes on Escape too, and must not swallow the key first.
+    const handleEscape = (event: KeyboardEvent) => escape(event);
+    window.addEventListener("keydown", handleEscape, true);
+    return () => window.removeEventListener("keydown", handleEscape, true);
   }, []);
 
   const pick = (part: Part) => {
@@ -133,6 +170,7 @@ export function ExplorePage() {
           reducedMotion={reducedMotion}
           onSelectCity={(cityId) => dispatch({ type: "selectCity", cityId })}
           onSelectBuilding={(buildingId) => dispatch({ type: "selectBuilding", buildingId })}
+          onPick={onPick}
           onGlobe={() => dispatch({ type: "goTo", level: "globe" })}
           onFailed={() => setMapFailed(true)}
         />
@@ -151,19 +189,28 @@ export function ExplorePage() {
           zoomLock={zoomLock}
         />
 
-        <section className={styles.tray} aria-labelledby="explore-tray-title">
-          <h2 id="explore-tray-title" className={styles.trayTitle}>
-            {name} <span className={styles.trayKind}>{LEVEL_KIND[state.level]}</span>
-          </h2>
-          {state.level === "object" ? null : (
-            <p className={styles.hint}>
-              {sceneFailed && depth(state.level) >= depth("building")
-                ? "The 3D view needs WebGL 2. The list below works without it."
-                : HINT[state.level]}
-            </p>
-          )}
-          <Choices state={state} mapFailed={mapFailed} dispatch={dispatch} />
-        </section>
+        {state.picked ? (
+          <BuildingPanel
+            building={buildingOf(state.picked)}
+            enterRef={enterRef}
+            onEnter={(buildingId) => dispatch({ type: "selectBuilding", buildingId })}
+            onClose={closePanel}
+          />
+        ) : (
+          <section className={styles.tray} aria-labelledby="explore-tray-title">
+            <h2 id="explore-tray-title" className={styles.trayTitle}>
+              {name} <span className={styles.trayKind}>{LEVEL_KIND[state.level]}</span>
+            </h2>
+            {state.level === "object" ? null : (
+              <p className={styles.hint}>
+                {sceneFailed && depth(state.level) >= depth("building")
+                  ? "The 3D view needs WebGL 2. The list below works without it."
+                  : HINT[state.level]}
+              </p>
+            )}
+            <Choices state={state} mapFailed={mapFailed} dispatch={dispatch} />
+          </section>
+        )}
 
         <div className={styles.zoom} role="group" aria-label="Zoom">
           <button
@@ -188,10 +235,61 @@ export function ExplorePage() {
           </button>
         </div>
         <p role="status" className={styles.srOnly}>
-          {name}, {LEVEL_KIND[state.level].toLowerCase()}
+          {state.picked
+            ? `${buildingOf(state.picked).name} selected`
+            : `${name}, ${LEVEL_KIND[state.level].toLowerCase()}`}
         </p>
       </main>
     </div>
+  );
+}
+
+interface BuildingPanelProps {
+  readonly building: DemoBuilding;
+  readonly enterRef: RefObject<HTMLButtonElement | null>;
+  readonly onEnter: (buildingId: BuildingId) => void;
+  readonly onClose: () => void;
+}
+
+/** The tray for a building picked on the city map: what is there, and the way in. */
+function BuildingPanel({ building, enterRef, onEnter, onClose }: BuildingPanelProps) {
+  return (
+    <section
+      className={styles.tray}
+      aria-labelledby="explore-panel-title"
+      data-testid="building-panel"
+    >
+      <div className={styles.panelHead}>
+        <h2 id="explore-panel-title" className={styles.trayTitle}>
+          {building.name} <span className={styles.trayKind}>Building</span>
+        </h2>
+        <button
+          type="button"
+          className={styles.close}
+          aria-label="Close"
+          aria-keyshortcuts="Escape"
+          onClick={onClose}
+        >
+          <span aria-hidden="true">×</span>
+        </button>
+      </div>
+      <p className={styles.hint}>{building.address}</p>
+      <TicketLine tickets={building.tickets} />
+      <p className={styles.hint}>Last report {formatReportTime(building.lastReportAt)}</p>
+      <ul className={styles.units} aria-label={`Units in ${building.name}`}>
+        {UNIT_IDS.map((unitId) => (
+          <li key={unitId}>Unit {unitId}</li>
+        ))}
+      </ul>
+      <button
+        ref={enterRef}
+        type="button"
+        className={styles.enter}
+        onClick={() => onEnter(building.id)}
+      >
+        Enter building
+      </button>
+    </section>
   );
 }
 

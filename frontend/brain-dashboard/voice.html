@@ -5,144 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/static/sparekey-logo.svg" />
     <title>SpareKey · call</title>
-    <style>
-      :root {
-        --bg: #f4f4f1;
-        --card: #fff;
-        --ink: #121212;
-        --mut: #6b6b6b;
-        --line: #e2e2dc;
-        --brand: #ddf299;
-        --red: #c8372d;
-        --green: #16794f;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        font:
-          13px/1.45 Inter,
-          system-ui,
-          sans-serif;
-        background: var(--bg);
-        color: var(--ink);
-      }
-      header {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        padding: 10px 16px;
-        border-bottom: 1px solid var(--line);
-        background: var(--card);
-        flex-wrap: wrap;
-      }
-      header b {
-        margin-right: 8px;
-      }
-      a.nav {
-        color: var(--mut);
-        text-decoration: none;
-        padding: 4px 8px;
-        border-radius: 6px;
-      }
-      a.nav.cur {
-        background: var(--brand);
-        color: var(--ink);
-      }
-      main {
-        max-width: 760px;
-        margin: 16px auto;
-        padding: 0 16px;
-        display: grid;
-        gap: 12px;
-      }
-      .card {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 14px;
-      }
-      .row {
-        display: flex;
-        gap: 8px;
-        align-items: center;
-        flex-wrap: wrap;
-      }
-      select,
-      button {
-        font: inherit;
-        padding: 7px 10px;
-        border-radius: 8px;
-        border: 1px solid var(--line);
-        background: var(--card);
-      }
-      select {
-        flex: 1;
-        min-width: 0;
-      }
-      button.talk {
-        width: 100%;
-        padding: 16px;
-        font-size: 16px;
-        margin-top: 10px;
-        touch-action: none;
-        user-select: none;
-      }
-      button.talk.on {
-        background: var(--green);
-        color: #fff;
-      }
-      button.call {
-        background: var(--green);
-        color: #fff;
-        border-color: var(--green);
-      }
-      button.hang {
-        background: var(--red);
-        color: #fff;
-        border-color: var(--red);
-      }
-      #state {
-        color: var(--mut);
-      }
-      #log {
-        display: grid;
-        gap: 6px;
-        max-height: 55vh;
-        overflow: auto;
-      }
-      .line {
-        padding: 8px 10px;
-        border-radius: 8px;
-        max-width: 85%;
-      }
-      .guest {
-        background: var(--brand);
-        justify-self: end;
-      }
-      .agent {
-        background: var(--bg);
-        border: 1px solid var(--line);
-      }
-      .mut {
-        color: var(--mut);
-      }
-      .chan span {
-        display: inline-block;
-        margin: 2px 6px 2px 0;
-        padding: 2px 6px;
-        border-radius: 6px;
-        border: 1px solid var(--line);
-      }
-      .chan .on {
-        background: var(--brand);
-      }
-    </style>
+    <link rel="stylesheet" href="/static/common.css" />
+    <link rel="stylesheet" href="/static/voice.css" />
   </head>
   <body>
-    <header><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" style="margin-right: 6px; vertical-align: -5px" /><b>SpareKey</b><span id="nav"></span></header>
+    <header class="bar">
+      <a class="brand" href="/"
+        ><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" /><span
+          >SpareKey</span
+        ></a
+      >
+      <nav class="navs" id="nav" aria-label="Pages"></nav>
+    </header>
     <main>
+      <div class="page-head">
+        <h1>Call lab</h1>
+        <p class="lead">Call the guest line from the browser, the way a phone would.</p>
+      </div>
       <div class="card">
         <div class="row">
           <select id="rsv" aria-label="Reservation">
@@ -153,254 +32,29 @@
         <p id="state">
           Idle. The browser calls the guest line like a phone would, over the open media protocol.
         </p>
+        <canvas class="ring" id="voiceRing" width="260" height="260" aria-hidden="true"></canvas>
         <button id="talk" class="talk" hidden>Hold to talk (or hold the space bar)</button>
         <div class="chan mut" id="chan"></div>
       </div>
       <div class="card" id="sparekeyCard" hidden>
-        <b>Guest app (username calls, no phone number)</b>
+        <h2>Guest app (username calls, no phone number)</h2>
         <p class="mut">
-          Invite the selected guest to the SpareKey app, then call them there. The brain only sends the reservation;
-          the SpareKey app knows the username and rings the guest's phone over the internet.
+          Invite the selected guest to the SpareKey app, then call them there. The brain only sends
+          the reservation; the SpareKey app knows the username and rings the guest's phone over the
+          internet.
         </p>
         <div class="row">
           <button id="invite">Invite guest to the app</button>
           <button id="ring" class="call">Call guest in the app</button>
         </div>
         <p id="sparekeyState" class="mut"></p>
-        <p><a id="inviteLink" target="_blank" rel="noopener" hidden></a></p>
+        <p class="invite"><a id="inviteLink" target="_blank" rel="noopener" hidden></a></p>
         <div id="cbs" class="mut"></div>
       </div>
       <div class="card"><div id="log"></div></div>
     </main>
     <script src="/static/common.js"></script>
-    <script>
-      const RATE = 16000;
-      const FRAME = 320; // samples per 20 ms at 16 kHz
-      let ws = null,
-        ctx = null,
-        mic = null,
-        node = null,
-        playAt = 0,
-        sources = [];
-
-      $("nav").innerHTML = nav("/voice");
-
-      function say(role, text) {
-        const div = document.createElement("div");
-        div.className = "line " + role;
-        div.textContent = text;
-        $("log").appendChild(div);
-        $("log").scrollTop = $("log").scrollHeight;
-      }
-
-      function state(text) {
-        $("state").textContent = text;
-      }
-
-      async function loadPage() {
-        const [res, chans] = await Promise.all([
-          fetch("/api/reservations").then((r) => r.json()),
-          fetch("/api/channels").then((r) => r.json()),
-        ]);
-        for (const r of res.reservations) {
-          const o = document.createElement("option");
-          o.value = r.id;
-          o.textContent = `${r.guestFirstName} · ${r.unitName} · ${r.state} (${r.language})`;
-          $("rsv").appendChild(o);
-        }
-        $("sparekeyCard").hidden = !chans.channels.sparekey?.ready;
-        $("chan").innerHTML =
-          `speech: ${esc(chans.speech)} · ` +
-          Object.entries(chans.channels)
-            .map(([n, c]) => `<span class="${c.ready ? "on" : ""}">${esc(n)}</span>`)
-            .join("");
-      }
-
-      // Mic -> 16 kHz Int16 frames. The AudioContext runs at 16 kHz, so the browser resamples the mic.
-      const WORKLET = `
-        class Tap extends AudioWorkletProcessor {
-          constructor() { super(); this.buf = new Int16Array(${FRAME}); this.n = 0; }
-          process(inputs) {
-            const ch = inputs[0][0];
-            if (!ch) return true;
-            for (let i = 0; i < ch.length; i++) {
-              const s = Math.max(-1, Math.min(1, ch[i]));
-              this.buf[this.n++] = s < 0 ? s * 0x8000 : s * 0x7fff;
-              if (this.n === ${FRAME}) { this.port.postMessage(this.buf.slice(0).buffer, []); this.n = 0; }
-            }
-            return true;
-          }
-        }
-        registerProcessor("tap", Tap);`;
-
-      function play(buf) {
-        const pcm = new Int16Array(buf);
-        const audio = ctx.createBuffer(1, pcm.length, RATE);
-        const out = audio.getChannelData(0);
-        for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 0x8000;
-        const src = ctx.createBufferSource();
-        src.buffer = audio;
-        src.connect(ctx.destination);
-        playAt = Math.max(playAt, ctx.currentTime + 0.03);
-        src.start(playAt);
-        playAt += audio.duration;
-        sources.push(src);
-        src.onended = () => (sources = sources.filter((s) => s !== src));
-      }
-
-      function clearPlayback() {
-        for (const s of sources) s.stop();
-        sources = [];
-        playAt = 0;
-      }
-
-      async function start() {
-        const reservation_id = $("rsv").value || null;
-        const r = await fetch("/api/channels/browser/session", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ reservation_id }),
-        });
-        if (!r.ok) {
-          state("Cannot start: " + ((await r.json()).detail || r.status));
-          return;
-        }
-        const s = await r.json();
-        ctx = new AudioContext({ sampleRate: RATE });
-        mic = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
-        });
-        await ctx.audioWorklet.addModule(
-          URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })),
-        );
-        node = new AudioWorkletNode(ctx, "tap");
-        ctx.createMediaStreamSource(mic).connect(node);
-        const proto = location.protocol === "https:" ? "wss:" : "ws:";
-        ws = new WebSocket(`${proto}//${location.host}${s.ws_path}`);
-        ws.binaryType = "arraybuffer";
-        ws.onopen = () => {
-          ws.send(JSON.stringify({ type: "start", grant: s.grant, format: s.format }));
-          // push-to-talk: only audio while the button is held counts; silence keeps the stream's clock running
-          node.port.onmessage = (e) => ws.readyState === 1 && ws.send(holding ? e.data : SILENCE);
-          $("talk").hidden = false;
-          state(`In call ${s.call_id}. Hold the button while you speak; release to send. Pressing interrupts the agent.`);
-        };
-        ws.onmessage = (e) => {
-          if (typeof e.data !== "string") return play(e.data);
-          const m = JSON.parse(e.data);
-          if (m.type === "clear") clearPlayback();
-          else if (m.type === "transcript") say(m.role, m.text);
-          else if (m.type === "hangup") stop("The agent ended the call.");
-        };
-        ws.onclose = () => stop("Call ended.");
-        $("go").textContent = "Hang up";
-        $("go").className = "hang";
-      }
-
-      function stop(msg) {
-        if (ws && ws.readyState <= 1) {
-          try {
-            ws.send(JSON.stringify({ type: "stop" }));
-          } catch (_) {}
-          ws.close();
-        }
-        ws = null;
-        if (mic) mic.getTracks().forEach((t) => t.stop());
-        if (ctx) ctx.close();
-        mic = ctx = node = null;
-        sources = [];
-        talk(false);
-        $("talk").hidden = true;
-        $("go").textContent = "Call";
-        $("go").className = "call";
-        state(msg || "Idle.");
-      }
-
-      let holding = false;
-      const SILENCE = new Int16Array(320).buffer;
-      function talk(down) {
-        if (holding === down) return;
-        holding = down;
-        $("talk").classList.toggle("on", down);
-        $("talk").textContent = down ? "Listening… release to send" : "Hold to talk (or hold the space bar)";
-        if (down) clearPlayback();
-        if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "talk", down }));
-      }
-      $("talk").addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        $("talk").setPointerCapture(e.pointerId);
-        talk(true);
-      });
-      for (const ev of ["pointerup", "pointercancel", "lostpointercapture"])
-        $("talk").addEventListener(ev, () => talk(false));
-      document.addEventListener("keydown", (e) => {
-        if (e.code === "Space" && !e.repeat && ws) {
-          e.preventDefault();
-          talk(true);
-        }
-      });
-      document.addEventListener("keyup", (e) => {
-        if (e.code === "Space" && ws) {
-          e.preventDefault();
-          talk(false);
-        }
-      });
-
-      // Booked call-backs (the guest said yes to "shall we call you back?"), with a button to ring one now
-      async function loadCallbacks() {
-        const data = await fetch("/api/callbacks").then((r) => r.json()).catch(() => ({ pending: [] }));
-        const box = $("cbs");
-        box.replaceChildren();
-        if (!data.pending.length) return;
-        const title = document.createElement("b");
-        title.textContent = "Booked call-backs";
-        box.append(title);
-        for (const c of data.pending) {
-          const row = document.createElement("div");
-          const name = $("rsv").querySelector(`option[value="${c.reservation_id}"]`)?.textContent.split(" · ")[0] || c.reservation_id;
-          row.textContent = `${name}: rings in ${Math.ceil(c.due_in_s / 60)} min `;
-          const now = document.createElement("button");
-          now.textContent = "Ring now";
-          now.onclick = () => fetch(`/api/callbacks/${c.callback_id}/now`, { method: "POST" }).then(loadCallbacks);
-          row.append(now);
-          box.append(row);
-        }
-      }
-      loadCallbacks();
-      setInterval(loadCallbacks, 5000);
-
-      async function sparekeyAction(path, body, busy) {
-        const rid = $("rsv").value;
-        if (!rid) return ($("sparekeyState").textContent = "Pick a guest first.");
-        $("sparekeyState").textContent = busy;
-        const r = await fetch(path, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ reservation_id: rid, ...body }),
-        });
-        const out = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(out.detail || r.status);
-        return out;
-      }
-      $("invite").onclick = () =>
-        sparekeyAction("/api/channels/sparekey/invite", {}, "Creating a one-use link…")
-          .then((out) => {
-            $("inviteLink").href = out.link;
-            $("inviteLink").textContent = out.link;
-            $("inviteLink").hidden = false;
-            $("sparekeyState").textContent = out.joined
-              ? "The guest already has a username; this link signs in another device."
-              : "Open this link on the guest's phone (or the emulator). It works once, for 7 days.";
-          })
-          .catch((e) => ($("sparekeyState").textContent = "Invite failed: " + e.message));
-      $("ring").onclick = () =>
-        sparekeyAction("/api/calls/outbound", { channel: "sparekey" }, "Ringing the guest's app…")
-          .then((out) => ($("sparekeyState").textContent = "Ringing the guest. Answer on their phone; the case and events update live."))
-          .catch((e) => ($("sparekeyState").textContent = "Call failed: " + e.message));
-
-      $("go").onclick = () =>
-        ws ? stop("Hung up.") : start().catch((e) => stop("Error: " + e.message));
-      loadPage();
-    </script>
+    <script src="/static/voice-ring.js"></script>
+    <script src="/static/voice.js"></script>
   </body>
 </html>
