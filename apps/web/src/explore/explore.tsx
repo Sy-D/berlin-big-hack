@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from "react";
-import { useReducedMotion } from "./gestures";
+import { useReducedMotion, useZoomLock } from "./gestures";
 import { type Part, partName, RISER_UNIT_IDS, UNIT_IDS, unitList } from "./landing";
 import {
   depth,
@@ -65,6 +65,7 @@ function zoomKey(event: KeyboardEvent): ExploreEvent | null {
 export function ExplorePage() {
   const [state, dispatch] = useReducer(explore, initialState);
   const reducedMotion = useReducedMotion();
+  const zoomLock = useZoomLock();
   const [mapFailed, setMapFailed] = useState(false);
   const [sceneFailed, setSceneFailed] = useState(false);
   const step = (direction: 1 | -1) => dispatch({ type: direction > 0 ? "zoomIn" : "zoomOut" });
@@ -139,10 +140,16 @@ export function ExplorePage() {
           state={state}
           reducedMotion={reducedMotion}
           onStep={step}
+          zoomLock={zoomLock}
           onPick={pick}
           onFailed={() => setSceneFailed(true)}
         />
-        <CloseupLayer state={state} reducedMotion={reducedMotion} onStep={step} />
+        <CloseupLayer
+          state={state}
+          reducedMotion={reducedMotion}
+          onStep={step}
+          zoomLock={zoomLock}
+        />
 
         <section className={styles.tray} aria-labelledby="explore-tray-title">
           <h2 id="explore-tray-title" className={styles.trayTitle}>

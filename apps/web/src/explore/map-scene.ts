@@ -25,6 +25,8 @@ export interface MapHandlers {
   /** The wheel kept pushing in at the closest zoom. */
   readonly onPushIn: (center: readonly [number, number]) => void;
   readonly onReady: () => void;
+  /** The style or a resource it needs failed before the map ever drew. */
+  readonly onFailed: () => void;
 }
 
 export type Pin =
@@ -92,7 +94,14 @@ export async function createMapScene(
     renderWorldCopies: false,
   });
   map.on("style.load", () => map.setProjection({ type: "globe" }));
-  map.once("load", handlers.onReady);
+  let loaded = false;
+  map.once("load", () => {
+    loaded = true;
+    handlers.onReady();
+  });
+  map.once("error", () => {
+    if (!loaded) handlers.onFailed();
+  });
 
   const centre = (): readonly [number, number] => {
     const { lng, lat } = map.getCenter();

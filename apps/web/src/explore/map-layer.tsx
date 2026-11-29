@@ -100,6 +100,10 @@ export function MapLayer({
           onReady: () => {
             if (!cancelled) setReady(true);
           },
+          // The style or the tile set did not load (the proxy's 502 or 503): the page lists the places instead.
+          onFailed: () => {
+            if (!cancelled) fail();
+          },
         }),
       )
       .then(

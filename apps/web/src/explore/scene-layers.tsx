@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { CloseupScene } from "./closeup-scene";
-import { useZoomGesture } from "./gestures";
+import { useZoomGesture, type ZoomLock } from "./gestures";
 import { loadBuildingScene, type Part, type SceneView, type SplitScene } from "./landing";
 import { depth, type ExploreState, floorName } from "./levels";
 import styles from "./explore.module.css";
@@ -9,6 +9,7 @@ interface LayerProps {
   readonly state: ExploreState;
   readonly reducedMotion: boolean;
   readonly onStep: (direction: 1 | -1) => void;
+  readonly zoomLock: ZoomLock;
 }
 
 /** Shown, hidden behind the camera (we zoomed past it) or hidden ahead of it (we zoomed out of it). */
@@ -28,6 +29,7 @@ export function BuildingLayer({
   state,
   reducedMotion,
   onStep,
+  zoomLock,
   onPick,
   onFailed,
 }: LayerProps & { readonly onPick: (part: Part) => void; readonly onFailed: () => void }) {
@@ -50,7 +52,7 @@ export function BuildingLayer({
   const showView = useEffectEvent((scene: SplitScene) => scene.update(view));
   const pick = useEffectEvent(onPick);
   const fail = useEffectEvent(onFailed);
-  useZoomGesture(layerRef, onStep, reducedMotion ? 250 : 700);
+  useZoomGesture(layerRef, onStep, reducedMotion ? 250 : 700, zoomLock);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -137,7 +139,7 @@ export function BuildingLayer({
 }
 
 /** Level 1: the close-up of one fitting. Loads the first time a guest zooms this far in. */
-export function CloseupLayer({ state, reducedMotion, onStep }: LayerProps) {
+export function CloseupLayer({ state, reducedMotion, onStep, zoomLock }: LayerProps) {
   const layerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sceneRef = useRef<CloseupScene | null>(null);
@@ -148,7 +150,7 @@ export function CloseupLayer({ state, reducedMotion, onStep }: LayerProps) {
   const show = useEffectEvent((scene: CloseupScene) =>
     scene.show(state.unitId, state.fitting, reducedMotion),
   );
-  useZoomGesture(layerRef, onStep, reducedMotion ? 250 : 700);
+  useZoomGesture(layerRef, onStep, reducedMotion ? 250 : 700, zoomLock);
   if (shown && !wanted) setWanted(true);
 
   useEffect(() => {

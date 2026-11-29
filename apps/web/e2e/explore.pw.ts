@@ -187,3 +187,18 @@ test("the explorer passes axe on the building, the apartment and the globe", asy
   await expect(page.getByRole("button", { name: "Berlin" })).toBeVisible();
   expect(await audit()).toEqual([]);
 });
+
+test("when the map style cannot load, the globe lists the cities instead", async ({ page }) => {
+  await page.route("**/api/map/styles/**", (route) => route.fulfill({ status: 502 }));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/proto/explore");
+  await page
+    .getByRole("navigation", { name: "Zoom level" })
+    .getByRole("button", { name: "All cities" })
+    .click();
+  const cities = page.getByRole("list", { name: "Cities" });
+  await expect(cities).toBeVisible();
+  await cities.getByRole("button", { name: "Vienna" }).click();
+  await expectLevel(page, "city", "Vienna");
+  await expect(page.getByRole("list", { name: "Buildings" })).toContainText("Neubaugasse");
+});

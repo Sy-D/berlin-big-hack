@@ -15,7 +15,7 @@ export function CityCard({ city }: { readonly city: DemoCity }) {
   const buildings = buildingsIn(city.id);
   const open = buildings.reduce((sum, building) => sum + building.openReports, 0);
   return (
-    <HoverCardContent className={styles.card}>
+    <HoverCardContent className={styles.card} aria-label={city.name}>
       <p className={styles.cardTitle}>{city.name}</p>
       <p className={styles.cardMeta}>{city.country}</p>
       <p>
@@ -29,7 +29,7 @@ export function CityCard({ city }: { readonly city: DemoCity }) {
 
 export function BuildingCard({ building }: { readonly building: DemoBuilding }) {
   return (
-    <HoverCardContent className={styles.card}>
+    <HoverCardContent className={styles.card} aria-label={building.name}>
       <p className={styles.cardTitle}>{building.name}</p>
       <p className={styles.cardMeta}>{building.district}</p>
       <p>{UNITS_PER_BUILDING} furnished apartments</p>
@@ -42,7 +42,7 @@ export function BuildingCard({ building }: { readonly building: DemoBuilding }) 
 
 export function UnitCard({ unitId }: { readonly unitId: string }) {
   return (
-    <HoverCardContent className={styles.card}>
+    <HoverCardContent className={styles.card} aria-label={`Unit ${unitId}`}>
       <p className={styles.cardTitle}>Unit {unitId}</p>
       <p className={styles.cardMeta}>{floorName(unitId)}</p>
       <p>

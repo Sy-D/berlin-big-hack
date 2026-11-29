@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useEffectEvent, useSyncExternalStore } from "react";
+import { type RefObject, useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
 
@@ -13,6 +13,13 @@ export function useReducedMotion() {
   );
 }
 
+/** The time (performance.now) until which zoom gestures are ignored. One per page, shared by its 3D layers. */
+export type ZoomLock = RefObject<number>;
+
+export function useZoomLock(): ZoomLock {
+  return useRef(0);
+}
+
 /** How far a wheel or trackpad has to travel, in pixels, before the view steps one level. */
 const WHEEL_STEP = 90;
 /** How far two fingers have to spread (or pinch) before the view steps one level. */
@@ -21,12 +28,14 @@ const PINCH_OUT = 1 / PINCH_IN;
 
 /**
  * Wheel, trackpad pinch (a wheel event with ctrlKey) and two-finger pinch on a 3D stage, turned into steps of one
- * level. After a step the stage ignores further input for `cooldownMs`, so one flick does not skip three levels.
+ * level. After a step every stage sharing `lock` ignores further input for `cooldownMs`, so one flick does not skip
+ * levels, even when its trailing inertia lands on the layer that just appeared.
  */
 export function useZoomGesture(
   ref: RefObject<HTMLElement | null>,
   onStep: (direction: 1 | -1) => void,
   cooldownMs: number,
+  lock: ZoomLock,
 ) {
   const step = useEffectEvent(onStep);
   useEffect(() => {
@@ -34,14 +43,13 @@ export function useZoomGesture(
     if (!element) return;
     let travelled = 0;
     let lastWheel = 0;
-    let lockedUntil = 0;
     const pointers = new Map<number, { x: number; y: number }>();
     let spreadAtStart = 0;
 
     const fire = (direction: 1 | -1) => {
       const now = performance.now();
-      if (now < lockedUntil) return;
-      lockedUntil = now + cooldownMs;
+      if (now < lock.current) return;
+      lock.current = now + cooldownMs;
       step(direction);
     };
     const spread = () => {
@@ -93,5 +101,5 @@ export function useZoomGesture(
         element.removeEventListener(type, handleUp);
       }
     };
-  }, [ref, cooldownMs]);
+  }, [ref, cooldownMs, lock]);
 }
