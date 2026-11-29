@@ -460,6 +460,10 @@ h3 {
   content: "Poppy";
   color: var(--color-grey-600);
 }
+/* The greeting is static markup, so its source indentation must collapse; live bubbles keep pre-wrap. */
+.guest .bubble.greeting {
+  white-space: normal;
+}
 .guest .bubble.user {
   align-self: flex-end;
   border-radius: var(--radius-card) var(--radius-md) var(--radius-card) var(--radius-card);
