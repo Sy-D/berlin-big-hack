@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { PlaceButton } from "./place-button";
 import { layerProps } from "./scene-layers";
 import { depth, type ExploreState } from "./levels";
-import type { MapScene, MapView, Pin } from "./map-scene";
+import type { MapScene, MapView } from "./map-scene";
 import {
   BUILDINGS,
   type BuildingId,
@@ -12,15 +12,20 @@ import {
   CITIES,
   type CityId,
   cityOf,
+  cityTickets,
   nearestBuilding,
   nearestCity,
+  ticketStatus,
 } from "./places";
 import styles from "./explore.module.css";
 
 /** Below this zoom the map is the globe level. MapLibre's globe flattens into a map above it. */
 const GLOBE_ZOOM = 4.5;
-/** Half the city dot plus the pin's padding: the dot, not the pin's edge, sits on the city. */
-const CITY_DOT_INSET = 14;
+
+/** A city dot grows with its buildings, in three steps. */
+function sizeOf(buildings: number): 1 | 2 | 3 {
+  return buildings >= 3 ? 3 : buildings === 2 ? 2 : 1;
+}
 
 function viewFor(state: ExploreState, narrow: boolean): MapView {
   switch (state.level) {
@@ -39,19 +44,23 @@ interface MapLayerProps {
   readonly reducedMotion: boolean;
   readonly onSelectCity: (cityId: CityId) => void;
   readonly onSelectBuilding: (buildingId: BuildingId) => void;
+  /** A building dot was pressed: ring it and show its details. */
+  readonly onPick: (buildingId: BuildingId, viaKeyboard: boolean) => void;
   readonly onGlobe: () => void;
   readonly onFailed: () => void;
 }
 
 /**
- * Levels 5 and 4: one MapLibre map with the globe projection. City pins on the globe, building pins on the city map.
- * The pins are buttons in the tab order, each with a hover card. Zooming by hand past a threshold changes the level.
+ * Levels 5 and 4: one MapLibre map with the globe projection. City dots on the globe, building dots on the city map,
+ * with no text on the map. The dots are buttons in the tab order, each with a hover card. A city dot flies down to its
+ * map; a building dot is picked, and the tray shows it. Zooming by hand past a threshold changes the level.
  */
 export function MapLayer({
   state,
   reducedMotion,
   onSelectCity,
   onSelectBuilding,
+  onPick,
   onGlobe,
   onFailed,
 }: MapLayerProps) {
@@ -115,11 +124,7 @@ export function MapLayer({
           sceneRef.current = created;
           for (const city of CITIES) {
             const host = hosts.get(city.id);
-            const pin: Pin = {
-              anchor: city.side === "right" ? "left" : "right",
-              inset: CITY_DOT_INSET,
-            };
-            if (host) removers.push(created.place(host, city.centre, pin));
+            if (host) removers.push(created.place(host, city.centre));
           }
           for (const building of BUILDINGS) {
             const host = hosts.get(building.id);
@@ -142,6 +147,8 @@ export function MapLayer({
 
   // The camera moves when the level or the place changes, not on every render.
   useEffect(() => move(), [state.level, state.cityId, state.buildingId]);
+  // Other dots show after a level change; nudge apart any that touch, before the camera moves again.
+  useEffect(() => sceneRef.current?.spread(), [state.level, state.cityId, ready]);
 
   return (
     <div
@@ -157,16 +164,13 @@ export function MapLayer({
         return createPortal(
           <PlaceButton
             card={{ kind: "city", city }}
-            className={styles.cityPin}
-            side={city.side}
+            className={styles.dot}
+            label={city.name}
+            place={city.id}
+            size={sizeOf(buildingsIn(city.id).length)}
+            status={ticketStatus(cityTickets(city.id))}
             onPress={() => onSelectCity(city.id)}
-          >
-            {city.name}
-            <span className={styles.count}>
-              {buildingsIn(city.id).length}
-              <span className={styles.srOnly}> buildings</span>
-            </span>
-          </PlaceButton>,
+          />,
           host,
           city.id,
         );
@@ -177,12 +181,13 @@ export function MapLayer({
         return createPortal(
           <PlaceButton
             card={{ kind: "building", building }}
-            className={styles.buildingPin}
-            alert={building.openReports > 0}
-            onPress={() => onSelectBuilding(building.id)}
-          >
-            {building.name}
-          </PlaceButton>,
+            className={styles.dot}
+            label={building.name}
+            place={building.id}
+            status={ticketStatus(building.tickets)}
+            selected={state.picked === building.id}
+            onPress={(viaKeyboard) => onPick(building.id, viaKeyboard)}
+          />,
           host,
           building.id,
         );
