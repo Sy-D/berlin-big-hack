@@ -4,7 +4,6 @@
 #   backend/sparekey-api      Node API that also serves frontend/sparekey-web                 :3100
 #   backend/api            SpareKey TypeScript API (Bun)                               :3000
 #   frontend/web           SpareKey web app (Vite)                                     :5173
-#   frontend/3d-building-twin-lindenhof-sample   3D building twin, served by the case brain at /twin/ (dev :5174)
 #   backend/packages, frontend/packages   shared TypeScript libraries (Bun workspaces)
 #   deploy/local           docker compose for the case brain and SpareKey stack
 #   deploy/dev             docker compose for SpareKey dev services (PostgreSQL, Mailpit, ClickHouse)
@@ -14,7 +13,6 @@ DATA ?= ../arbio-bbh-2026/data
 export ARBIO_DATA_HOST_DIR := $(abspath $(DATA))
 BRAIN := backend/case-brain
 API := backend/sparekey-api
-TWIN := frontend/3d-building-twin-lindenhof-sample
 COMPOSE := docker compose --env-file $(BRAIN)/.env -f deploy/local/compose.yaml
 
 # Host ports of the stack (all on 127.0.0.1). Override any of them when something else holds the default.
@@ -28,7 +26,7 @@ export PHOENIX_PORT ?= 6006
 PORT_VARS := SPAREKEY_PORT BRAIN_PORT MCP_DATA_PORT MCP_TOOLS_PORT NEO4J_HTTP_PORT NEO4J_BOLT_PORT PHOENIX_PORT
 
 .PHONY: help setup env build test lint run run-api run-brain ports up down logs ps seed open clean phone-setup phone guest-reset \
-	twin-install twin-lock twin-typecheck twin-dev twin-build twin-test twin-check dev \
+	web-dev dev \
 	sk-install sk-env sk-services sk-services-down sk-db sk-api sk-web sk-run sk-test sk-gates test-all
 
 help: ## list targets
@@ -44,10 +42,9 @@ env: ## create the .env files from their examples (all keys optional)
 	@$(MAKE) -s -C $(BRAIN) env
 	@deploy/local/link-env.sh
 
-test: ## tests of the case brain, SpareKey API and the building twin
+test: ## tests of the case brain and SpareKey API (web app: make sk-test)
 	cd $(API) && npm test
 	$(MAKE) -C $(BRAIN) test DATA=$(ARBIO_DATA_HOST_DIR)
-	$(MAKE) -s twin-test
 
 lint: ## lint the case brain (ruff) and check the Node sources parse
 	$(MAKE) -C $(BRAIN) lint
@@ -84,7 +81,7 @@ up: env ports ## start the whole stack: SpareKey, case brain, MCP servers, Neo4j
 	$(COMPOSE) up -d --build
 	@echo "SpareKey API  http://localhost:$(SPAREKEY_PORT)   (public assistant, office console, staff and guest apps)"
 	@echo "Case brain    http://localhost:$(BRAIN_PORT)   (API docs at /docs)"
-	@echo "Twin          http://localhost:$(BRAIN_PORT)/twin/   (3D building twin, live)"
+	@echo "3D view       make web-dev, then http://localhost:5173/hausmeister   (Hausmeister buildings, live tickets)"
 	@echo "Phoenix       http://localhost:$(PHOENIX_PORT)   (first login admin@localhost / admin)"
 	@echo "Neo4j         http://localhost:$(NEO4J_HTTP_PORT)   (user neo4j, password in $(BRAIN)/.env)"
 
@@ -118,39 +115,22 @@ phone: ## boot the emulator, forward :3100 and :8000 to the laptop, open the gue
 guest-reset: ## forget every guest username, guest call and invite link in the running SpareKey API
 	docker exec -w /app sparekey-sparekey-api-1 node server/reset-guests.js
 
-# ---------------- 3D building twin (frontend/3d-building-twin-lindenhof-sample) ----------------
-# `make up` builds it into the case brain image (http://localhost:8000/twin/). These targets are for working on it.
-# They use a local Bun when there is one, otherwise Bun 1.4.5 in a container (host network, files owned by you).
-TWIN_BUN := $(if $(shell command -v bun),cd $(TWIN) && bun,docker run --rm -t -u $$(id -u):$$(id -g) -e HOME=/tmp \
-	-e CASE_BRAIN_URL -v "$(CURDIR)/$(TWIN)":/w -w /w --network host oven/bun:1.4.5-alpine bun)
+# ---------------- Hausmeister 3D view (frontend/web, route /hausmeister) ----------------
+# The web app draws each building with the Blender apartment (frontend/web/public/models/apartment.glb) and reads
+# tickets from the case brain under /brain. Uses a local Bun when there is one, otherwise Bun 1.4.5 in a container.
+WEB_BUN := $(if $(shell command -v bun),bun,docker run --rm -t -u $$(id -u):$$(id -g) -e HOME=/tmp \
+	-e CASE_BRAIN_URL=http://host.docker.internal:$(BRAIN_PORT) --add-host host.docker.internal:host-gateway \
+	-p 127.0.0.1:5173:5173 -v "$(CURDIR)":/w -w /w oven/bun:1.4.5-alpine bun)
 
-twin-install: ## install the twin's packages (Bun)
-	$(TWIN_BUN) install --frozen-lockfile
+web-dev: export CASE_BRAIN_URL ?= http://127.0.0.1:$(BRAIN_PORT)
+web-dev: ## web app on :5173 with the Hausmeister 3D view at /hausmeister; /brain goes to the case brain
+	$(WEB_BUN) run --cwd frontend/web vite --host $(if $(shell command -v bun),127.0.0.1,0.0.0.0) --port 5173
 
-twin-lock: ## refresh the twin's bun.lock after changing its package.json
-	$(TWIN_BUN) install --lockfile-only
-
-twin-build: ## build the twin into its dist/; a case brain started with `make run` serves it at /twin/
-	$(TWIN_BUN) run build
-
-twin-typecheck: ## TypeScript check of the twin
-	$(TWIN_BUN) run check
-
-twin-dev: export CASE_BRAIN_URL = http://127.0.0.1:$(BRAIN_PORT)
-twin-dev: ## twin dev server on :5174 with hot reload; /api goes to the case brain on BRAIN_PORT
-	$(TWIN_BUN) run dev
-
-twin-test: ## the twin's unit tests (replay engine, lenses, live overlay)
-	cd $(TWIN) && node --experimental-strip-types --test src/twin/*.test.ts
-
-twin-check: ## end-to-end: guest message -> case on a Lindenhof flat -> live stream -> twin (needs `make up`)
-	$(MAKE) -C $(BRAIN) twin-check BRAIN=http://127.0.0.1:$(BRAIN_PORT)
-
-dev: ## case brain, SpareKey and the twin dev server side by side, no containers (Ctrl-C stops all)
+dev: ## case brain, SpareKey and the web app (3D view) side by side, no containers (Ctrl-C stops all)
 	@trap 'kill 0' INT TERM EXIT; \
 	  $(MAKE) -s run-brain & \
 	  $(MAKE) -s run-api & \
-	  $(MAKE) -s twin-dev & \
+	  $(MAKE) -s web-dev & \
 	  wait
 
 # ---------------- SpareKey: TypeScript API and web app (Bun) ----------------

@@ -45,8 +45,6 @@ smart-turn: ## download Smart Turn v3.2 (pipecat-ai, BSD-2, 8.7 MB ONNX) for end
 call-check: ## live turn-taking check: a scripted caller phones the running stack (needs GRADIUM_API_KEY)
 	unset VIRTUAL_ENV; uv run python scripts/call_check.py --brain $(or $(BRAIN),http://127.0.0.1:8000) $(ARGS)
 
-twin-check: ## building twin pipeline: guest message -> case on a Lindenhof flat -> /api/cases, SSE -> /twin/
-	unset VIRTUAL_ENV; uv run python scripts/twin_check.py --brain $(or $(BRAIN),http://127.0.0.1:8000)
 
 photo-check: ## photo use cases (resources/photo_cases.yaml) against the running stack with models; BRAIN= to change
 	unset VIRTUAL_ENV; uv run python scripts/photo_check.py --brain $(or $(BRAIN),http://127.0.0.1:8000) $(if $(ONLY),--only $(ONLY))

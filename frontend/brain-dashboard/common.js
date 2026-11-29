@@ -230,7 +230,7 @@ function nav(active) {
     ["/hausmeister", "Hausmeister"],
     ["/guest", "Guest"],
     ["/voice", "Call"],
-    ["/twin/", "Building twin"],
+    ["/twin/", "3D building"],
   ];
   return items
     .map(([h, t]) => `<a class="nav ${active === h ? "cur" : ""}" href="${h}">${t}</a>`)

@@ -8,6 +8,7 @@ Phoenix. The guest's phone is either an Android emulator or a second Chrome wind
 ```bash
 make env                 # .env files, shared brain token, Web Push keys (keys stay in ignored files)
 make up                  # build and start 7 containers on 127.0.0.1
+make web-dev             # web app on :5173 with the Hausmeister 3D view (second terminal)
 make guest-reset         # optional: forget guest usernames from earlier runs
 ```
 
@@ -31,7 +32,7 @@ Allow the microphone and notifications on the phone when asked.
 0. **The guest talks to Poppy** (http://localhost:3100). Type or tap the orb and say "the radiator in the bedroom is cold";
    Poppy asks for the property code (**LST-7304**, Loft 31) and the name (**Anna**), then sends the report. Within
    about 15 s the case brain's booking (technician and time), its reply and the caretaker ticket appear as chat
-   bubbles and the ticket progress bar moves to *in progress*. Answer "it's fixed" or "still cold" to close or reopen
+   bubbles and the ticket progress bar moves to _in progress_. Answer "it's fixed" or "still cold" to close or reopen
    the case. Other stays: **LST-7302** Katrin (Balcony 21), **LST-7301** Felix (Studio 11).
 
 1. **A guest writes or talks** (http://localhost:8000/guest). Pick a reservation, press the mic and describe a
@@ -56,15 +57,15 @@ Allow the microphone and notifications on the phone when asked.
    - say **yes**: `/voice` lists the call-back under "Booked call-backs"; it rings after 20 seconds, or press
      **Ring now**. The call opens with the case's latest status.
    - say **no**: a voice message with the status arrives in the app (notification, player on the home screen).
-   `make -C backend/case-brain call-check ARGS=--ptt=yes` (or `no`) runs the same flow with a scripted caller.
-7. **The Verwaltung sees the building** (http://localhost:8000/twin/). Open it next to `/guest` and pick a Lindenhof
-   guest (Loft 31, Balcony 21 or Studio 11). When the guest reports a cold radiator, that flat turns amber, or red
-   when it needs a person, without reloading. Click the flat to see the case, its jobs (team, vendor, ETA) and the
-   evidence. A step the guards held back shows **Approve**; approving it updates every open twin. The header says
-   **● LIVE**; without the case brain it plays a recorded day (**REPLAY**). `make twin-check` runs this pipeline
-   automatically (`docs/BUILDING_TWIN.md`).
-8. **The Hausmeister** (http://localhost:8000/hausmeister). The heating job from step 1 is a ticket for Klaus Becker
-   (Lindenhof). On the tickets page, mark the vendor sick (or `POST /api/jobs/{id}/disruption`): the ticket turns
+     `make -C backend/case-brain call-check ARGS=--ptt=yes` (or `no`) runs the same flow with a scripted caller.
+7. **The building in 3D** (http://localhost:5173/hausmeister, after `make web-dev`). Klaus Becker's Lindenhof
+   buildings are drawn with the Blender apartment model. Open it next to `/guest` and report a cold radiator as a
+   Lindenhof guest (Loft 31, Balcony 21 or Studio 11): when the brain books the job, that flat turns amber, or red
+   when the ticket is blocked or urgent, without reloading, and the shared riser lights up. Click the flat to filter
+   its tickets; open one to see the job, the web alternatives and the trace, and change its status with an argument
+   and reasoning steps.
+8. **The Hausmeister board** (http://localhost:8000/hausmeister). The same ticket in the plain board, which also
+   opens, updates, reassigns, removes and archives tickets. On the tickets page, mark the vendor sick (or `POST /api/jobs/{id}/disruption`): the ticket turns
    **blocked** and a list of heating services near 10437 Berlin appears, found on the web. Change the status, add a
    note or reassign it with an argument, evidence and reasoning steps; the trace shows every change.
 9. **The team side** (http://localhost:3100/sparekey-staff.html and `/sparekey.html`): the office console and the
@@ -72,17 +73,17 @@ Allow the microphone and notifications on the phone when asked.
    follow-ups. Local sign-in shows the email code on screen; the office email is `SPAREKEY_OFFICE_EMAIL` in
    `backend/sparekey-api/.env`.
 10. **Observability**: http://localhost:6006 (Phoenix) has a trace per run with a span per agent (model, tokens,
-   tokens per second); http://localhost:8000/api/metrics/inference summarises latency and cost per stage and agent;
-   http://localhost:7474 shows the knowledge graph.
+    tokens per second); http://localhost:8000/api/metrics/inference summarises latency and cost per stage and agent;
+    http://localhost:7474 shows the knowledge graph.
 
 ## If something does not work
 
-| Symptom                                   | Fix                                                                       |
-| ----------------------------------------- | ------------------------------------------------------------------------- |
-| "speech is off: set GRADIUM_API_KEY"      | add the key to `backend/case-brain/.env`, `make env`, `make up`           |
-| "The guest has not joined the SpareKey app"  | send the invite and open it on the phone first                            |
-| "The guest app is offline …"              | open the guest app on the phone, or turn on call notifications there      |
-| phone shows "site can't be reached"       | `make phone` again (it re-runs `adb reverse`)                             |
-| no ring with the app closed               | emulator needs the Google Play image (the default); allow notifications   |
-| mic blocked                               | the page must be on `localhost` or HTTPS; `10.0.2.2` does not count       |
-| the agent talks over you or answers late  | `make -C backend/case-brain call-check` runs a scripted caller and times it; use a headset so the agent's voice does not reach the mic |
+| Symptom                                     | Fix                                                                                                                                    |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| "speech is off: set GRADIUM_API_KEY"        | add the key to `backend/case-brain/.env`, `make env`, `make up`                                                                        |
+| "The guest has not joined the SpareKey app" | send the invite and open it on the phone first                                                                                         |
+| "The guest app is offline …"                | open the guest app on the phone, or turn on call notifications there                                                                   |
+| phone shows "site can't be reached"         | `make phone` again (it re-runs `adb reverse`)                                                                                          |
+| no ring with the app closed                 | emulator needs the Google Play image (the default); allow notifications                                                                |
+| mic blocked                                 | the page must be on `localhost` or HTTPS; `10.0.2.2` does not count                                                                    |
+| the agent talks over you or answers late    | `make -C backend/case-brain call-check` runs a scripted caller and times it; use a headset so the agent's voice does not reach the mic |

@@ -74,9 +74,21 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: "/" | "/app" | "/hausmeister" | "/proto/landing-split" | "/units/$unitId" | "/units/";
+  fullPaths:
+    | "/"
+    | "/app"
+    | "/hausmeister"
+    | "/proto/landing-split"
+    | "/units/$unitId"
+    | "/units/";
   fileRoutesByTo: FileRoutesByTo;
-  to: "/" | "/app" | "/hausmeister" | "/proto/landing-split" | "/units/$unitId" | "/units";
+  to:
+    | "/"
+    | "/app"
+    | "/hausmeister"
+    | "/proto/landing-split"
+    | "/units/$unitId"
+    | "/units";
   id:
     | "__root__"
     | "/"

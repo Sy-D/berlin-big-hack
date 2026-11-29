@@ -1,19 +1,11 @@
 # One image for the case brain API, both MCP servers and the graph seed job. Build from the repository root so
-# the dashboard pages and the 3D building twin can be copied in:  docker build -f backend/case-brain/Dockerfile .
-
-# The 3D building twin (React, three.js), served by the case brain at /twin/.
-FROM oven/bun:1.4.5-alpine AS twin
-WORKDIR /twin
-COPY frontend/3d-building-twin-lindenhof-sample/package.json frontend/3d-building-twin-lindenhof-sample/bun.lock ./
-RUN bun install --frozen-lockfile
-COPY frontend/3d-building-twin-lindenhof-sample ./
-RUN bun run build
+# the dashboard pages can be copied in:  docker build -f backend/case-brain/Dockerfile .
 
 FROM python:3.12.16-slim-trixie AS base
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/opt/venv PATH=/opt/venv/bin:$PATH \
     PYTHONUNBUFFERED=1 STATE_DIR=/state HOME=/state HF_HOME=/state/hf \
-    DASHBOARD_DIR=/app/dashboard TWIN_DIR=/app/twin ONTOLOGY_EXPORTS=/app/ontology/exports \
+    DASHBOARD_DIR=/app/dashboard ONTOLOGY_EXPORTS=/app/ontology/exports \
     SMART_TURN_MODEL=/app/models/smart-turn-v3.2-cpu.onnx
 WORKDIR /app
 COPY backend/case-brain/pyproject.toml backend/case-brain/uv.lock ./
@@ -23,7 +15,6 @@ COPY backend/case-brain/ontology ./ontology
 # Smart Turn end-of-turn model, if `make smart-turn` fetched it; calls fall back to a transcript check without it.
 COPY backend/case-brain/models ./models
 COPY frontend/brain-dashboard ./dashboard
-COPY --from=twin /twin/dist ./twin
 RUN uv sync --frozen --no-dev --no-editable
 RUN groupadd --system app && useradd --system --gid app --home /app app \
     && mkdir -p /state/models && chown -R app:app /state

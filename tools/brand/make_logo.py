@@ -1,6 +1,6 @@
 """SpareKey logo: a house-shaped key bow on a violet tile, with a lime spark for the agent.
 
-One geometry, written as SVG (web, README, twin, dashboard), PNG app icons (Pillow, drawn at 8x and scaled down)
+One geometry, written as SVG (web, README, dashboard), PNG app icons (Pillow, drawn at 8x and scaled down)
 and an Android vector drawable. Run from the repository root after changing the design:
 
     backend/case-brain/.venv/bin/python tools/brand/make_logo.py
@@ -141,7 +141,6 @@ def main() -> None:
         "assets/sparekey-logo.svg",
         "frontend/sparekey-web/sparekey-icon.svg",
         "frontend/brain-dashboard/sparekey-logo.svg",
-        "frontend/3d-building-twin-lindenhof-sample/public/sparekey-logo.svg",
         "frontend/web/public/sparekey-logo.svg",
     ):
         (ROOT / path).write_text(logo)

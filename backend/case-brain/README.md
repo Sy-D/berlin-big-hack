@@ -44,36 +44,36 @@ make logs
 make down
 ```
 
-| URL                          | What                                                        |
-| ---------------------------- | ----------------------------------------------------------- |
-| http://localhost:8000        | dashboard: scenarios, chat, decision tree, knowledge graph  |
+| URL                           | What                                                       |
+| ----------------------------- | ---------------------------------------------------------- |
+| http://localhost:8000         | dashboard: scenarios, chat, decision tree, knowledge graph |
 | http://localhost:8000/tickets | ticket board                                               |
-| http://localhost:8000/guest   | guest mode: speech-to-text → brain → text-to-speech, timed  |
-| http://localhost:8000/voice   | softphone (live call); channels in docs/CHANNELS.md         |
-| http://localhost:8000/trace  | decision trace of one run                                   |
-| http://localhost:8000/docs   | interactive API (OpenAPI)                                   |
-| http://localhost:6006        | Arize Phoenix traces                                        |
-| http://localhost:7474        | Neo4j browser                                               |
+| http://localhost:8000/guest   | guest mode: speech-to-text → brain → text-to-speech, timed |
+| http://localhost:8000/voice   | softphone (live call); channels in docs/CHANNELS.md        |
+| http://localhost:8000/trace   | decision trace of one run                                  |
+| http://localhost:8000/docs    | interactive API (OpenAPI)                                  |
+| http://localhost:6006         | Arize Phoenix traces                                       |
+| http://localhost:7474         | Neo4j browser                                              |
 
 ## Configuration
 
 Copy `.env.example` to `.env`. Every key is optional.
 
-| Variable                                   | Effect                                                                    |
-| ------------------------------------------ | ------------------------------------------------------------------------- |
-| `GEMINI_API_KEY`                           | turns the agents on; without it the deterministic fallbacks run           |
-| `GEMINI_MODEL`, `GEMINI_FAST_MODEL`        | the main and the small model; the reasoning profile says who uses which   |
-| `REASONING`                                | `balanced` (default), `fast`, `standard`, `deep`, `rules`; see below      |
-| `AGENT_MODELS`                             | pin single agents, e.g. `planner_agent=gemini-flash-lite-latest`          |
-| `OPENROUTER_API_KEY`, `JEV_MODEL`          | TypeSafe Jev classifier; without it a local multilingual model is used    |
-| `JEV_FAST_CONFIDENCE`, `JEV_FORCE_IPV4`    | Jev fast path threshold (0.85, 0 = off); Jev over IPv4 (on)               |
-| `TAVILY_API_KEY`                           | web search for the investigator                                           |
-| `NEO4J_PASSWORD`                           | the local Neo4j container (`make env` generates one)                      |
-| `PHOENIX_SECRET`, `PHOENIX_ADMIN_SECRET`   | Phoenix authentication (`make env` generates them)                        |
-| `USE_LLM`, `GRAPH_ENABLED`, `CLASSIFIER_ENABLED` | `0` forces the fallback, the in-memory graph, the keyword classifier |
-| `CORS_ORIGINS`                             | web app origins allowed to call the API, e.g. `http://localhost:3100`     |
-| `ARBIO_DATA_DIR`, `STATE_DIR`, `SNAPSHOT_AT` | data pack location, local state (event log, overrides), the data's "now" |
-| `DASHBOARD_DIR`, `ONTOLOGY_EXPORTS`        | where the dashboard pages and ontology exports are (set in the image)     |
+| Variable                                         | Effect                                                                   |
+| ------------------------------------------------ | ------------------------------------------------------------------------ |
+| `GEMINI_API_KEY`                                 | turns the agents on; without it the deterministic fallbacks run          |
+| `GEMINI_MODEL`, `GEMINI_FAST_MODEL`              | the main and the small model; the reasoning profile says who uses which  |
+| `REASONING`                                      | `balanced` (default), `fast`, `standard`, `deep`, `rules`; see below     |
+| `AGENT_MODELS`                                   | pin single agents, e.g. `planner_agent=gemini-flash-lite-latest`         |
+| `OPENROUTER_API_KEY`, `JEV_MODEL`                | TypeSafe Jev classifier; without it a local multilingual model is used   |
+| `JEV_FAST_CONFIDENCE`, `JEV_FORCE_IPV4`          | Jev fast path threshold (0.85, 0 = off); Jev over IPv4 (on)              |
+| `TAVILY_API_KEY`                                 | web search for the investigator                                          |
+| `NEO4J_PASSWORD`                                 | the local Neo4j container (`make env` generates one)                     |
+| `PHOENIX_SECRET`, `PHOENIX_ADMIN_SECRET`         | Phoenix authentication (`make env` generates them)                       |
+| `USE_LLM`, `GRAPH_ENABLED`, `CLASSIFIER_ENABLED` | `0` forces the fallback, the in-memory graph, the keyword classifier     |
+| `CORS_ORIGINS`                                   | web app origins allowed to call the API, e.g. `http://localhost:3100`    |
+| `ARBIO_DATA_DIR`, `STATE_DIR`, `SNAPSHOT_AT`     | data pack location, local state (event log, overrides), the data's "now" |
+| `DASHBOARD_DIR`, `ONTOLOGY_EXPORTS`              | where the dashboard pages and ontology exports are (set in the image)    |
 
 Policies live in YAML and can be changed without code: `src/case_brain/resources/playbook.yaml` (case types, allowed
 and required steps, teams, SLAs), `reasoning.yaml` (model and thinking level per agent and profile), `guardrails.yaml` (run limits, prices, ticket budgets, graph policy; also editable
@@ -153,16 +153,16 @@ prune and restore nodes from the dashboard.
 
 ## Evaluation and quality
 
-| Command             | What                                                                          |
-| ------------------- | ----------------------------------------------------------------------------- |
-| `make test`         | 106 tests: domain rules, pipeline end to end, API, layer rules (no keys)       |
-| `make bench`        | live latency, throughput and cost per reasoning profile (`PROFILES=`, `REPEAT=`) |
-| `make lint`         | ruff check and format check                                                   |
+| Command             | What                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `make test`         | 106 tests: domain rules, pipeline end to end, API, layer rules (no keys)                                      |
+| `make bench`        | live latency, throughput and cost per reasoning profile (`PROFILES=`, `REPEAT=`)                              |
+| `make lint`         | ruff check and format check                                                                                   |
 | `make call-check`   | scripted caller phones the running stack: no stop on "mhm", one turn across a mid-sentence pause, answer time |
-| `make smart-turn`   | fetch the Smart Turn v3.2 end-of-turn model (8.7 MB) used on calls; without it a transcript check is used |
-| `make photo-check`  | photo use cases against the running stack: stored, described, indexed, safe (docs/PHOTO_USECASE.md) |
-| `make eval-offline` | 12 golden scenarios on the deterministic path (score 0.917 today)             |
-| `make eval`         | the golden set against the running stack with models; results go to Phoenix   |
+| `make smart-turn`   | fetch the Smart Turn v3.2 end-of-turn model (8.7 MB) used on calls; without it a transcript check is used     |
+| `make photo-check`  | photo use cases against the running stack: stored, described, indexed, safe (docs/PHOTO_USECASE.md)           |
+| `make eval-offline` | 12 golden scenarios on the deterministic path (score 0.917 today)                                             |
+| `make eval`         | the golden set against the running stack with models; results go to Phoenix                                   |
 
 The golden set (`resources/golden.yaml`, explained in `docs/GOLDEN.md`) covers heating with a baby, building
 incidents, lock batteries, budgets, vendor drop-outs, follow-ups and safety. A low or dropping score triggers the
@@ -179,8 +179,8 @@ The SpareKey UI (port 3100) can call the brain directly once `CORS_ORIGINS=http:
 - `POST /api/jobs/{job_id}/disruption` reports a vendor drop-out.
 
 The brain identifies guests by Arbio reservation id. The public assistant in `backend/sparekey-api` identifies them
-by property code and case reference; mapping those to reservations is still open. The building twin reads
-`GET /api/cases` and `/api/stream` (see `docs/BUILDING_TWIN.md` at the repository root).
+by property code and case reference; mapping those to reservations is still open. The Hausmeister 3D view in
+`frontend/web` reads `/api/hausmeister` and `/api/stream` (see `docs/HAUSMEISTER.md` at the repository root).
 
 ## Security and privacy
 
