@@ -1,9 +1,21 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { brotliCompressSync } from "node:zlib";
 import { z } from "zod";
 
 const output = "dist";
+const outputRoot = resolve(output);
+
+// Manifest entries name files inside dist/. Refuse anything that would resolve outside it, so a tampered
+// manifest cannot make this script read arbitrary files.
+function distFile(file: string) {
+  const path = resolve(outputRoot, file);
+  const inside = relative(outputRoot, path);
+  if (inside === "" || inside.startsWith("..") || resolve(outputRoot, inside) !== path) {
+    throw new Error(`Manifest file outside dist: ${file}`);
+  }
+  return path;
+}
 const chunkSchema = z.object({
   file: z.string(),
   imports: z.array(z.string()).default([]),
@@ -113,7 +125,7 @@ function bytes(files: Iterable<string>, extension: ".js" | ".css") {
     if (!file.endsWith(extension)) continue;
     let size = assetSizes.get(file);
     if (size === undefined) {
-      size = brotliCompressSync(readFileSync(join(output, file))).byteLength;
+      size = brotliCompressSync(readFileSync(distFile(file))).byteLength;
       assetSizes.set(file, size);
     }
     total += size;
