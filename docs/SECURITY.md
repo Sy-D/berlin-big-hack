@@ -74,3 +74,9 @@ If a React Aria upgrade changes the injected text, the hash stops matching and t
 | ------- | -------- | ------------------ | ------ | -------- |
 
 On 2026-11-28, a temporary local Hono middleware returned HTTP 503 before the authentication routes. All 10 PostgreSQL HTTP integration tests failed. Removing the middleware restored all 10 tests, including session rotation, single-use recovery, concurrent verification, factor replacement, quotas, cancellation and Origin enforcement. The middleware was removed before commit.
+
+## Lockfile for dependency scanners
+
+`bun.lock` is the source of truth. Aikido does not read it, so `yarn.lock` (v1) is generated from it with
+`bun run lockfile:yarn` and committed. The `Bun audit` job regenerates it and fails when it differs, so the two
+never drift. Never edit `yarn.lock` by hand and never install with yarn or npm.
