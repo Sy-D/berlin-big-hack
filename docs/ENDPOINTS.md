@@ -71,6 +71,16 @@ Source: `backend/case-brain/src/case_brain/interfaces/http/routers/hausmeister.p
 | POST | `/api/hausmeister/tickets/{id}/archive` | Archive a done, cancelled or removed ticket; archived tickets are read only. |
 | POST | `/api/hausmeister/tickets/{id}/alternatives` | Search the web (Tavily) now for other technicians and help near the building. |
 
+### Guest app intake (SpareKey API to case brain)
+
+Source: `backend/case-brain/src/case_brain/interfaces/http/routers/intake.py`. Server to server, `Authorization: Bearer
+<SPAREKEY_BRAIN_TOKEN>`.
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| POST | `/api/intake` | A report from the guest app: the property code (listing reference such as `LST-7304`) and first name find the stay, then the case brain runs. Returns `matched`, `case_id`, `answer`. |
+| GET | `/api/intake/{case_id}` | Guest-safe progress: status label, priority, jobs (who, ETA) and milestones with stable ids (case opened, booked, vendor dropped out, replies, call-back, resolved, caretaker ticket). |
+
 ### Event log and live stream
 
 Source: `backend/case-brain/src/case_brain/interfaces/http/routers/events.py`
@@ -252,8 +262,9 @@ Source: `backend/sparekey-api/server/sparekey-public.js`. Rate limited per clien
 | GET | `/api/sparekey-public/status` | Whether speech is available. |
 | POST | `/api/sparekey-public/voice/stt` | Speech to text for the public agent. |
 | POST | `/api/sparekey-public/voice/tts` | Text to speech for the public agent. |
-| POST | `/api/sparekey-public/cases` | Report a problem by property code (optional photo); returns a reference and access token. |
-| POST | `/api/sparekey-public/cases/lookup` | Check a report's status with reference and token. |
+| POST | `/api/sparekey-public/cases` | Report a problem by property code (optional photo); returns a reference and access token. With `SPAREKEY_BRAIN_TOKEN` and `BRAIN_URL` set, the report also goes to the case brain (`POST /api/intake`) in the background. |
+| POST | `/api/sparekey-public/cases/lookup` | Check a report's status with reference and token; new case brain milestones are added as guest updates first. |
+| POST | `/api/sparekey-public/cases/feedback` | The guest confirms the problem is fixed (closes the case) or still there (reopens it and calls the worker again). |
 | POST | `/api/sparekey-public/cases/message` | Add a message to a report. |
 
 Also: `GET /api/health`, `GET /api/status`, pages `/` (public assistant), `/sparekey.html` (office console), `/sparekey-staff.html` (staff app), `/sparekey-guest.html` (guest app).

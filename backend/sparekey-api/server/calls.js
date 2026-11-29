@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
+import { assessWorkerFeedback } from './agent-brain.js';
 
-export async function createCalls(db, auth, push = null) {
+export async function createCalls(db, auth, push = null, { timezone, interpretWorker } = {}) {
   await db.exec(`
     CREATE TABLE IF NOT EXISTS sparekey_presence (handle TEXT PRIMARY KEY, seen_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS sparekey_call_events (id INTEGER PRIMARY KEY AUTOINCREMENT, handle TEXT NOT NULL, payload TEXT NOT NULL, created_at INTEGER NOT NULL);
@@ -12,6 +13,10 @@ export async function createCalls(db, auth, push = null) {
       created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, appointment_at INTEGER
     );
     CREATE INDEX IF NOT EXISTS sparekey_calls_issue ON sparekey_calls(issue_id,created_at);
+    CREATE INDEX IF NOT EXISTS sparekey_calls_worker_status ON sparekey_calls(to_handle,status);
+    CREATE TABLE IF NOT EXISTS sparekey_call_dialogue (
+      call_id TEXT PRIMARY KEY, turns INTEGER NOT NULL, notes TEXT NOT NULL, question TEXT NOT NULL, decision TEXT NOT NULL
+    );
   `);
   const one = (sql, ...args) => db.prepare(sql).get(...args);
   const all = (sql, ...args) => db.prepare(sql).all(...args);
@@ -24,6 +29,11 @@ export async function createCalls(db, auth, push = null) {
     const row = await one('SELECT seen_at FROM sparekey_presence WHERE handle=?', handle);
     return Boolean(row && Date.now() - Number(row.seen_at) < 15000);
   };
+  async function recordPresence(handle) {
+    const now = Date.now();
+    await run(`INSERT INTO sparekey_presence VALUES (?,?) ON CONFLICT(handle) DO UPDATE SET seen_at=excluded.seen_at
+      WHERE sparekey_presence.seen_at<=excluded.seen_at-6000`, handle, now);
+  }
   async function emit(handle, payload) {
     await run('INSERT INTO sparekey_call_events(handle,payload,created_at) VALUES (?,?,?)', handle, JSON.stringify(payload), Date.now());
   }
@@ -35,7 +45,8 @@ export async function createCalls(db, auth, push = null) {
       handle: outgoing ? call.to_handle : call.from_handle,
       direction: outgoing ? 'outgoing' : 'incoming', status: call.status,
       instructions: outgoing || accepted ? call.instructions : null,
-      language: 'en', summary: call.summary || null
+      language: 'en', summary: call.summary || null,
+      question: outgoing || !accepted ? null : call.question || null
     };
   }
   async function announce(call) {
@@ -57,17 +68,23 @@ export async function createCalls(db, auth, push = null) {
       ? `SpareKey follow-up for property ${issue.property_code}. Task: ${issue.problem}. Please report what has been done, what remains, and the next visit time if needed.`
       : `SpareKey task for property ${issue.property_code}. Guest problem: ${issue.problem}. Your assigned role is ${issue.role || 'maintenance'}. Please say whether you accept and when you can attend. Confirm completion only after the work is done.`;
     const latestMessage = await one("SELECT body FROM sparekey_updates WHERE issue_id=? AND audience='worker' AND kind='guest_message' ORDER BY created_at DESC LIMIT 1", issue.id);
-    const spokenInstructions = latestMessage ? `${instructions} Latest guest message: ${latestMessage.body.slice(0, 1000)}` : instructions;
+    const previous = purpose === 'followup' ? await one(`SELECT COALESCE(d.notes, c.summary) AS notes FROM sparekey_calls c
+      LEFT JOIN sparekey_call_dialogue d ON d.call_id=c.id WHERE c.issue_id=? AND c.to_handle=? AND c.status='completed'
+      ORDER BY c.created_at DESC LIMIT 1`, issue.id, issue.worker_handle) : null;
+    const spokenInstructions = [instructions,
+      previous?.notes && `Your last update: ${previous.notes.slice(-450)}`,
+      latestMessage?.body && `Latest guest message: ${latestMessage.body.slice(0, 550)}`
+    ].filter(Boolean).join(' ');
     const now = Date.now();
     const call = { id: randomUUID(), issue_id: issue.id, from_handle: office.handle, to_handle: issue.worker_handle, purpose, status: 'ringing', instructions: spokenInstructions, summary: null, created_at: now, updated_at: now, appointment_at: null };
     const inserted = await run(`INSERT INTO sparekey_calls SELECT ?,?,?,?,?,?,?,?,?,?,?
       WHERE EXISTS (SELECT 1 FROM sparekey_issues WHERE id=? AND state<>'done' AND worker_handle=?)
-      AND NOT EXISTS (SELECT 1 FROM sparekey_calls WHERE issue_id=? AND status IN ('ringing','accepted'))`,
+      AND NOT EXISTS (SELECT 1 FROM sparekey_calls WHERE (issue_id=? OR to_handle=?) AND status IN ('ringing','accepted'))`,
       call.id, call.issue_id, call.from_handle, call.to_handle, call.purpose, call.status,
-      call.instructions, call.summary, now, now, null, issue.id, call.to_handle, issue.id);
+      call.instructions, call.summary, now, now, null, issue.id, call.to_handle, issue.id, call.to_handle);
     if (!inserted.changes) {
       const active = await activeCall();
-      return { state: active?.purpose === purpose ? 'already_calling' : 'busy_issue', call: active };
+      return { state: !active ? 'busy_worker' : active.purpose === purpose ? 'already_calling' : 'busy_issue', call: active };
     }
     await announce(call);
     if (push) {
@@ -76,18 +93,18 @@ export async function createCalls(db, auth, push = null) {
     }
     return { state: 'ringing', call };
   }
-  async function expire(callId) {
-    const call = await one('SELECT * FROM sparekey_calls WHERE id=?', callId);
+  async function expire(callId, observedCall) {
+    const call = observedCall || await one('SELECT * FROM sparekey_calls WHERE id=?', callId);
     if (!call || !['ringing','accepted'].includes(call.status)) return false;
     const next = call.status === 'ringing' ? 'missed' : 'no_feedback';
-    await run('UPDATE sparekey_calls SET status=?,updated_at=? WHERE id=?', next, Date.now(), call.id);
+    const changed = await run('UPDATE sparekey_calls SET status=?,updated_at=? WHERE id=? AND status=? AND updated_at=?', next, Date.now(), call.id, call.status, call.updated_at);
+    if (!changed.changes) return false;
     call.status = next; await announce(call);
     return true;
   }
   router.get('/events', auth.requireUser, async (req, res, next) => {
     try {
-      const now = Date.now();
-      await run('INSERT INTO sparekey_presence VALUES (?,?) ON CONFLICT(handle) DO UPDATE SET seen_at=excluded.seen_at', req.user.handle, now);
+      await recordPresence(req.user.handle);
       const after = Math.max(0, Number(req.query.after) || 0);
       const events = await all('SELECT id,payload FROM sparekey_call_events WHERE handle=? AND id>? ORDER BY id LIMIT 100', req.user.handle, after);
       const cursor = events.length ? Number(events.at(-1).id) : after;
@@ -96,8 +113,11 @@ export async function createCalls(db, auth, push = null) {
   });
   router.get('/calls/incoming', auth.requireUser, async (req, res, next) => {
     try {
-      const calls = await all("SELECT * FROM sparekey_calls WHERE to_handle=? AND status IN ('ringing','accepted') ORDER BY created_at DESC LIMIT 5", req.user.handle);
-      res.json({ calls: calls.map((call) => view(call, req.user.handle)) });
+      if (req.query.presence === '1') await recordPresence(req.user.handle);
+      res.set('Cache-Control', 'private, no-store');
+      const calls = await all(`SELECT c.*, d.question FROM sparekey_calls c LEFT JOIN sparekey_call_dialogue d ON c.id=d.call_id
+        WHERE c.to_handle=? AND c.status IN ('ringing','accepted') ORDER BY c.created_at DESC LIMIT 5`, req.user.handle);
+      res.json({ calls: calls.map(call => view(call, req.user.handle)), presence: req.query.presence === '1' });
     } catch (error) { next(error); }
   });
   router.post('/lookup', auth.requireUser, async (req, res, next) => {
@@ -131,6 +151,7 @@ export async function createCalls(db, auth, push = null) {
       const call = await one('SELECT * FROM sparekey_calls WHERE id=?', String(req.body?.callId || ''));
       if (!call || ![call.from_handle, call.to_handle].includes(actor)) return res.status(404).json({ error: 'Call not found.' });
       let nextStatus, summary = call.summary, appointmentAt = call.appointment_at;
+      let dialogue;
       if (type === 'accept' && actor === call.to_handle && call.status === 'ringing') nextStatus = 'accepted';
       else if (type === 'decline' && actor === call.to_handle && call.status === 'ringing') nextStatus = 'declined';
       else if (type === 'ai-reply' && actor === call.to_handle && call.status === 'accepted') {
@@ -140,15 +161,46 @@ export async function createCalls(db, auth, push = null) {
           appointmentAt = Date.parse(String(req.body.appointmentAt));
           if (!Number.isFinite(appointmentAt) || appointmentAt < Date.now() || appointmentAt > Date.now() + 365 * 86400000) return res.status(400).json({ error: 'Choose a future visit time within one year.' });
         }
-        nextStatus = 'completed';
+        const scheduled = await one('SELECT scheduled_at FROM sparekey_task_schedule WHERE issue_id=?', call.issue_id);
+        const saved = await one('SELECT * FROM sparekey_call_dialogue WHERE call_id=?', call.id);
+        const now = Date.now();
+        const context = { now, timezone, purpose: call.purpose, appointmentAt,
+          scheduled: Number(scheduled?.scheduled_at) > now, priorQuestion: saved?.question || '' };
+        let feedback = assessWorkerFeedback(summary, context);
+        if (interpretWorker && req.body?.dialogue === true && !feedback.done && !feedback.declined && !feedback.parts && !feedback.checkBack && !feedback.appointment) {
+          const interpretation = await interpretWorker(summary, context.priorQuestion);
+          if (interpretation && interpretation !== 'unknown') feedback = assessWorkerFeedback(summary, { ...context, interpretation });
+        }
+        appointmentAt = feedback.appointment;
+        let question = feedback.question;
+        if (appointmentAt && !feedback.done && await one(`SELECT 1 FROM sparekey_task_schedule s JOIN sparekey_issues i ON i.id=s.issue_id
+          WHERE i.worker_handle=? AND i.id<>? AND i.state<>'done' AND s.scheduled_at BETWEEN ? AND ?`,
+          actor, call.issue_id, appointmentAt - 44 * 60000, appointmentAt + 44 * 60000)) {
+          appointmentAt = null;
+          question = 'That time overlaps another assignment. What other date and time can you attend?';
+        }
+        nextStatus = req.body?.dialogue === true && question && Number(saved?.turns || 0) < 2 ? 'accepted' : 'completed';
+        dialogue = { saved, question: nextStatus === 'accepted' ? question : '',
+          notes: [saved?.notes, summary].filter(Boolean).join(' · ').slice(-2000), decision: { ...feedback, appointment: appointmentAt } };
+
       } else if (type === 'end' && call.status === 'accepted') nextStatus = 'ended';
       else return res.status(409).json({ error: 'This call action is unavailable.' });
-      const changed = await run('UPDATE sparekey_calls SET status=?,summary=?,appointment_at=?,updated_at=? WHERE id=? AND status=?', nextStatus, summary, appointmentAt, Date.now(), call.id, call.status);
+      const changed = await db.transaction(async () => {
+        const updated = await run(`UPDATE sparekey_calls SET status=?,summary=?,appointment_at=?,updated_at=?
+          WHERE id=? AND status=? AND updated_at=?`, nextStatus, summary, appointmentAt,
+          Math.max(Date.now(), Number(call.updated_at) + 1), call.id, call.status, call.updated_at);
+        if (updated.changes && dialogue) {
+          await run(`INSERT INTO sparekey_call_dialogue VALUES (?,?,?,?,?) ON CONFLICT(call_id)
+            DO UPDATE SET turns=excluded.turns,notes=excluded.notes,question=excluded.question,decision=excluded.decision`,
+            call.id, Number(dialogue.saved?.turns || 0) + 1, dialogue.notes, dialogue.question, JSON.stringify(dialogue.decision));
+        }
+        return updated;
+      });
       if (!changed.changes) return res.status(409).json({ error: 'The call changed. Check its latest status.' });
       call.status = nextStatus; call.summary = summary; call.appointment_at = appointmentAt;
-      await announce(call);
+      if (!dialogue?.question) await announce(call);
       if (automation) await automation.onCallResult(call);
-      res.json({ status: nextStatus });
+      res.json({ status: nextStatus, ...(dialogue?.question ? { question: dialogue.question } : {}) });
     } catch (error) { next(error); }
   });
   return { router, dial, expire, online, announce, emit, setAutomation(value) { automation = value; } };

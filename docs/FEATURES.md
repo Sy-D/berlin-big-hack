@@ -30,6 +30,11 @@ How to run it: [`DEMO.md`](DEMO.md). Every endpoint: [`ENDPOINTS.md`](ENDPOINTS.
 
 ### Layer 1: solve the guest problem without a person
 
+- **SpareKey guest app to case brain.** The guest talks or types to SpareKey at http://localhost:3100 (property
+  code, name, problem). The report goes to the case brain, which finds the stay, books the job and answers; its
+  progress (booking with ETA, replies, a replacement technician, the caretaker ticket, resolved) appears in the app as
+  chat bubbles and on the ticket progress bar within seconds. The guest can confirm the fix or say it is still broken,
+  which reopens the case and calls the worker again.
 - **One conversation per case.** Follow-ups, corrections and status questions continue the open case; the brain
   does not greet again or book a second job. Status and closing turns are answered from the case state in about 2 s.
 - **Acts, not only answers.** The planner picks steps from the playbook (`reply_guest`, `create_job`,

@@ -9,6 +9,8 @@ const buckets = new Map();
 function allow(req, kind, max, windowMs) {
   const key = `${kind}:${req.ip}`;
   const now = Date.now();
+  if (buckets.size >= 4000) for (const [key, value] of buckets) if (value.until < now) buckets.delete(key);
+  if (buckets.size >= 5000 && !buckets.has(key)) return false;
   const previous = buckets.get(key);
   const bucket = !previous || previous.until < now ? { count: 0, until: now + windowMs } : previous;
   bucket.count += 1;
@@ -31,7 +33,10 @@ export async function createSpareKeyPublic(db, gradium, env, automation = {}, pu
     try {
       const audio = String(req.body?.audio || "");
       if (!audio || audio.length > 5600000) return res.status(400).json({ error: "Recording is empty or too long." });
-      const language = LANGUAGES.has(req.body?.language) ? req.body.language : "en";
+      const preferred = String(req.headers['accept-language'] || '').split(',')[0].split('-')[0].toLowerCase();
+      const requested = req.body?.language;
+      const language = LANGUAGES.has(requested) && requested !== 'auto' ? requested :
+        LANGUAGES.has(preferred) && preferred !== 'auto' ? preferred : 'en';
       const result = await gradium.transcribeAudioBuffer({ audioBase64: audio, inputFormat: "wav", language });
       res.json(result);
     } catch (error) { next(error); }
@@ -71,10 +76,13 @@ export async function createSpareKeyPublic(db, gradium, env, automation = {}, pu
         await run("INSERT INTO sparekey_updates VALUES (?,?,?,?,?,?)", randomUUID(), id, "office", "created", `Public report ${reference} received for ${propertyCode}.`, now);
         await run("INSERT INTO sparekey_updates VALUES (?,?,?,?,?,?)", randomUUID(), id, "guest", "received", `We received your report for ${propertyCode}. Keep your case reference to check updates.`, now);
         if (route?.handle) await run("INSERT INTO sparekey_updates VALUES (?,?,?,?,?,?)", randomUUID(), id, "worker", "assigned", `New ${role} task at ${propertyCode}: ${problem}`, now);
+        if (office) {
+          await automation.enqueue?.(id, 'dispatch');
+          await automation.enqueue?.(id, 'followup', now + (urgency === "urgent" ? 30 : 240) * 60000);
+        }
       });
-      if (office) await automation.enqueue?.(id, 'dispatch');
-      if (office) await automation.enqueue?.(id, 'followup', now + (urgency === "urgent" ? 30 : 240) * 60000);
-      res.status(201).json({ reference, token, status: "Received", role: role || "Office review", officeConnected: Boolean(office) });
+      void automation.brainIntake?.forward(id, propertyCode, guestName, problem);
+      res.status(201).json({ reference, token, status: "Received", role: role || "Office review", officeConnected: Boolean(office), brain: Boolean(automation.brainIntake?.enabled) });
     } catch (error) { next(error); }
   });
   router.post("/cases/lookup", async (req, res, next) => {
@@ -85,9 +93,25 @@ export async function createSpareKeyPublic(db, gradium, env, automation = {}, pu
       if (!/^P-[A-F0-9]{8}$/.test(reference) || token.length > 100) return res.status(404).json({ error: "Case not found." });
       const record = await one("SELECT issue_id,access_hash FROM sparekey_public_cases WHERE reference=?", reference);
       if (!record || record.access_hash !== tokenHash(token)) return res.status(404).json({ error: "Case not found." });
+      await automation.brainIntake?.sync(record.issue_id);
       const issue = await one("SELECT property_code,state,updated_at FROM sparekey_issues WHERE id=?", record.issue_id);
-      const updates = await db.prepare("SELECT body,created_at FROM sparekey_updates WHERE issue_id=? AND audience='guest' ORDER BY created_at DESC LIMIT 20").all(record.issue_id);
+      const updates = await db.prepare("SELECT id,kind,body,created_at FROM sparekey_updates WHERE issue_id=? AND audience='guest' ORDER BY created_at DESC, rowid DESC LIMIT 20").all(record.issue_id);
       res.json({ reference, propertyCode: issue.property_code, status: issue.state, updatedAt: issue.updated_at, updates });
+    } catch (error) { next(error); }
+  });
+  router.post("/cases/feedback", async (req, res, next) => {
+    if (!allow(req, 'feedback', 10, 3600000)) return res.status(429).json({ error: 'Please wait before giving another update.' });
+    try {
+      const reference = String(req.body?.reference || '').trim().toUpperCase();
+      const token = String(req.body?.token || '');
+      const outcome = req.body?.outcome;
+      const note = String(req.body?.note || '').trim().slice(0, 1000);
+      if (!['unresolved','resolved'].includes(outcome) || !note) return res.status(400).json({ error:'Describe whether the issue was resolved.' });
+      const record = token && token.length <= 100 && await one('SELECT issue_id FROM sparekey_public_cases WHERE reference=? AND access_hash=?', reference, tokenHash(token));
+      if (!record) return res.status(404).json({ error:'Case not found.' });
+      const result = await automation.guestFeedback?.(record.issue_id, outcome, note);
+      if (!result) return res.status(503).json({ error:'Case feedback is temporarily unavailable.' });
+      res.json(result);
     } catch (error) { next(error); }
   });
   router.post("/cases/message", async (req, res, next) => {

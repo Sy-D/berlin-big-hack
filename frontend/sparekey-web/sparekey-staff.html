@@ -8,6 +8,7 @@
   <link rel="manifest" href="/sparekey-staff.webmanifest">
   <link rel="stylesheet" href="/sparekey-staff.css">
   <link rel="stylesheet" href="/sparekey-workspace.css">
+  <link rel="stylesheet" href="/sparekey-ui.css">
   <title>SpareKey · Field app</title>
   <script src="/sparekey-web-install.js" defer></script>
   <script src="/sparekey-transport.js" defer></script>
@@ -19,8 +20,8 @@
     <header class="top"><div class="mark">p</div><div class="brand"><b>sparekey<span>.</span></b><small>Property operations</small></div><div class="top-right"><span class="connection" id="connection"><i></i> Checking voice</span><button class="icon" id="accountButton" aria-label="Account">◎</button></div></header>
     <main>
       <section id="authView" class="auth-view" hidden>
-        <div class="auth-art"><span>✳</span><h1>One place for every property conversation.</h1><p>Sign in to use SpareKey’s live voice and your service records.</p></div>
-        <form id="emailForm" class="auth-form"><label>Email address<input id="email" type="email" autocomplete="email" required placeholder="you@company.com"></label><label>Username for new accounts<input id="handle" autocomplete="username" placeholder="your_username"></label><button class="solid" type="submit">Send sign-in code</button><p class="form-note" id="authNote">Use your SpareKey account. In local development, the code appears here.</p></form>
+        <div class="auth-art"><span>✳</span><h1>Your SpareKey workspace.</h1><p>Sign in to answer calls and review your assignments.</p></div>
+        <form id="emailForm" class="auth-form"><label>Email address<input id="email" type="email" autocomplete="email" required placeholder="you@company.com"></label><label>Username for new accounts<input id="handle" autocomplete="username" placeholder="your_username"></label><button class="solid" type="submit">Send sign-in code</button><p class="form-note" id="authNote">Use the email associated with your SpareKey account.</p></form>
         <form id="codeForm" class="auth-form" hidden><label>Six-digit code<input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="000000"></label><button class="solid" type="submit">Continue to SpareKey</button></form>
         <form id="passwordForm" class="auth-form" hidden><h2>Worker sign in</h2><label>Email address<input id="loginEmail" type="email" autocomplete="email" required></label><label>Password<input id="loginPassword" type="password" autocomplete="current-password" required></label><button class="solid" type="submit">Sign in</button></form>
         <form id="setupForm" class="auth-form" hidden><h2>Set up the SpareKey office</h2><label>Office email<input id="setupEmail" type="email" autocomplete="email" required></label><label>Office username<input id="setupHandle" autocomplete="username" required></label><label>New password (at least 12 characters)<input id="setupPassword" type="password" autocomplete="new-password" minlength="12" required></label><label>One-time SpareKey setup code<input id="setupToken" type="password" required></label><button class="solid" type="submit">Create office account</button></form>

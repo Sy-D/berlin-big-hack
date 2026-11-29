@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { workerOutcome } from '../public/sparekey-worker-turn.js';
+import { assessWorkerFeedback } from './agent-brain.js';
 
 const RETRIES = [60_000, 5 * 60_000, 15 * 60_000];
 const ESCALATE_AT = 3;
@@ -11,23 +11,12 @@ function retryDelay(attempts, urgency, reason) {
   const ceiling = urgency === 'urgent' ? 30 : 120;
   return Math.min(ceiling, 15 * 2 ** Math.min(attempts - RETRIES.length, 4)) * MINUTE;
 }
-const NOTE = (text) => String(text || '').trim().slice(0, 1000);
-
 export function parseWorkerFeedback(text, now = Date.now()) {
-  const note = NOTE(text);
-  const outcome = workerOutcome(note);
-  const declined = outcome === 'unavailable';
-  const done = outcome === 'resolved';
-  let appointment = null;
-  const explicit = note.match(/\b(20\d\d)-(\d\d)-(\d\d)[ T](\d\d):(\d\d)(?:\s*(Z|[+-]\d\d:?\d\d))?/);
-  if (explicit) {
-    const timestamp = Date.parse(explicit[0].includes('T') ? explicit[0] : explicit[0].replace(' ', 'T'));
-    if (Number.isFinite(timestamp) && timestamp > now && timestamp < now + 365 * 86400000) appointment = timestamp;
-  }
+  const { note, declined, done, appointment } = assessWorkerFeedback(text, { now });
   return { note, declined, done, appointment };
 }
 
-export async function createAutomation(db, calls, { clock = Date.now, intervalMs = 10000 } = {}) {
+export async function createAutomation(db, calls, { clock = Date.now, intervalMs = 10000, timezone = 'Europe/Berlin' } = {}) {
   await db.exec(`
     CREATE TABLE IF NOT EXISTS sparekey_automation_jobs (
       job_key TEXT PRIMARY KEY, issue_id TEXT NOT NULL, kind TEXT NOT NULL,
@@ -35,6 +24,8 @@ export async function createAutomation(db, calls, { clock = Date.now, intervalMs
       call_id TEXT, last_result TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS sparekey_jobs_due ON sparekey_automation_jobs(state,run_at);
+    CREATE INDEX IF NOT EXISTS sparekey_jobs_issue ON sparekey_automation_jobs(issue_id);
+    CREATE INDEX IF NOT EXISTS sparekey_jobs_call ON sparekey_automation_jobs(call_id) WHERE call_id IS NOT NULL;
   `);
   const one = (sql, ...args) => db.prepare(sql).get(...args);
   const all = (sql, ...args) => db.prepare(sql).all(...args);
@@ -46,30 +37,36 @@ export async function createAutomation(db, calls, { clock = Date.now, intervalMs
     if (!['dispatch','followup'].includes(kind)) throw new Error('Invalid SpareKey job type.');
     const now = clock(), key = `${kind}:${issueId}`;
     await run(`INSERT INTO sparekey_automation_jobs VALUES (?,?,?,?,?,?,?,?,?,?)
-      ON CONFLICT(job_key) DO UPDATE SET state='pending',run_at=excluded.run_at,attempts=0,call_id=NULL,last_result=NULL,updated_at=excluded.updated_at`,
+      ON CONFLICT(job_key) DO UPDATE SET state='pending',run_at=excluded.run_at,attempts=0,call_id=NULL,last_result=NULL,updated_at=MAX(sparekey_automation_jobs.updated_at+1,excluded.updated_at)`,
       key, issueId, kind, 'pending', at, 0, null, null, now, now);
     return key;
   }
-  async function finish(job, result) {
-    await run("UPDATE sparekey_automation_jobs SET state='done',last_result=?,updated_at=? WHERE job_key=?", result, clock(), job.job_key);
+  function revise(job, changes, ...values) {
+    return run(`UPDATE sparekey_automation_jobs SET ${changes},updated_at=?
+      WHERE job_key=? AND state=? AND updated_at=?`,
+      ...values, Math.max(clock(), Number(job.lease ?? job.updated_at)+1), job.job_key, job.lease === undefined ? job.state : 'running',
+      job.lease ?? job.updated_at);
   }
+  const finish = (job, result) => revise(job, "state='done',last_result=?", result);
   async function retry(job, reason) {
     const attempts = Number(job.attempts) + 1;
     const issue = await one('SELECT property_code,owner_id,role,worker_handle,urgency,state FROM sparekey_issues WHERE id=?', job.issue_id);
     if (!issue || issue.state === 'done') return finish(job, 'closed');
-    let switchedWorker = false;
+    let alternate;
     const canReassign = job.kind === 'dispatch' || reason === 'worker_declined' || reason === 'declined';
     if (issue.role && attempts % 3 === 1 && canReassign && !['system_error','no_worker_route'].includes(reason)) {
       const route = await one('SELECT handle,backup_handle FROM sparekey_worker_routes WHERE owner_id=? AND role=?', issue.owner_id, issue.role);
-      const alternate = issue.worker_handle === route?.backup_handle ? route?.handle : route?.backup_handle;
-      if (alternate && alternate !== issue.worker_handle) {
-        await run('UPDATE sparekey_issues SET worker_handle=?,updated_at=? WHERE id=? AND state<>?', alternate, clock(), job.issue_id, 'done');
-        switchedWorker = true;
-        await update(job.issue_id, 'office', 'backup_worker', `SpareKey switched the ${issue.role} call for ${issue.property_code} to @${alternate}.`);
-      }
+      alternate = issue.worker_handle === route?.backup_handle ? route?.handle : route?.backup_handle;
+      if (alternate === issue.worker_handle) alternate = null;
     }
-    const next = clock() + (switchedWorker ? MINUTE : retryDelay(attempts, issue.urgency, reason));
-    await run("UPDATE sparekey_automation_jobs SET state='pending',attempts=?,run_at=?,call_id=NULL,last_result=?,updated_at=? WHERE job_key=?", attempts, next, reason, clock(), job.job_key);
+    const next = clock() + (alternate ? MINUTE : retryDelay(attempts, issue.urgency, reason));
+    const changed = await revise(job, "state='pending',attempts=?,run_at=?,call_id=NULL,last_result=?", attempts, next, reason);
+    if (!changed.changes) return;
+    if (alternate) {
+      const reassigned = await run("UPDATE sparekey_issues SET worker_handle=?,updated_at=? WHERE id=? AND state<>'done' AND worker_handle IS ?",
+        alternate, clock(), job.issue_id, issue.worker_handle);
+      if (reassigned.changes) await update(job.issue_id, 'office', 'backup_worker', `SpareKey switched the ${issue.role} call for ${issue.property_code} to @${alternate}.`);
+    }
     await run("UPDATE sparekey_issues SET next_followup_at=?,reminded_at=NULL WHERE id=? AND state<>'done'", next, job.issue_id);
     if (attempts === ESCALATE_AT) {
       await update(job.issue_id, 'office', 'escalation', `SpareKey has not reached a worker for ${issue.property_code}. Automatic retries continue.`);
@@ -82,19 +79,25 @@ export async function createAutomation(db, calls, { clock = Date.now, intervalMs
     if (!issue || issue.state === 'done') return finish(job, 'closed');
     if (job.state === 'waiting') {
       const call = await one('SELECT * FROM sparekey_calls WHERE id=?', job.call_id);
-      if (call?.status === 'completed') return onCallResult(call);
-      if (call?.status === 'ringing' || call?.status === 'accepted') await calls.expire(job.call_id);
-      return retry(job, call?.status === 'accepted' ? 'no_feedback' : 'no_answer');
+      if (['completed','declined','ended'].includes(call?.status)) return onCallResult(call);
+      if (call?.status === 'ringing' || call?.status === 'accepted') {
+        const expired = await calls.expire(job.call_id, call);
+        if (!expired) {
+          // A worker responded while this tick was reading the call. Reconcile on the next tick.
+          return revise(job, "state='waiting',run_at=?", clock() + MINUTE);
+        }
+      }
+      return retry(job, ['accepted','no_feedback'].includes(call?.status) ? 'no_feedback' : 'no_answer');
     }
     if (job.kind === 'followup' && issue.state === 'waiting') {
       const dispatch = await one("SELECT state,run_at FROM sparekey_automation_jobs WHERE issue_id=? AND kind='dispatch'", issue.id);
       if (dispatch && dispatch.state !== 'done') {
-        await run("UPDATE sparekey_automation_jobs SET run_at=?,state='pending',updated_at=? WHERE job_key=?", Math.max(clock()+MINUTE, Number(dispatch.run_at)+MINUTE), clock(), job.job_key);
+        await revise(job, "run_at=?,state='pending'", Math.max(clock()+MINUTE, Number(dispatch.run_at)+MINUTE));
         return;
       }
     }
     if (job.kind === 'followup' && Number(issue.next_followup_at || 0) > clock()) {
-      await run("UPDATE sparekey_automation_jobs SET run_at=?,state='pending',updated_at=? WHERE job_key=?", issue.next_followup_at, clock(), job.job_key);
+      await revise(job, "run_at=?,state='pending'", issue.next_followup_at);
       return;
     }
     if (!issue.worker_handle) {
@@ -109,17 +112,32 @@ export async function createAutomation(db, calls, { clock = Date.now, intervalMs
     }
     if (!issue.worker_handle) return retry(job, 'no_worker_route');
     const result = await calls.dial(issue, job.kind);
-    if (result.state === 'busy_issue') {
-      await run("UPDATE sparekey_automation_jobs SET state='pending',run_at=?,updated_at=? WHERE job_key=?", clock() + MINUTE, clock(), job.job_key);
+    if (result.state === 'busy_issue' || result.state === 'busy_worker') {
+      await revise(job, "state='pending',run_at=?", clock() + MINUTE);
       return;
     }
     if (result.state === 'ringing' || result.state === 'already_calling') {
       const timeout = result.call.status === 'accepted' ? 180000 : 120000;
-      await run("UPDATE sparekey_automation_jobs SET state='waiting',call_id=?,run_at=?,last_result=?,updated_at=? WHERE job_key=?", result.call.id, clock() + timeout, result.state, clock(), job.job_key);
+      const linked = await revise(job, "state='waiting',call_id=?,run_at=?,last_result=?", result.call.id, clock() + timeout, result.state);
+      if (!linked.changes) return;
       await update(issue.id, 'office', 'call_attempt', `SpareKey called @${issue.worker_handle} for ${issue.property_code} (${job.kind}).`);
+      const latest = await one('SELECT * FROM sparekey_calls WHERE id=?', result.call.id);
+      if (latest && latest.status !== 'ringing') await onCallResult(latest);
       return;
     }
     return retry(job, result.state);
+  }
+  async function runJob(job, now) {
+    const lease = Math.max(clock(), Number(job.updated_at)+1);
+    const claimed = await run("UPDATE sparekey_automation_jobs SET state='running',updated_at=? WHERE job_key=? AND state=? AND updated_at=? AND run_at<=?",
+      lease, job.job_key, job.state, job.updated_at, now);
+    if (!claimed.changes) return;
+    job = { ...job, lease };
+    try { await process(job); }
+    catch (error) {
+      console.error('SpareKey automation job failed:', error.message);
+      await retry(job, 'system_error');
+    }
   }
   let busy = false;
   async function tick() {
@@ -129,15 +147,12 @@ export async function createAutomation(db, calls, { clock = Date.now, intervalMs
       const now = clock();
       await run("UPDATE sparekey_automation_jobs SET state=CASE WHEN call_id IS NULL THEN 'pending' ELSE 'waiting' END WHERE state='running' AND updated_at<?", now - 120000);
       await run("UPDATE sparekey_automation_jobs SET state='pending',run_at=?,updated_at=? WHERE state='needs_attention' AND issue_id IN (SELECT id FROM sparekey_issues WHERE state<>'done')", now, now);
-      const due = await all("SELECT * FROM sparekey_automation_jobs WHERE state IN ('pending','waiting') AND run_at<=? ORDER BY run_at LIMIT 30", now);
-      for (const job of due) {
-        const claimed = await run("UPDATE sparekey_automation_jobs SET state='running',updated_at=? WHERE job_key=? AND state=? AND run_at<=?", clock(), job.job_key, job.state, now);
-        if (!claimed.changes) continue;
-        try { await process(job); }
-        catch (error) {
-          console.error('SpareKey automation job failed:', error.message);
-          await retry(job, 'system_error');
-        }
+      const due = await all("SELECT * FROM sparekey_automation_jobs WHERE state IN ('pending','waiting') AND run_at<=? ORDER BY run_at LIMIT 60", now);
+      const oldestByIssue = new Map();
+      for (const job of due) if (!oldestByIssue.has(job.issue_id)) oldestByIssue.set(job.issue_id, job);
+      const unique = [...oldestByIssue.values()];
+      for (let index = 0; index < unique.length; index += 4) {
+        await Promise.all(unique.slice(index, index + 4).map(job => runJob(job, now)));
       }
     } finally { busy = false; }
   }
@@ -147,20 +162,25 @@ export async function createAutomation(db, calls, { clock = Date.now, intervalMs
       if (!job) return;
       if (call.status === 'declined' || call.status === 'ended') return retry(job, call.status);
       if (call.status === 'accepted') {
-        await run("UPDATE sparekey_automation_jobs SET run_at=?,updated_at=? WHERE job_key=?", clock() + 180000, clock(), job.job_key);
+        await revise(job, "state='waiting',run_at=?", clock() + 180000);
         return;
       }
       if (call.status !== 'completed') return;
-      const feedback = parseWorkerFeedback(call.summary, clock());
-      if (call.appointment_at && Number(call.appointment_at) > clock()) feedback.appointment = Number(call.appointment_at);
+      const dialogue = await one('SELECT notes,decision FROM sparekey_call_dialogue WHERE call_id=?', call.id);
+      const feedback = dialogue ? JSON.parse(dialogue.decision) : assessWorkerFeedback(call.summary, {
+        now: clock(), timezone, purpose: call.purpose,
+        appointmentAt: Number(call.appointment_at) > clock() ? Number(call.appointment_at) : null
+      });
+      if (feedback.appointment <= clock()) feedback.appointment = null;
+      if (feedback.checkBack <= clock()) feedback.checkBack = null;
       const issue = await one('SELECT * FROM sparekey_issues WHERE id=?', call.issue_id);
       if (!issue) return finish(job, 'issue_removed');
       if (issue.state === 'done') return finish(job, 'already_complete');
-      await update(issue.id, 'office', 'worker_feedback', `@${call.to_handle}: ${feedback.note}`);
+      await update(issue.id, 'office', 'worker_feedback', `@${call.to_handle}: ${dialogue?.notes || feedback.note}`);
       if (feedback.declined) return retry(job, 'worker_declined');
       if (feedback.done) {
         await run("UPDATE sparekey_issues SET state='done',next_followup_at=NULL,updated_at=? WHERE id=?", clock(), issue.id);
-        await update(issue.id, 'guest', 'completed', `The worker confirmed that the ${issue.property_code} task is complete.`);
+        await update(issue.id, 'guest', 'completed', `The worker confirmed that the ${issue.property_code} task is complete. If the problem remains, tell SpareKey and I’ll reopen the case.`);
         await run("UPDATE sparekey_automation_jobs SET state='done',last_result='completed',updated_at=? WHERE issue_id=? AND state<>'done'", clock(), issue.id);
         return;
       }
@@ -168,7 +188,11 @@ export async function createAutomation(db, calls, { clock = Date.now, intervalMs
       if (feedback.appointment) {
         await run(`INSERT INTO sparekey_task_schedule VALUES (?,?,?) ON CONFLICT(issue_id)
           DO UPDATE SET scheduled_at=excluded.scheduled_at,updated_at=excluded.updated_at`, issue.id, feedback.appointment, clock());
-        await update(issue.id, 'guest', 'scheduled', `The worker accepted the ${issue.property_code} task. Visit scheduled for ${new Date(feedback.appointment).toISOString()}.`);
+        await update(issue.id, 'guest', 'scheduled', `Visit scheduled for ${new Intl.DateTimeFormat('en-GB', { dateStyle:'medium', timeStyle:'short', timeZone:timezone }).format(feedback.appointment)} (${timezone}) at ${issue.property_code}.`);
+      } else if (feedback.parts) {
+        await update(issue.id, 'guest', 'parts_pending', `The worker is waiting for a part for ${issue.property_code}. SpareKey will check again.`);
+      } else if (feedback.checkBack) {
+        await update(issue.id, 'guest', 'progress', `The worker is still handling the ${issue.property_code} task. SpareKey has scheduled another check-in.`);
       } else if (call.purpose === 'followup') {
         await update(issue.id, 'guest', 'progress', `The ${issue.property_code} task is still in progress. SpareKey will check again.`);
       } else {
@@ -177,8 +201,10 @@ export async function createAutomation(db, calls, { clock = Date.now, intervalMs
       }
       const baseline = clock() + (issue.urgency === 'urgent' ? 30 : 120) * MINUTE;
       const storedVisit = feedback.appointment || Number((await one('SELECT scheduled_at FROM sparekey_task_schedule WHERE issue_id=?', issue.id))?.scheduled_at || 0);
-      const next = Math.max(baseline, storedVisit ? storedVisit + 30 * MINUTE : 0);
+      const next = feedback.checkBack > clock() ? feedback.checkBack :
+        Math.max(baseline, !feedback.parts && storedVisit ? storedVisit + 30 * MINUTE : 0);
       await run('UPDATE sparekey_issues SET next_followup_at=?,reminded_at=NULL WHERE id=?', next, issue.id);
+      if (feedback.checkBack) await update(issue.id, 'office', 'callback_scheduled', `SpareKey will call @${call.to_handle} back at ${new Date(next).toISOString()}.`);
       await finish(job, 'accepted');
       await enqueue(issue.id, 'followup', next);
     });
@@ -190,10 +216,51 @@ export async function createAutomation(db, calls, { clock = Date.now, intervalMs
       ON CONFLICT(job_key) DO UPDATE SET state='waiting',run_at=excluded.run_at,call_id=excluded.call_id,last_result='manual_call',updated_at=excluded.updated_at`,
       key, call.issue_id, 'dispatch', 'waiting', now + 120000, 0, call.id, 'manual_call', now, now);
   }
+  async function guestFeedback(issueId, outcome, note) {
+    return db.transaction(async () => {
+      const issue = await one('SELECT * FROM sparekey_issues WHERE id=?', issueId);
+      if (!issue) return null;
+      const closed = issue.state === 'done';
+      if (closed && outcome === 'resolved') return { state: 'done', changed: false };
+      const prior = await one(`SELECT body FROM sparekey_updates WHERE issue_id=? AND kind='guest_feedback'
+        AND audience='office' AND created_at>=? ORDER BY created_at DESC LIMIT 1`, issueId, clock()-MINUTE);
+      if (prior?.body === note && !closed && outcome === 'unresolved') return { state: issue.state, changed: false };
+      await update(issueId, 'office', 'guest_feedback', note);
+      if (outcome === 'resolved') {
+        await run("UPDATE sparekey_issues SET state='done',next_followup_at=NULL,updated_at=? WHERE id=?", clock(), issueId);
+        await run("UPDATE sparekey_automation_jobs SET state='done',last_result='guest_confirmed',updated_at=? WHERE issue_id=?", clock(), issueId);
+        await run("UPDATE sparekey_calls SET status='ended',updated_at=? WHERE issue_id=? AND status IN ('ringing','accepted')", clock(), issueId);
+        await update(issueId, 'guest', 'guest_confirmed', 'You confirmed the issue is resolved. I closed the case.');
+        return { state: 'done', changed: true };
+      }
+      const now = clock();
+      await update(issueId, 'worker', 'guest_message', `The guest reports that the issue remains: ${note}`);
+      if (closed) {
+        await run('DELETE FROM sparekey_task_schedule WHERE issue_id=?', issueId);
+        await run("UPDATE sparekey_issues SET state='waiting',next_followup_at=?,reminded_at=NULL,updated_at=? WHERE id=?", now, now, issueId);
+        await enqueue(issueId, 'dispatch', now);
+        await update(issueId, 'guest', 'reopened', 'I reopened the case and will call the assigned worker again.');
+      } else {
+        await run('UPDATE sparekey_issues SET updated_at=?,reminded_at=NULL WHERE id=?', now, issueId);
+        const pending = await one("SELECT job_key FROM sparekey_automation_jobs WHERE issue_id=? AND state IN ('pending','waiting','running')", issueId);
+        if (!pending) {
+          await enqueue(issueId, issue.state === 'waiting' ? 'dispatch' : 'followup', now);
+          await run('UPDATE sparekey_issues SET next_followup_at=? WHERE id=?', now, issueId);
+        }
+        await update(issueId, 'guest', 'guest_feedback_received', 'I recorded that the issue is still open and will check again.');
+      }
+      return { state: closed ? 'waiting' : issue.state, changed: true };
+    });
+  }
+  async function wakeWorker(handle) {
+    await run(`UPDATE sparekey_automation_jobs SET run_at=?,updated_at=?
+      WHERE state='pending' AND last_result IN ('offline','not_opted_in','no_worker_route','push_failed')
+      AND issue_id IN (SELECT id FROM sparekey_issues WHERE worker_handle=? AND state<>'done')`, clock(), clock(), handle);
+  }
   const timer = intervalMs > 0 ? setInterval(() => void tick().catch((error) => console.error('SpareKey automation tick failed:', error.message)), intervalMs) : null;
   timer?.unref?.();
-  return { enqueue, tick, onCallResult, attachManualCall, async jobs(ownerId) {
+  return { enqueue, tick, onCallResult, attachManualCall, guestFeedback, wakeWorker, async jobs(ownerId) {
     return all(`SELECT j.job_key,j.issue_id,j.kind,j.state,j.run_at,j.attempts,j.last_result
-      FROM sparekey_automation_jobs j JOIN sparekey_issues i ON i.id=j.issue_id WHERE i.owner_id=? ORDER BY j.run_at LIMIT 100`, ownerId);
+      FROM sparekey_automation_jobs j JOIN sparekey_issues i ON i.id=j.issue_id WHERE i.owner_id=? ORDER BY j.state='done',j.run_at LIMIT 100`, ownerId);
   }, stop() { if (timer) clearInterval(timer); } };
 }

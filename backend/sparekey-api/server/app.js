@@ -5,14 +5,17 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createAuth } from './auth.js';
 import { createCalls } from './calls.js';
+import { createWorkerInterpreter } from './worker-language-model.js';
 import { createAutomation } from './automation.js';
 import { createBrainBridge } from './brain-bridge.js';
+import { createBrainIntake } from './brain-intake.js';
 import { createPush } from './push.js';
 import { createSpareKeyOps } from './sparekey-ops.js';
 import { createSpareKeyPublic } from './sparekey-public.js';
+import { finalizeWav } from './gradium-wav.js';
 
 const root = resolve(process.cwd());
-export async function createApp(env = process.env, { serverless = false, openDatabase } = {}) {
+export async function createApp(env = process.env, { serverless = false, openDatabase, runAgentTimer = !serverless } = {}) {
 if (!openDatabase) throw new Error('SpareKey database adapter is missing.');
 if (env.NODE_ENV === 'production' && (!env.SPAREKEY_OFFICE_EMAIL || !env.SPAREKEY_SETUP_TOKEN || !env.PUSH_PUBLIC_KEY || !env.PUSH_PRIVATE_KEY || !env.GRADIUM_API_KEY)) throw new Error('SpareKey production credentials are incomplete.');
 if (env.NODE_ENV === 'production' && serverless && (!env.TURSO_DATABASE_URL || !env.TURSO_AUTH_TOKEN)) throw new Error('SpareKey hosted database credentials are incomplete.');
@@ -39,7 +42,9 @@ const gradium = {
       signal: AbortSignal.timeout(20000)
     });
     if (!response.ok) throw Object.assign(new Error('Voice reply is unavailable.'), { status: 502 });
-    return { buffer: Buffer.from(await response.arrayBuffer()), contentType: 'audio/wav' };
+    const wav = Buffer.from(await response.arrayBuffer());
+    try { return { buffer: finalizeWav(wav), contentType: 'audio/wav' }; }
+    catch { throw Object.assign(new Error('Voice reply is unavailable.'), { status: 502 }); }
   },
   async transcribeAudioBuffer({ audioBase64, language = 'en' }) {
     const audio = Buffer.from(audioBase64, 'base64');
@@ -60,15 +65,11 @@ const gradium = {
 
 const push = await createPush(db, auth, env);
 const publicAgent = await createSpareKeyPublic(db, gradium, env, hooks, push);
-const calls = await createCalls(db, auth, push);
-const automation = await createAutomation(db, calls, { intervalMs: serverless ? 0 : 10000 });
+const calls = await createCalls(db, auth, push, { timezone: env.SPAREKEY_PROPERTY_TZ, interpretWorker: createWorkerInterpreter(env) });
+const automation = await createAutomation(db, calls, { intervalMs: runAgentTimer ? 10000 : 0, timezone: env.SPAREKEY_PROPERTY_TZ });
 calls.setAutomation(automation);
 const bridge = await createBrainBridge(db, auth, calls, push, env);
-Object.assign(hooks, { enqueue: async (...args) => {
-  const key = await automation.enqueue(...args);
-  if (serverless && args[1] === 'dispatch') await automation.tick();
-  return key;
-}, jobs: automation.jobs });
+Object.assign(hooks, { enqueue: automation.enqueue, jobs: automation.jobs, guestFeedback: automation.guestFeedback, brainIntake: await createBrainIntake(db, env) });
 
 app.use('/api/auth', auth.router);
 app.use('/api', push.router);

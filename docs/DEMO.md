@@ -28,6 +28,12 @@ Allow the microphone and notifications on the phone when asked.
 
 ## The story
 
+0. **The guest app** (http://localhost:3100). Type or tap the orb and say "the radiator in the bedroom is cold";
+   SpareKey asks for the property code (**LST-7304**, Loft 31) and the name (**Anna**), then sends the report. Within
+   about 15 s the case brain's booking (technician and time), its reply and the caretaker ticket appear as chat
+   bubbles and the ticket progress bar moves to *in progress*. Answer "it's fixed" or "still cold" to close or reopen
+   the case. Other stays: **LST-7302** Katrin (Balcony 21), **LST-7301** Felix (Studio 11).
+
 1. **A guest writes or talks** (http://localhost:8000/guest). Pick a reservation, press the mic and describe a
    problem ("there is a leak in the bathroom"). Every step is timed: speech to text, each agent, text to speech.
    Follow up with a correction and "when does the technician come?": the brain stays on the same case, does not
