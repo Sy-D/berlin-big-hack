@@ -30,6 +30,7 @@ import {
   type Provider,
 } from "./verify";
 import { upgradeVoice, voiceRoute, type VoiceEnvironment } from "./voice";
+import { MAP_PREFIX, mapProxy } from "./map-proxy";
 const cookie = "__Host-sparekey";
 const options = { secure: true, httpOnly: true, sameSite: "Strict" as const, path: "/" };
 const pin = z.string().regex(/^\d{6}$/);
@@ -382,6 +383,8 @@ export function createApp(config: Config) {
     c.set("vital", { metric: name, value, page: route, release });
     return c.body(null, 204);
   });
+  const map = mapProxy();
+  app.get(MAP_PREFIX + "*", (c) => map(new URL(c.req.url).pathname.slice(MAP_PREFIX.length)));
   app.route(
     "/api",
     caseRoutes({
