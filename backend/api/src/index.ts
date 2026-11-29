@@ -55,6 +55,7 @@ const server = withStaticSite(
       },
       provider: vonage(config.VONAGE_APPLICATION_ID, config.VONAGE_PRIVATE_KEY),
       guest: reservationAccess(db, config.DEMO_KEY_BOX_CODE),
+      staff2faMockCode: config.STAFF_2FA_MOCK_CODE,
     }),
   ),
   // The release image sets WEB_ROOT to the built web app; development serves it with Vite.

@@ -125,9 +125,20 @@ make run DATA=../../../arbio-bbh-2026/data   # offline / in-memory on :8000
 > **Poppy path note:** Do not run `backend/sparekey-api` from a directory path containing a dot-prefixed folder (such as
 > `~/.t3/...`); static file serving rejects dot-path segments. Clone or run it from a normal path without leading dots.
 
-**Demo login (`/ops`):** use `STAFF_EMAIL` (`staff@sparekey.example`) and `STAFF_PASSWORD` (`local-demo-password`) from
-`.env.example`, plus a 6-digit TOTP code from the gitignored enrollment file `.env.staff-enrollment.json` created by
-`bun run db:seed`. Never commit `.env` or `.env.staff-enrollment.json`.
+### Test credentials (local)
+
+These are the local demo values from `.env.example`; they only work against your own local stack.
+
+| Field         | Value                                                                                                                      |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| URL           | http://localhost:5173/ → **Log in**                                                                                        |
+| Email         | `staff@sparekey.example`                                                                                                   |
+| Password      | `local-demo-password`                                                                                                      |
+| Second factor | `123456` (local demo code from `.env`; otherwise the TOTP from `.env.staff-enrollment.json`, created by `bun run db:seed`) |
+
+The live demo at https://34-49-226-54.sslip.io/ uses a separate staff account with a strong password and a real second
+factor. Ask the team for access; its credentials are deliberately not in this public repository. Never commit `.env` or
+`.env.staff-enrollment.json`.
 
 | Port    | Service                                   |
 | ------- | ----------------------------------------- |
