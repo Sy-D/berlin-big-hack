@@ -60,14 +60,14 @@ The Playwright server reads the CSP from the production Caddyfile and applies it
 
 ## Operator board
 
-The board on `/ops` needs the real API and Postgres, so it has its own Playwright config. `scripts/serve-ops.ts` serves the built app on port 4191 under the production CSP and answers `/api/*` and `/auth/*` with `createApp` from `apps/api`. On start it resets the database named in `OPS_E2E_DATABASE_URL` (the name must end in `_test`), migrates it, seeds one staff user with TOTP and the demo building, and writes the generated credentials to `node_modules/.cache/ops-e2e/credentials.json` (mode 0600, untracked).
+The board on `/ops` needs the real API and Postgres, so it has its own Playwright config. `scripts/serve-ops.ts` serves the built app on port 4191 under the production CSP and answers `/api/*` and `/auth/*` with `createApp` from `apps/api`. On start it resets the database named in `OPS_E2E_DATABASE_URL` (the name must end in `_test`), migrates it, seeds an operator with TOTP, a technician with TOTP ("Demo technician") and the demo building, and writes the generated credentials to `node_modules/.cache/ops-e2e/credentials.json` (mode 0600, untracked).
 
 ```sh
 RENDERER=redact bun run build   # or react-dom
 OPS_E2E_DATABASE_URL=postgresql://…/spare_key_ops_test bun run test:ops
 ```
 
-The test signs in through `/auth/login` and `/auth/verify/totp`, has guest A (unit 4) and guest B (unit 7) report through `POST /api/guest/cases`, and checks that the card appears without a reload, that the widening waits for an approval with its `because:` line, that approving turns the scope to `multi_unit`, that a reload shows the same board, and that "Assign to me" moves the card to the technician column. It runs axe after each step and fails on any CSP violation, console error or unexpected 4xx/5xx response. A second test opens `/ops` without a session and expects the redirect to `/sign-in`.
+The test signs in through `/auth/login` and `/auth/verify/totp`, has guest A (unit 4) and guest B (unit 7) report through `POST /api/guest/cases`, and checks that the card appears without a reload with plain-text scope ("Unit 4") and reason, that the widening waits for an approval with its `because:` line, that the approval comes before the ticket columns on a 390 px screen, that approving turns the scope to "Units 4 and 7", that a reload shows the same board, and that "Assign to Demo technician" moves the card to the technician column with the technician named as assignee. It runs axe after each step and fails on any CSP violation, console error or unexpected 4xx/5xx response. A second test opens `/ops` without a session and expects the redirect to `/sign-in`.
 
 | Gate              | Temporary change                                                                  | Result                                                                                                                   |
 | ----------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
