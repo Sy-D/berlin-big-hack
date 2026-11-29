@@ -10,6 +10,12 @@ dist/
 .terraform/
 
 # Blender (the .blend embeds local paths; rebuild it with -- --save-blend)
-assets3d/apartment.blend
+assets3d/*.blend
 *.blend1
 __pycache__/
+
+# bake_variants.py also writes the looks of the PR #40 comparison; the landing page draws only the textured one.
+apps/web/public/models/textured/apartment_flat.glb
+apps/web/public/models/textured/apartment_ao.glb
+apps/web/public/models/textured/apartment_baked.glb
+assets3d/variants/
