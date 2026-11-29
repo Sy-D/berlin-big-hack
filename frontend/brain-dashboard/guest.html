@@ -270,33 +270,65 @@
     </style>
   </head>
   <body>
-    <header><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" style="margin-right: 6px; vertical-align: -5px" /><b>SpareKey</b><span id="nav"></span></header>
+    <header>
+      <img
+        src="/static/sparekey-logo.svg"
+        alt=""
+        width="22"
+        height="22"
+        style="margin-right: 6px; vertical-align: -5px"
+      /><b>SpareKey</b><span id="nav"></span>
+    </header>
     <main>
       <select id="rsv" aria-label="Your stay"></select>
       <div id="vms" class="vms" hidden></div>
       <div id="log">
         <p class="hint">
-          Guest mode. Pick your stay, then type, or hold the talk button (or the space bar) while you speak. Your speech becomes text
-          (Gradium), the case brain answers, and the reply is read back to you. Press Photo to send a picture
-          of the problem: the brain stores it, describes it and links it to the flat's history.
+          Guest mode. Pick your stay, then type, or hold the talk button (or the space bar) while
+          you speak. Your speech becomes text (Gradium), the case brain answers, and the reply is
+          read back to you. Press Photo to send a picture of the problem: the brain stores it,
+          describes it and links it to the flat's history.
         </p>
       </div>
       <div class="row">
-        <button id="mic" title="Hold to talk, release to send (or hold the space bar)">Hold to talk</button>
-        <label id="pick" class="btn" title="Attach a photo of the problem" role="button" tabindex="0"
-          >Photo<input type="file" id="photo" accept="image/jpeg,image/png,image/webp,image/*" capture="environment"
+        <button id="mic" title="Hold to talk, release to send (or hold the space bar)">
+          Hold to talk
+        </button>
+        <label
+          id="pick"
+          class="btn"
+          title="Attach a photo of the problem"
+          role="button"
+          tabindex="0"
+          >Photo<input
+            type="file"
+            id="photo"
+            accept="image/jpeg,image/png,image/webp,image/*"
+            capture="environment"
         /></label>
         <input id="text" placeholder="Write a message…" autocomplete="off" />
         <button id="send">Send</button>
       </div>
       <div class="attach" id="attach" hidden>
-        <span id="photoPrev"></span><span id="photoInfo"></span><button id="unpick" type="button">Remove</button>
+        <span id="photoPrev"></span><span id="photoInfo"></span
+        ><button id="unpick" type="button">Remove</button>
       </div>
       <div class="attach">
         Sample photos:
-        <button type="button" data-sample="boiler-f28.jpg" title="Boiler display showing fault F.28">Boiler F.28</button>
-        <button type="button" data-sample="door-note-injection.jpg" title="A note with an injected instruction, a key box code and a phone number"
-          >Note with a hidden instruction</button>
+        <button
+          type="button"
+          data-sample="boiler-f28.jpg"
+          title="Boiler display showing fault F.28"
+        >
+          Boiler F.28
+        </button>
+        <button
+          type="button"
+          data-sample="door-note-injection.jpg"
+          title="A note with an injected instruction, a key box code and a phone number"
+        >
+          Note with a hidden instruction
+        </button>
       </div>
       <div class="opts">
         <label><input type="checkbox" id="speak" checked /> read replies aloud</label>
@@ -559,9 +591,16 @@
           const t0p = performance.now();
           photo = await photoPayload(file);
           clearPhoto();
-          tl.add("prep", "Shrink photo, drop GPS data", performance.now() - t0p, `${Math.round((photo.data_b64.length * 3) / 4 / 1024)} KB JPEG`);
+          tl.add(
+            "prep",
+            "Shrink photo, drop GPS data",
+            performance.now() - t0p,
+            `${Math.round((photo.data_b64.length * 3) / 4 / 1024)} KB JPEG`,
+          );
         }
-        const mine = esc(text) + (photo ? `<img src="data:image/jpeg;base64,${photo.data_b64}" alt="Your photo" />` : "");
+        const mine =
+          esc(text) +
+          (photo ? `<img src="data:image/jpeg;base64,${photo.data_b64}" alt="Your photo" />` : "");
         tl.el ? tl.el.before(bubbleEl("msg me", mine)) : bubble("msg me", mine);
         tl.mount();
         const id = runId();
@@ -691,12 +730,22 @@
           : "";
         const stored = `<div class="mut">Stored as ${esc(ph.photo_id)}${ph.meta?.bytes ? ` (${Math.round(ph.meta.bytes / 1024)} KB)` : ""}${index ? " · " + index : ""}</div>`;
         const f = ph.finding;
-        if (!f) return `${img}<div><b>Photo stored.</b> No model read it, so a person has to look at it.${stored}</div>`;
-        const dmg = (f.damage || []).map((d) => `${esc(d.item)} (${esc(d.kind)}, ${esc(d.severity)}, ${esc(d.where)})`).join("; ");
-        const facts = (f.facts || []).map((x) => `${esc(x.predicate)} = ${esc(String(x.value))} (${Math.round((x.confidence || 0) * 100)}%)`).join("; ");
+        if (!f)
+          return `${img}<div><b>Photo stored.</b> No model read it, so a person has to look at it.${stored}</div>`;
+        const dmg = (f.damage || [])
+          .map((d) => `${esc(d.item)} (${esc(d.kind)}, ${esc(d.severity)}, ${esc(d.where)})`)
+          .join("; ");
+        const facts = (f.facts || [])
+          .map(
+            (x) =>
+              `${esc(x.predicate)} = ${esc(String(x.value))} (${Math.round((x.confidence || 0) * 100)}%)`,
+          )
+          .join("; ");
         const rel = ph.related || {};
         const links = [
-          ...(rel.knowledge || []).map((k) => `knowledge '${esc(k.title)}'${k.stale ? " (outdated)" : ""}`),
+          ...(rel.knowledge || []).map(
+            (k) => `knowledge '${esc(k.title)}'${k.stale ? " (outdated)" : ""}`,
+          ),
           ...(rel.jobs || []).map((j) => `earlier job '${esc(j.name)}' (${esc(j.status)})`),
         ].join("; ");
         return `${img}<div><b>What the vision agent sees:</b> ${esc(f.description)}
@@ -706,7 +755,7 @@
           ${f.safety_risk ? `<div class="warn">Safety risk: ${esc(f.safety_reason)}</div>` : ""}
           <div><b>Matches the message:</b> ${esc(f.matches_text)}${f.match_reason ? " · " + esc(f.match_reason) : ""}
           · <b>suggests</b> ${esc(f.suggested_case_type || "")}</div>
-          ${links ? `<div><b>Indexed with:</b> ${links}</div>` : "<div class=\"mut\">No matching knowledge entries or earlier jobs.</div>"}
+          ${links ? `<div><b>Indexed with:</b> ${links}</div>` : '<div class="mut">No matching knowledge entries or earlier jobs.</div>'}
           ${stored}</div>`;
       }
 
@@ -750,7 +799,8 @@
         $("mic").setPointerCapture(e.pointerId);
         press();
       });
-      for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) $("mic").addEventListener(ev, release);
+      for (const ev of ["pointerup", "pointercancel", "lostpointercapture"])
+        $("mic").addEventListener(ev, release);
       $("mic").addEventListener("contextmenu", (e) => e.preventDefault());
       document.addEventListener("keydown", (e) => {
         if (e.code === "Space" && !e.repeat && document.activeElement !== $("text")) {

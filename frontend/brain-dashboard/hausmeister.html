@@ -204,18 +204,29 @@
   <body>
     <header>
       <h1>
-        <img src="/static/sparekey-logo.svg" alt="" width="22" height="22" style="margin-right: 6px; vertical-align: -5px" /><span>SpareKey</span>
+        <img
+          src="/static/sparekey-logo.svg"
+          alt=""
+          width="22"
+          height="22"
+          style="margin-right: 6px; vertical-align: -5px"
+        /><span>SpareKey</span>
         Hausmeister
       </h1>
       <span id="nav"></span>
-      <span class="small">Preview of the Hausmeister portal: one login per caretaker comes later.
-        <a href="http://localhost:5173/hausmeister">3D view</a> (web app dev server).</span>
+      <span class="small"
+        >Preview of the Hausmeister portal: one login per caretaker comes later.
+        <a href="http://localhost:5173/hausmeister">3D view</a> (web app dev server).</span
+      >
     </header>
     <main>
       <section class="card">
         <h2>Hausmeister</h2>
         <div id="people"></div>
-        <label><input type="checkbox" id="showClosed" style="width: auto" /> show removed and archived</label>
+        <label
+          ><input type="checkbox" id="showClosed" style="width: auto" /> show removed and
+          archived</label
+        >
       </section>
       <section class="card">
         <h2 id="boardTitle">Tickets</h2>
@@ -226,7 +237,15 @@
       </section>
     </main>
     <script>
-      const STATUSES = ["open", "acknowledged", "in_progress", "waiting", "blocked", "done", "cancelled"];
+      const STATUSES = [
+        "open",
+        "acknowledged",
+        "in_progress",
+        "waiting",
+        "blocked",
+        "done",
+        "cancelled",
+      ];
       let people = [],
         tickets = [],
         transitions = {},
@@ -249,7 +268,9 @@
       function renderPeople() {
         $("people").innerHTML = people
           .map(
-            (h) => `<button type="button" class="hm ${h.id === hm ? "cur" : ""}" data-hm="${esc(h.id)}">
+            (
+              h,
+            ) => `<button type="button" class="hm ${h.id === hm ? "cur" : ""}" data-hm="${esc(h.id)}">
               <b>${esc(h.name)}</b> <span class="small">${esc(h.area)}</span><br />
               <span class="small">${h.buildings.map((b) => esc(b.name)).join(", ")}</span><br />
               <span class="pill">${h.open} open</span> ${h.blocked ? `<span class="pill P1">${h.blocked} blocked</span>` : ""}
@@ -273,14 +294,18 @@
           const list = mine.filter((t) => t.status === s);
           return `<div class="col"><h3>${s.replace("_", " ")} · ${list.length}</h3>${list
             .map(
-              (t) => `<button type="button" class="tk ${esc(t.status)} ${t.id === cur ? "cur" : ""}" data-t="${esc(t.id)}">
+              (
+                t,
+              ) => `<button type="button" class="tk ${esc(t.status)} ${t.id === cur ? "cur" : ""}" data-t="${esc(t.id)}">
                 <span class="pill ${esc(t.priority)}">${esc(t.priority)}</span> ${esc(t.title)}<br />
                 <span class="small">${esc(t.unit_id || t.building_id)} · ${t.changes} changes${t.removed ? " · removed" : ""}${t.archived ? " · archived" : ""}</span>
               </button>`,
             )
             .join("")}</div>`;
         }).join("");
-        document.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => showTicket(b.dataset.t)));
+        document
+          .querySelectorAll("[data-t]")
+          .forEach((b) => b.addEventListener("click", () => showTicket(b.dataset.t)));
       }
 
       function evidenceHtml(list) {
@@ -288,7 +313,9 @@
         return `<div class="small">evidence: ${list
           .map((e) => {
             const url = e.kind === "web" ? safeUrl(e.ref) : "";
-            const ref = url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(e.ref)}</a>` : esc(e.ref);
+            const ref = url
+              ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(e.ref)}</a>`
+              : esc(e.ref);
             return `[${esc(e.kind)}] ${ref}${e.quote ? ` “${esc(e.quote)}”` : ""}`;
           })
           .join("; ")}</div>`;
@@ -333,7 +360,10 @@
             <div class="row">
               <select id="to" style="width:auto">${next.map((s) => `<option>${esc(s)}</option>`).join("")}</select>
               <button type="button" class="act" data-do="status">Set status</button>
-              <select id="re" style="width:auto">${people.filter((h) => h.id !== t.hausmeister_id).map((h) => `<option value="${esc(h.id)}">${esc(h.name)}</option>`).join("")}</select>
+              <select id="re" style="width:auto">${people
+                .filter((h) => h.id !== t.hausmeister_id)
+                .map((h) => `<option value="${esc(h.id)}">${esc(h.name)}</option>`)
+                .join("")}</select>
               <button type="button" class="act sec" data-do="reassign">Reassign</button>
             </div>
             <div class="row">
@@ -353,13 +383,17 @@
             .slice()
             .reverse()
             .map(
-              (h) => `<li><b>${esc(h.type)}</b> <span class="small">${esc(h.at.slice(11, 19))} · ${esc(h.actor)}</span><br />${esc(h.summary)}
+              (
+                h,
+              ) => `<li><b>${esc(h.type)}</b> <span class="small">${esc(h.at.slice(11, 19))} · ${esc(h.actor)}</span><br />${esc(h.summary)}
                 ${h.reason ? `<div class="small">argument: ${esc(h.reason)}</div>` : ""}
                 ${evidenceHtml(h.evidence)}
                 ${h.reasoning.length ? `<ol class="chain small">${h.reasoning.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}</li>`,
             )
             .join("")}</ol>`;
-        document.querySelectorAll("[data-do]").forEach((b) => b.addEventListener("click", () => act(t, b.dataset.do)));
+        document
+          .querySelectorAll("[data-do]")
+          .forEach((b) => b.addEventListener("click", () => act(t, b.dataset.do)));
       }
 
       function trace() {

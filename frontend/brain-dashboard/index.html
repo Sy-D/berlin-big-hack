@@ -827,7 +827,15 @@
   </head>
   <body>
     <header>
-      <h1><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" style="margin-right: 6px; vertical-align: -5px" /><span>SpareKey</span> case brain</h1>
+      <h1>
+        <img
+          src="/static/sparekey-logo.svg"
+          alt=""
+          width="22"
+          height="22"
+          style="margin-right: 6px; vertical-align: -5px"
+        /><span>SpareKey</span> case brain
+      </h1>
       <span id="nav"></span>
       <span id="status"></span>
       <a class="pill" href="http://localhost:6006" target="_blank" rel="noopener"
@@ -1080,7 +1088,9 @@
         $("status").innerHTML = [
           ["LLM " + (s.llm ? s.model : "off (fallback)"), s.llm],
           [
-            "reasoning: " + (s.reasoning?.label || "?") + (s.reasoning?.jev_fast_triage ? " · Jev fast triage" : ""),
+            "reasoning: " +
+              (s.reasoning?.label || "?") +
+              (s.reasoning?.jev_fast_triage ? " · Jev fast triage" : ""),
             s.llm,
           ],
           ["graph", s.graph],
@@ -1490,7 +1500,10 @@
           );
         chat.typing("SpareKey is working…");
         try {
-          const photo = role === "guest" && $("photo").files[0] ? await photoPayload($("photo").files[0]) : null;
+          const photo =
+            role === "guest" && $("photo").files[0]
+              ? await photoPayload($("photo").files[0])
+              : null;
           if (photo) chat.typing("SpareKey is reading the photo and the message…");
           const res = await post("/api/ask", {
             text,
@@ -1544,11 +1557,16 @@
         if (!ph) return "";
         const img = `<img src="/api/photos/${esc(ph.photo_id)}" alt="Photo sent by the guest" />`;
         const f = ph.finding;
-        if (!f) return `<div class="seen">${img}<div>Photo stored. No model read it, so a person has to look at it.</div></div>`;
-        const dmg = (f.damage || []).map((d) => `${esc(d.item)} (${esc(d.kind)}, ${esc(d.severity)})`).join("; ");
+        if (!f)
+          return `<div class="seen">${img}<div>Photo stored. No model read it, so a person has to look at it.</div></div>`;
+        const dmg = (f.damage || [])
+          .map((d) => `${esc(d.item)} (${esc(d.kind)}, ${esc(d.severity)})`)
+          .join("; ");
         const rel = ph.related || {};
         const links = [
-          ...(rel.knowledge || []).map((k) => `knowledge '${esc(k.title)}'${k.stale ? " (outdated)" : ""}`),
+          ...(rel.knowledge || []).map(
+            (k) => `knowledge '${esc(k.title)}'${k.stale ? " (outdated)" : ""}`,
+          ),
           ...(rel.jobs || []).map((j) => `earlier job '${esc(j.name)}' (${esc(j.status)})`),
         ].join("; ");
         return `<div class="seen">${img}<div><b>What the agent sees:</b> ${esc(f.description)}
@@ -1560,7 +1578,9 @@
       }
       $("photo").addEventListener("change", () => {
         const f = $("photo").files[0];
-        $("photoPrev").innerHTML = f ? `<img src="${URL.createObjectURL(f)}" alt="Photo to send" />` : "";
+        $("photoPrev").innerHTML = f
+          ? `<img src="${URL.createObjectURL(f)}" alt="Photo to send" />`
+          : "";
       });
 
       // ---------------- new scenario builder ----------------
@@ -1944,7 +1964,8 @@
         if (n.label === "Email" && p.read === "False") return "unread";
         if (n.label === "Amenity" && p.status && p.status !== "operational") return p.status;
         if (n.label === "Photo" && p.safety_risk === "True") return "photo shows a safety risk";
-        if (n.label === "Photo" && p.matches_text === "no") return "photo does not match the message";
+        if (n.label === "Photo" && p.matches_text === "no")
+          return "photo does not match the message";
         return "";
       }
       function nodeColor(n) {

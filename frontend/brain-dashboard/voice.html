@@ -141,7 +141,15 @@
     </style>
   </head>
   <body>
-    <header><img src="/static/sparekey-logo.svg" alt="" width="22" height="22" style="margin-right: 6px; vertical-align: -5px" /><b>SpareKey</b><span id="nav"></span></header>
+    <header>
+      <img
+        src="/static/sparekey-logo.svg"
+        alt=""
+        width="22"
+        height="22"
+        style="margin-right: 6px; vertical-align: -5px"
+      /><b>SpareKey</b><span id="nav"></span>
+    </header>
     <main>
       <div class="card">
         <div class="row">
@@ -159,8 +167,9 @@
       <div class="card" id="sparekeyCard" hidden>
         <b>Guest app (username calls, no phone number)</b>
         <p class="mut">
-          Invite the selected guest to the SpareKey app, then call them there. The brain only sends the reservation;
-          the SpareKey app knows the username and rings the guest's phone over the internet.
+          Invite the selected guest to the SpareKey app, then call them there. The brain only sends
+          the reservation; the SpareKey app knows the username and rings the guest's phone over the
+          internet.
         </p>
         <div class="row">
           <button id="invite">Invite guest to the app</button>
@@ -283,7 +292,9 @@
           // push-to-talk: only audio while the button is held counts; silence keeps the stream's clock running
           node.port.onmessage = (e) => ws.readyState === 1 && ws.send(holding ? e.data : SILENCE);
           $("talk").hidden = false;
-          state(`In call ${s.call_id}. Hold the button while you speak; release to send. Pressing interrupts the agent.`);
+          state(
+            `In call ${s.call_id}. Hold the button while you speak; release to send. Pressing interrupts the agent.`,
+          );
         };
         ws.onmessage = (e) => {
           if (typeof e.data !== "string") return play(e.data);
@@ -322,7 +333,9 @@
         if (holding === down) return;
         holding = down;
         $("talk").classList.toggle("on", down);
-        $("talk").textContent = down ? "Listening… release to send" : "Hold to talk (or hold the space bar)";
+        $("talk").textContent = down
+          ? "Listening… release to send"
+          : "Hold to talk (or hold the space bar)";
         if (down) clearPlayback();
         if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "talk", down }));
       }
@@ -348,7 +361,9 @@
 
       // Booked call-backs (the guest said yes to "shall we call you back?"), with a button to ring one now
       async function loadCallbacks() {
-        const data = await fetch("/api/callbacks").then((r) => r.json()).catch(() => ({ pending: [] }));
+        const data = await fetch("/api/callbacks")
+          .then((r) => r.json())
+          .catch(() => ({ pending: [] }));
         const box = $("cbs");
         box.replaceChildren();
         if (!data.pending.length) return;
@@ -357,11 +372,15 @@
         box.append(title);
         for (const c of data.pending) {
           const row = document.createElement("div");
-          const name = $("rsv").querySelector(`option[value="${c.reservation_id}"]`)?.textContent.split(" · ")[0] || c.reservation_id;
+          const name =
+            $("rsv")
+              .querySelector(`option[value="${c.reservation_id}"]`)
+              ?.textContent.split(" · ")[0] || c.reservation_id;
           row.textContent = `${name}: rings in ${Math.ceil(c.due_in_s / 60)} min `;
           const now = document.createElement("button");
           now.textContent = "Ring now";
-          now.onclick = () => fetch(`/api/callbacks/${c.callback_id}/now`, { method: "POST" }).then(loadCallbacks);
+          now.onclick = () =>
+            fetch(`/api/callbacks/${c.callback_id}/now`, { method: "POST" }).then(loadCallbacks);
           row.append(now);
           box.append(row);
         }
@@ -395,7 +414,11 @@
           .catch((e) => ($("sparekeyState").textContent = "Invite failed: " + e.message));
       $("ring").onclick = () =>
         sparekeyAction("/api/calls/outbound", { channel: "sparekey" }, "Ringing the guest's app…")
-          .then((out) => ($("sparekeyState").textContent = "Ringing the guest. Answer on their phone; the case and events update live."))
+          .then(
+            (out) =>
+              ($("sparekeyState").textContent =
+                "Ringing the guest. Answer on their phone; the case and events update live."),
+          )
           .catch((e) => ($("sparekeyState").textContent = "Call failed: " + e.message));
 
       $("go").onclick = () =>
