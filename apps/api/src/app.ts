@@ -22,6 +22,7 @@ import {
 } from "./staff";
 import {
   challenges,
+  expired,
   ipBucket,
   maskPhone,
   type Binding,
@@ -251,25 +252,26 @@ export function createApp(config: Config) {
   });
   app.post("/auth/verify/phone", async (c) => {
     const { id, code } = await input(c, verifyInput);
-    const finish = await verify.check(id, await withStaff(c, staffBinding), code);
     let attemptsLeft: number | undefined;
-    const token = await withStaff(c, async (tx, s) => {
-      const b = await staffBinding(tx, s);
-      if (!finish) return null;
-      const verdict = await finish(tx, b);
-      if (!verdict.verified) {
-        attemptsLeft = verdict.attemptsLeft;
-        await staff.recordFailure(tx, s.userId);
-        return null;
-      }
-      await tx
-        .update(schema.twoFactor)
-        .set({ lockedUntil: null, failedVerificationCount: 0 })
-        .where(eq(schema.twoFactor.userId, s.userId));
-      await tx.delete(schema.staffSession).where(eq(schema.staffSession.id, s.id));
-      return issue(tx, s.userId, "full");
-    });
-    return rotate(c, token, attemptsLeft);
+    const result = await verify.check(id, await withStaff(c, staffBinding), code, (finish) =>
+      withStaff(c, async (tx, s) => {
+        const b = await staffBinding(tx, s);
+        const verdict = await finish(tx, b);
+        if (!verdict.verified) {
+          attemptsLeft = verdict.attemptsLeft;
+          await staff.recordFailure(tx, s.userId);
+          return null;
+        }
+        await tx
+          .update(schema.twoFactor)
+          .set({ lockedUntil: null, failedVerificationCount: 0 })
+          .where(eq(schema.twoFactor.userId, s.userId));
+        await tx.delete(schema.staffSession).where(eq(schema.staffSession.id, s.id));
+        return issue(tx, s.userId, "full");
+      }),
+    );
+    if (result === expired) return c.json({ error: "expired" }, 401);
+    return rotate(c, result, attemptsLeft);
   });
   app.post("/auth/enroll/phone", async (c) => {
     const data = await input(c, enrollment);
@@ -285,20 +287,21 @@ export function createApp(config: Config) {
       (await staff.oldFactor(tx, s, oldCode)) ? enrollBinding(s, data) : null,
     );
     if (!binding) return c.body(null, 401);
-    const finish = await verify.check(id, binding, code);
-    if (!finish) return c.body(null, 401);
-    const ok = await withStaff(c, async (tx, s) => {
-      if (!(await finish(tx, enrollBinding(s, data))).verified) return false;
-      await tx
-        .insert(schema.phoneFactor)
-        .values({ userId: s.userId, ...data })
-        .onConflictDoUpdate({ target: schema.phoneFactor.userId, set: data });
-      await tx
-        .delete(schema.staffSession)
-        .where(and(eq(schema.staffSession.userId, s.userId), ne(schema.staffSession.id, s.id)));
-      return true;
-    });
-    return c.body(null, ok ? 204 : 401);
+    const ok = await verify.check(id, binding, code, (finish) =>
+      withStaff(c, async (tx, s) => {
+        if (!(await finish(tx, enrollBinding(s, data))).verified) return false;
+        await tx
+          .insert(schema.phoneFactor)
+          .values({ userId: s.userId, ...data })
+          .onConflictDoUpdate({ target: schema.phoneFactor.userId, set: data });
+        await tx
+          .delete(schema.staffSession)
+          .where(and(eq(schema.staffSession.userId, s.userId), ne(schema.staffSession.id, s.id)));
+        return true;
+      }),
+    );
+    if (ok === expired) return c.json({ error: "expired" }, 401);
+    return ok ? c.body(null, 204) : rejected(c);
   });
   app.get(voiceRoute, (c) =>
     upgradeVoice(c, config.voice, async (guestToken) => {
@@ -341,17 +344,20 @@ export function createApp(config: Config) {
   app.post("/guest/verify/key-box", async (c) => {
     const { id, code } = await input(c, verifyInput),
       b = await guest(c);
-    const finish = await verify.check(id, b, code);
-    if (!finish) return rejected(c);
-    const { key, attemptsLeft } = await db.transaction(async (tx) => {
-      const verdict = await finish(tx, b);
-      return verdict.verified
-        ? { key: await config.guest.keyBox(b, tx), attemptsLeft: 0 }
-        : { key: undefined, attemptsLeft: verdict.attemptsLeft };
-    });
-    if (key === undefined) return rejected(c, attemptsLeft);
-    if (key === null) throw new HTTPException(404);
-    return c.json({ keyBoxCode: key });
+    // A reservation without a key box (null) stays distinct from a failed check (undefined).
+    const released = await verify.check(id, b, code, (finish) =>
+      db.transaction(async (tx) => {
+        const verdict = await finish(tx, b);
+        return verdict.verified
+          ? { key: await config.guest.keyBox(b, tx), attemptsLeft: 0 }
+          : { key: undefined, attemptsLeft: verdict.attemptsLeft };
+      }),
+    );
+    if (released === expired) return c.json({ error: "expired" }, 401);
+    if (released === null) return rejected(c);
+    if (released.key === undefined) return rejected(c, released.attemptsLeft);
+    if (released.key === null) throw new HTTPException(404);
+    return c.json({ keyBoxCode: released.key });
   });
   app.post("/api/vitals", async (c) => {
     const { name, value, route, release } = await input(

@@ -5,6 +5,8 @@ import ipaddr from "ipaddr.js";
 import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 import { HTTPException } from "hono/http-exception";
 export type Channel = "sms" | "whatsapp";
+export const expired = Symbol("expired");
+export type Finish = (tx: Transaction, current: Binding) => Promise<Verdict>;
 export interface Provider {
   start(phone: string, channel: Channel): Promise<string>;
   check(id: string, code: string): Promise<boolean>;
@@ -82,7 +84,7 @@ export function challenges(
       throw new HTTPException(422);
     return phone.number;
   }
-  function matches(id: string, b: Binding) {
+  function bound(id: string, b: Binding) {
     return and(
       eq(challenge.id, id),
       eq(challenge.active, true),
@@ -90,8 +92,10 @@ export function challenges(
       eq(challenge.sessionId, b.sessionId),
       eq(challenge.purpose, b.purpose),
       eq(challenge.destination, digest(number(b))),
-      gt(challenge.expiresAt, sql`clock_timestamp()`),
     );
+  }
+  function matches(id: string, b: Binding) {
+    return and(bound(id, b), gt(challenge.expiresAt, sql`clock_timestamp()`));
   }
   return {
     async start(b: Binding, ip: string) {
@@ -147,7 +151,12 @@ export function challenges(
         .where(eq(challenge.id, id));
       return id;
     },
-    async check(id: string, b: Binding, code: string) {
+    async check<T>(
+      id: string,
+      b: Binding,
+      code: string,
+      work: (finish: Finish) => Promise<T>,
+    ): Promise<T | typeof expired | null> {
       const [row] = await db
         .update(challenge)
         .set({ busy: true, attempts: sql`${challenge.attempts}+1` })
@@ -155,27 +164,43 @@ export function challenges(
           and(matches(id, b), eq(challenge.busy, false), sql`${challenge.providerId} is not null`),
         )
         .returning();
-      if (!row?.providerId) return null;
+      if (!row?.providerId) {
+        // Only the bound session learns that its own challenge expired; the provider is not called.
+        const [stale] = await db
+          .select({ id: challenge.id })
+          .from(challenge)
+          .where(and(bound(id, b), lte(challenge.expiresAt, sql`clock_timestamp()`)));
+        return stale ? expired : null;
+      }
       const ok = await provider.check(row.providerId, code).catch(() => false);
-      return async (tx: Transaction, current: Binding): Promise<Verdict> => {
-        const open = !ok && row.attempts < maxChecks;
-        const updated = await tx
+      const open = !ok && row.attempts < maxChecks;
+      const outcome = { busy: false, active: open };
+      const held = and(
+        eq(challenge.id, id),
+        eq(challenge.busy, true),
+        eq(challenge.attempts, row.attempts),
+      );
+      try {
+        return await work(async (tx, current) => {
+          const updated = await tx
+            .update(challenge)
+            .set(outcome)
+            .where(and(held, matches(id, current)))
+            .returning({ id: challenge.id });
+          const settled = updated.length === 1;
+          return {
+            verified: ok && settled,
+            attemptsLeft: open && settled ? maxChecks - row.attempts : 0,
+          };
+        });
+      } finally {
+        // A rolled-back or skipped finish would otherwise hold the destination until expiry.
+        // A row that start() retired meanwhile stays retired so it cannot clash with its replacement.
+        await db
           .update(challenge)
-          .set({ busy: false, active: open })
-          .where(
-            and(
-              matches(id, current),
-              eq(challenge.busy, true),
-              eq(challenge.attempts, row.attempts),
-            ),
-          )
-          .returning({ id: challenge.id });
-        const settled = updated.length === 1;
-        return {
-          verified: ok && settled,
-          attemptsLeft: open && settled ? maxChecks - row.attempts : 0,
-        };
-      };
+          .set(outcome)
+          .where(and(held, eq(challenge.active, true)));
+      }
     },
     async cancel(id: string, b: Binding) {
       const [row] = await db
