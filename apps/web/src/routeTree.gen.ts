@@ -65,17 +65,10 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths:
-    "/" | "/app" | "/proto/landing-split" | "/units/$unitId" | "/units/";
+  fullPaths: "/" | "/app" | "/proto/landing-split" | "/units/$unitId" | "/units/";
   fileRoutesByTo: FileRoutesByTo;
   to: "/" | "/app" | "/proto/landing-split" | "/units/$unitId" | "/units";
-  id:
-    | "__root__"
-    | "/"
-    | "/app"
-    | "/proto/landing-split"
-    | "/units/$unitId"
-    | "/units/";
+  id: "__root__" | "/" | "/app" | "/proto/landing-split" | "/units/$unitId" | "/units/";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
