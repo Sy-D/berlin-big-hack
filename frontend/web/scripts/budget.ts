@@ -73,7 +73,7 @@ function startupAssets(route: (typeof routes)[number], routeOnly: boolean) {
     for (const dependency of chunk.dynamicImports) {
       if (dependency === "src/chart.tsx") continue;
       if (routeChunks.has(dependency) && (routeOnly || dependency !== component)) continue;
-      if ((routeOnly || !route.fixtures) && dependency === "../../packages/shared/src/fixtures.ts")
+      if ((routeOnly || !route.fixtures) && dependency === "../packages/shared/src/fixtures.ts")
         continue;
       visit(dependency);
     }

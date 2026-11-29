@@ -1,9 +1,13 @@
-# Poppy: build and run the backend services and the web frontends. `make help` lists targets.
+# Build and run everything in this repository. `make help` lists targets.
 #
-#   backend/poppy-api      Node API that also serves frontend/poppy-web            :3100
-#   backend/case-brain     Python case brain that also serves frontend/brain-dashboard :8000
-#   deploy/local           docker compose for the whole stack on one machine
-#   deploy/cloud           cloud deployment (not set up yet)
+#   backend/case-brain     Python case brain that also serves frontend/brain-dashboard  :8000
+#   backend/poppy-api      Node API that also serves frontend/poppy-web                 :3100
+#   backend/api            Spare Key TypeScript API (Bun)                               :3000
+#   frontend/web           Spare Key web app (Vite)                                     :5173
+#   backend/packages, frontend/packages   shared TypeScript libraries (Bun workspaces)
+#   deploy/local           docker compose for the case brain and Poppy stack
+#   deploy/dev             docker compose for Spare Key dev services (PostgreSQL, Mailpit, ClickHouse)
+#   deploy/gcp-vm          Google Cloud deployment (OpenTofu)
 SHELL := /bin/bash
 DATA ?= ../arbio-bbh-2026/data
 export ARBIO_DATA_HOST_DIR := $(abspath $(DATA))
@@ -21,10 +25,11 @@ export NEO4J_BOLT_PORT ?= 7687
 export PHOENIX_PORT ?= 6006
 PORT_VARS := POPPY_PORT BRAIN_PORT MCP_DATA_PORT MCP_TOOLS_PORT NEO4J_HTTP_PORT NEO4J_BOLT_PORT PHOENIX_PORT
 
-.PHONY: help setup env build test lint run run-api run-brain ports up down logs ps seed open clean phone-setup phone guest-reset
+.PHONY: help setup env build test lint run run-api run-brain ports up down logs ps seed open clean phone-setup phone guest-reset \
+	sk-install sk-env sk-services sk-services-down sk-db sk-api sk-web sk-run sk-test sk-gates test-all
 
 help: ## list targets
-	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-17s %s\n", $$1, $$2}'
 
 # ---------------- local development (no containers) ----------------
 setup: env ## install dependencies for both backends (npm, uv)
@@ -107,3 +112,46 @@ phone: ## boot the emulator, forward :3100 and :8000 to the laptop, open the gue
 
 guest-reset: ## forget every guest username, guest call and invite link in the running Poppy API
 	docker exec -w /app poppy-poppy-api-1 node server/reset-guests.js
+
+# ---------------- Spare Key: TypeScript API and web app (Bun) ----------------
+DEV_COMPOSE := docker compose --env-file .env -f deploy/dev/compose.yaml
+
+sk-install: ## install the Bun workspaces (backend/api, frontend/web, the packages)
+	bun install --frozen-lockfile
+
+sk-env: ## create .env for Spare Key from .env.example
+	@test -f .env || (cp .env.example .env && echo "created .env")
+
+sk-services: sk-env ## start PostgreSQL, Mailpit and ClickHouse for Spare Key
+	$(DEV_COMPOSE) up -d --wait
+
+sk-services-down: ## stop the Spare Key dev services
+	$(DEV_COMPOSE) down
+
+sk-db: sk-services ## migrate and seed the Spare Key database
+	bun run db:migrate
+	bun run db:seed
+
+sk-api: ## run the Spare Key API on :3000
+	bun backend/api/src/index.ts
+
+sk-web: ## run the Spare Key web app on :5173
+	bun run --cwd frontend/web vite --host 127.0.0.1
+
+sk-run: sk-services ## run the Spare Key API and web app side by side (Ctrl-C stops both)
+	@trap 'kill 0' INT TERM EXIT; \
+	  $(MAKE) -s sk-api & \
+	  $(MAKE) -s sk-web & \
+	  wait
+
+sk-test: ## Spare Key tests (bun test)
+	bun test
+
+sk-gates: ## the repository gates from AGENTS.md: format, lint, types, tests, audit
+	bun run fmt:check
+	bun run lint
+	bun run check
+	bun test
+	bun run audit
+
+test-all: test sk-test ## every test suite in the repository

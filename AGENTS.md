@@ -4,8 +4,8 @@ These rules apply to every human and every coding agent working in this reposito
 
 ## Project
 
-Spare Key: Arbio track "From Guest Problem to Fixed" (Berlin Big Hack). Bun workspaces (`apps/*`, `packages/*`),
-infrastructure in `infra/` (OpenTofu, Google Cloud). Plans and decisions live in GitHub issues; the pinned
+Spare Key: Arbio track "From Guest Problem to Fixed" (Berlin Big Hack). Bun workspaces (`backend/api`, `backend/packages/*`, `frontend/web`, `frontend/packages/*`),
+infrastructure in `deploy/gcp-vm/` (OpenTofu, Google Cloud). Plans and decisions live in GitHub issues; the pinned
 tracking issue lists open work and the pinned scorecard issue lists how close we are to each judging criterion.
 
 ## Gates that must be zero

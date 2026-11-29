@@ -8,7 +8,7 @@ modelled in Blender 5.2 from low-poly primitives and exported as glTF for the we
 | `room_helpers.py`    | Small bpy helpers: `box`, `cyl`, `sphere`, `wall`, `mat`, `join`, cameras, lights |
 | `build_apartment.py` | Builds the whole scene in layers, exports GLB and stills                          |
 
-Outputs in `apps/web/public/models/`:
+Outputs in `frontend/web/public/models/`:
 
 | File                                | Size limit | Notes                                                                           |
 | ----------------------------------- | ---------- | ------------------------------------------------------------------------------- |

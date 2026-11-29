@@ -2,16 +2,18 @@
   "name": "spare-key",
   "private": true,
   "workspaces": [
-    "apps/*",
-    "packages/*"
+    "backend/api",
+    "backend/packages/*",
+    "frontend/web",
+    "frontend/packages/*"
   ],
   "type": "module",
   "scripts": {
-    "dev:services": "docker compose up -d --wait",
-    "dev:services:down": "docker compose down",
-    "db:migrate": "bun packages/db/src/migrate.ts",
-    "db:seed": "bun apps/api/src/seed.ts",
-    "test:mailpit": "bun test ./apps/api/src/mailpit.integration.ts",
+    "dev:services": "docker compose --env-file .env -f deploy/dev/compose.yaml up -d --wait",
+    "dev:services:down": "docker compose --env-file .env -f deploy/dev/compose.yaml down",
+    "db:migrate": "bun backend/packages/db/src/migrate.ts",
+    "db:seed": "bun backend/api/src/seed.ts",
+    "test:mailpit": "bun test ./backend/api/src/mailpit.integration.ts",
     "lint": "oxlint --deny-warnings .",
     "fmt": "oxfmt .",
     "fmt:check": "oxfmt --check .",

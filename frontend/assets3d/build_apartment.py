@@ -34,7 +34,7 @@ import room_helpers as h  # noqa: E402
 
 importlib.reload(h)
 
-MODELS = HERE.parent / "apps" / "web" / "public" / "models"
+MODELS = HERE.parent / "web" / "public" / "models"
 BLEND = HERE / "apartment.blend"
 
 WALL_H = 2.5  # full-height back walls

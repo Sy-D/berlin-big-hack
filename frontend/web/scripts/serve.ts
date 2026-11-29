@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const caddyfile = readFileSync(
-  new URL("../../../infra/gcp-vm/host/Caddyfile", import.meta.url),
+  new URL("../../../deploy/gcp-vm/host/Caddyfile", import.meta.url),
   "utf8",
 );
 const policies = [

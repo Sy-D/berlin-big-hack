@@ -32,7 +32,7 @@ The UI components come from shadcn/ui on React Aria Components. The policy block
 
 WebKit (Playwright `webkit-2388`, run locally with `bun run test --browser=webkit`) passes every scaffold test except the buffered CLS test. WebKit has no `layout-shift` entry type, so that test cannot pass there. CI runs Chromium.
 
-Set `RENDERER` to `redact` or `react-dom` before running the checks from `apps/web`.
+Set `RENDERER` to `redact` or `react-dom` before running the checks from `frontend/web`.
 
 ```sh
 bun run test:env

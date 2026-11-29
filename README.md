@@ -2,6 +2,36 @@
 
 # berlin big hack
 
+## Repository layout
+
+```
+backend/
+  api/              Spare Key TypeScript API (Bun): auth, Vonage Verify 2FA, cases, ClickHouse events
+  packages/         API-side libraries: db, integrations, playbook
+  case-brain/       Python case brain (FastAPI, Google ADK, Gemini, Gradium, Neo4j, MCP tools)
+  poppy-api/        Node API for Poppy: office console, staff app, username calls, guest app bridge
+frontend/
+  web/              Spare Key web app (Vite, React)
+  packages/         web-side libraries: shared, building
+  assets3d/         Blender script that builds the 3D apartment models for frontend/web
+  brain-dashboard/  case brain pages (served by case-brain)
+  poppy-web/        Poppy pages (served by poppy-api)
+  poppy-android/    Android launcher for a hosted Poppy
+deploy/
+  dev/              Spare Key dev services: PostgreSQL, Mailpit, ClickHouse
+  local/            case brain and Poppy stack in containers
+  gcp-vm/           Google Cloud deployment (OpenTofu)
+docs/               features, endpoints, demo, security evidence
+tools/oxlint/       vendored anti-slop lint plugin
+Makefile            build, test and run everything (`make help`)
+```
+
+| Stack | Start | Test |
+| --- | --- | --- |
+| Spare Key (TypeScript) | `make sk-install sk-env sk-db sk-run` | `make sk-test`, all gates: `make sk-gates` |
+| Case brain and Poppy | `make env up` | `make test` |
+| Everything | | `make test-all` |
+
 ## Local development
 
 Install Docker with Docker Compose and Bun 1.4.5. From the repository root, run:
@@ -16,7 +46,7 @@ bun run db:seed
 
 Compose starts PostgreSQL 17, Mailpit and ClickHouse on loopback. PostgreSQL listens on host port 15432 and creates
 `spare_key` for the app and `spare_key_test` for auth tests. ClickHouse applies
-`packages/integrations/case_events.sql` when its volume is initialized. Use
+`backend/packages/integrations/case_events.sql` when its volume is initialized. Use
 `CLICKHOUSE_LOCAL_URL` (`http://127.0.0.1:8123`) to query the local schema. The app's
 ClickHouse writer reads `CLICKHOUSE_URL`, which requires an HTTPS endpoint.
 
@@ -26,8 +56,8 @@ recovery codes to the gitignored enrollment file named by `ENROLLMENT_FILE`.
 Run the API and web app in separate terminals from the repository root:
 
 ```sh
-bun apps/api/src/index.ts
-bun run --cwd apps/web vite --host 127.0.0.1
+bun backend/api/src/index.ts
+bun run --cwd frontend/web vite --host 127.0.0.1
 ```
 
 The example environment binds the API to `127.0.0.1:3000`. Send the configured

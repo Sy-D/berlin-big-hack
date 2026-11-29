@@ -1,9 +1,11 @@
 # Deployment
 
-| Folder   | What                                                                                   | Status        |
-| -------- | -------------------------------------------------------------------------------------- | ------------- |
-| `local/` | `compose.yaml`: the whole stack on one machine (Poppy API, case brain, MCP servers, Neo4j, Phoenix) | in use |
-| `cloud/` | cloud deployment                                                                        | not set up yet |
+| Folder    | What                                                                                                  | Status         |
+| --------- | ----------------------------------------------------------------------------------------------------- | -------------- |
+| `local/`  | `compose.yaml`: case brain and Poppy stack on one machine (Poppy API, case brain, MCP servers, Neo4j, Phoenix) | in use (`make up`) |
+| `dev/`    | `compose.yaml`: Spare Key dev services (PostgreSQL 17, Mailpit, ClickHouse) and the Trivy policy for it | in use (`make sk-services`) |
+| `gcp-vm/` | OpenTofu for the Spare Key deployment on Google Cloud                                                  | see its README |
+| `cloud/`  | cloud deployment of the case brain and Poppy                                                          | not set up yet |
 
 Both images build from the repository root, because each backend serves pages from `frontend/`:
 

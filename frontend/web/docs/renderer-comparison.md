@@ -45,7 +45,7 @@ startup JavaScript beyond the shared assets. The chart loads after intent or act
 | `/units/$unitId` |           103,835 |         66,195 |              4,588 |           4,592 |                366 |
 | Limit            |           150,000 |        150,000 |             50,000 |          50,000 |             20,000 |
 
-Run the comparison from `apps/web`.
+Run the comparison from `frontend/web`.
 
 ```sh
 bun x --no-install playwright install chromium

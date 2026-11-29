@@ -19,7 +19,10 @@ How to run it: [`DEMO.md`](DEMO.md). Every endpoint: [`ENDPOINTS.md`](ENDPOINTS.
 | `frontend/poppy-web` | Poppy pages: public assistant, office console, staff app, guest app (installable PWA) | Plain HTML and JavaScript |
 | `frontend/poppy-android` | Android launcher (Trusted Web Activity) for a hosted Poppy, built by the manual `android-cloud` workflow | Java, Gradle |
 | `deploy/local` | One-command local stack: 7 containers on 127.0.0.1 (`make up`) | Docker Compose |
-| `apps/api`, `apps/web` | The team's TypeScript case API and web app (auth, Vonage Verify 2FA, ClickHouse events) | Bun, TypeScript |
+| `backend/api`, `frontend/web` | Spare Key: TypeScript case API and web app (auth, Vonage Verify 2FA, ClickHouse events) | Bun, TypeScript |
+| `backend/packages`, `frontend/packages` | Shared TypeScript libraries: db, integrations, playbook (API side); shared, building (web side) | Bun, TypeScript |
+| `deploy/dev` | Dev services for Spare Key: PostgreSQL, Mailpit, ClickHouse | Docker Compose |
+| `deploy/gcp-vm` | Google Cloud deployment of Spare Key | OpenTofu |
 
 ## Features by layer
 
@@ -108,16 +111,16 @@ the graph above.
 | Knowledge of what to do (ontology, rule set, playbook) | Done: playbook, guardrails, graph with precedents, bootstrap data ontology |
 | Tickets of different scope, changing while open | Done: reservation, unit and building scope; scope widening; replacements |
 | Guest knows what is going on without hearing too much | Done: leak filter, next-update times, call-backs and voice messages |
-| UX counts as much as function | Brain pages and Poppy apps are plain HTML; not unified with `apps/web` |
+| UX counts as much as function | Brain pages and Poppy apps are plain HTML; not unified with `frontend/web` |
 | Would Arbio use it on Monday | Runs on their data shape and team names; phone channels need provider keys |
 
 Hackathon rules: partner technologies used are Google DeepMind (Gemini), Gradium, Tavily, Vonage (Verify 2FA in
-`apps/api`, voice channel adapter) and ClickHouse (case events in `apps/api`). Still to do for the submission: an
+`backend/api`, voice channel adapter) and ClickHouse (case events in `backend/api`). Still to do for the submission: an
 Aikido scan with a screenshot of the report, a public repository, and the 2-minute video.
 
 Open gaps worth closing:
 
 - Layer 2 live widget: listen to a conversation handled by a person and suggest the next message.
-- One front end: the brain pages, Poppy apps and `apps/web` are separate.
-- `apps/api` (TypeScript case API) and the case brain keep separate case models; neither calls the other.
+- One front end: the brain pages, Poppy apps and `frontend/web` are separate.
+- `backend/api` (TypeScript case API) and the case brain keep separate case models; neither calls the other.
 - A real auto-ontology run and an Ossie reader.

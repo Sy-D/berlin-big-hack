@@ -86,7 +86,7 @@ PCM16 audio at 24 kHz. Finish either stream with `{"type":"end_of_stream"}` and 
 per staff user or guest reservation and a two-minute TTL, across both modes per API process. Upgrade failures
 include 401 for missing or invalid credentials, 403 for a denied Origin and 429 for exhausted socket slots.
 
-Run the live provider smoke from the repository root with `bun apps/api/scripts/voice-smoke.ts`. Pass
+Run the live provider smoke from the repository root with `bun backend/api/scripts/voice-smoke.ts`. Pass
 the absolute path to the repo's `.env` as its first argument when running from a separate worktree.
 The script synthesizes one fixed phrase, resamples its audio and checks that STT returns text. Its output
 includes only status, latency and byte counts.

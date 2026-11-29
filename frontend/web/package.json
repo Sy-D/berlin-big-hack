@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "cd ../.. && oxlint --deny-warnings apps/web",
+    "lint": "cd ../.. && oxlint --deny-warnings frontend/web",
     "fmt": "oxfmt",
     "check": "tsc --project tsconfig.json",
     "build": "vite build",
