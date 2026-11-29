@@ -43,7 +43,7 @@ for (const viewport of [
   });
 }
 
-test("a guest report shows the thinking orb, then the triage card, under the production CSP", async ({
+test("a report turns the search into a chat: orb, then the triage card, under the production CSP", async ({
   page,
 }) => {
   const cspMessages = collectCspMessages(page);
@@ -54,9 +54,12 @@ test("a guest report shows the thinking orb, then the triage card, under the pro
   await expect(page.getByRole("button", { name: "Clear" })).toBeVisible();
   await input.press("Enter");
 
+  // The bar moves to the bottom of the hero; the report and the thinking orb appear above it.
+  await expect(page.getByText("The shower drains slowly and the hot water is gone")).toBeVisible();
   const thinking = page.getByTestId("thinking");
   await expect(thinking).toBeVisible();
   await expect(thinking).toContainText("Reading your report");
+  await expect(input).toHaveValue("");
 
   const results = page.getByTestId("resolution-results");
   await expect(results).toBeVisible();
@@ -64,12 +67,21 @@ test("a guest report shows the thinking orb, then the triage card, under the pro
   await expect(results).toContainText("Hot water and drainage");
   await expect(results).toContainText("Lukas Brenner");
 
+  const bar = await page.locator("form").boundingBox();
+  const viewport = page.viewportSize();
+  expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeGreaterThan((viewport?.height ?? 0) - 60);
+
+  // A second report stacks under the first.
+  await input.fill("Wi-Fi is down in the apartment");
+  await input.press("Enter");
+  await expect(results).toContainText("Apartment Wi-Fi");
+  await expect(page.getByText("Hot water and drainage")).toBeAttached();
+
   await page.getByRole("button", { name: "New report" }).click();
   await expect(results).toBeHidden();
-  await expect(input).toHaveValue("");
   await expect(input).toBeFocused();
 
-  // An example chip sends its text as the report.
+  // An example pill sends its text as the report; the empty field sends the example on screen.
   await page.getByRole("button", { name: "Wi-Fi is down in the apartment" }).click();
   await expect(results).toContainText("Apartment Wi-Fi");
 

@@ -1,23 +1,49 @@
 import { ArrowRight, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Mic } from "./mic";
 import styles from "./landing.module.css";
 
 // Ported from deindeutschland src/components/SearchInput.tsx: a pill with a one-row textarea that grows with its text,
-// a mic, a quiet clear button and a round send button.
-const EXAMPLE = "The shower in unit 4 is cold";
+// a mic, a quiet clear button and a round send button. While the field is empty, example reports swap inside it.
+const SWAP_MS = 3400;
 
 interface PromptInputProps {
-  readonly ref?: React.Ref<HTMLFormElement>;
+  /** The textarea, so the page can focus it. */
+  readonly inputRef: React.RefObject<HTMLTextAreaElement | null>;
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly onSubmit: (text: string) => void;
+  /** Examples that swap in the empty field; the one on screen is sent when the empty field is submitted. */
+  readonly examples: readonly string[];
+  /** A static placeholder instead of the examples (in the chat). */
+  readonly placeholder?: string | undefined;
 }
 
-export function PromptInput({ ref, value, onChange, onSubmit }: PromptInputProps) {
-  const field = useRef<HTMLTextAreaElement | null>(null);
+export function PromptInput({
+  inputRef,
+  value,
+  onChange,
+  onSubmit,
+  examples,
+  placeholder,
+}: PromptInputProps) {
+  const field = inputRef;
   const [tall, setTall] = useState(false);
   const [listening, setListening] = useState(false);
+  const [index, setIndex] = useState(0);
+  const rotating = placeholder === undefined;
+
+  useEffect(() => {
+    if (!rotating || value || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    const timer = setInterval(() => {
+      if (!document.hidden) {
+        setIndex((current) => (current + 1) % examples.length);
+      }
+    }, SWAP_MS);
+    return () => clearInterval(timer);
+  }, [rotating, value, examples.length]);
 
   // The height is measured on every change: grow to fit the text, up to the max height in CSS, then scroll inside.
   useLayoutEffect(() => {
@@ -26,7 +52,6 @@ export function PromptInput({ ref, value, onChange, onSubmit }: PromptInputProps
       return;
     }
     el.style.height = "";
-    // An empty field keeps one row: Chrome counts a wrapping placeholder in scrollHeight.
     const grow = value !== "" && el.scrollHeight > el.clientHeight;
     setTall(grow);
     if (grow) {
@@ -47,7 +72,10 @@ export function PromptInput({ ref, value, onChange, onSubmit }: PromptInputProps
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     // Sending the empty field sends the example on screen, as deindeutschland does.
-    onSubmit(value.trim() || EXAMPLE);
+    const text = value.trim() || (rotating ? (examples[index] ?? "") : "");
+    if (text) {
+      onSubmit(text);
+    }
   }
 
   function handleClear() {
@@ -55,6 +83,7 @@ export function PromptInput({ ref, value, onChange, onSubmit }: PromptInputProps
     field.current?.focus();
   }
 
+  const previous = (index + examples.length - 1) % examples.length;
   return (
     <div
       className={styles.beamFrame}
@@ -62,25 +91,44 @@ export function PromptInput({ ref, value, onChange, onSubmit }: PromptInputProps
       data-voice-live={listening || undefined}
     >
       <form
-        ref={ref}
         method="post"
         className={styles.search}
         data-tall={tall || undefined}
         onSubmit={handleSubmit}
       >
-        <textarea
-          ref={field}
-          rows={1}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          onKeyDown={handleKeyDown}
-          enterKeyHint="send"
-          maxLength={500}
-          autoComplete="off"
-          aria-label="Describe the apartment problem"
-          placeholder={EXAMPLE}
-          className={styles.textarea}
-        />
+        <span className={styles.field}>
+          <textarea
+            ref={field}
+            rows={1}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            onKeyDown={handleKeyDown}
+            enterKeyHint="send"
+            maxLength={500}
+            autoComplete="off"
+            aria-label="Describe the apartment problem"
+            aria-describedby={rotating ? "prompt-hint" : undefined}
+            placeholder={placeholder ?? " "}
+            className={styles.textarea}
+          />
+          {rotating ? (
+            <>
+              <span className={styles.srOnly} id="prompt-hint">
+                For example: {examples[0]}
+              </span>
+              <span className={styles.examples} aria-hidden="true">
+                {examples.map((example, i) => (
+                  <span
+                    key={example}
+                    data-state={i === index ? "active" : i === previous ? "out" : "idle"}
+                  >
+                    {example}
+                  </span>
+                ))}
+              </span>
+            </>
+          ) : null}
+        </span>
         <Mic value={value} onText={onChange} onListeningChange={setListening} />
         {value ? (
           <button

@@ -216,6 +216,70 @@
   align-items: flex-end;
 }
 
+.field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: block;
+  margin-right: 10px;
+  font-size: 20px;
+}
+
+/* Examples swap in the empty field: the one leaving rises and blurs out, the next comes up from below. */
+.examples {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  text-align: left;
+}
+
+.examples span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  color: var(--ink-faint);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  translate: 0 calc(-50% + 14px);
+  filter: blur(6px);
+  transition:
+    opacity 480ms var(--ease),
+    translate 480ms var(--ease),
+    filter 480ms var(--ease);
+}
+
+.examples [data-state="active"] {
+  opacity: 1;
+  translate: 0 -50%;
+  filter: none;
+}
+
+.examples [data-state="out"] {
+  translate: 0 calc(-50% - 14px);
+}
+
+/* Typed text hides the example at once. */
+.field:has(.textarea:not(:placeholder-shown)) .examples {
+  display: none;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .textarea {
   display: block;
   flex: 1;
@@ -223,13 +287,11 @@
   width: 100%;
   min-height: 48px;
   max-height: min(244px, 40svh);
-  margin-right: 10px;
   padding: 10px 0;
   border: 0;
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 20px;
   line-height: var(--line);
   text-align: left;
   resize: none;
@@ -331,6 +393,7 @@
   }
 
   .chip:hover {
+    translate: 0 -1px;
     box-shadow: var(--shadow-2);
   }
 
@@ -339,15 +402,16 @@
   }
 }
 
-.chips {
+/* Example reports under the field (deindeutschland .hero-suggest): the row rises in after the field, one pill after
+   another; hover lifts a pill, a press presses it. */
+.suggest {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
   width: 660px;
   max-width: 100%;
-  margin-top: 20px;
-  animation: blurRise 600ms var(--ease) 550ms backwards;
+  margin-top: 16px;
 }
 
 .chip {
@@ -355,14 +419,28 @@
   padding: 7px 14px;
   border: 0;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.96);
   box-shadow: var(--shadow-1);
   color: var(--ink);
   font-size: 14px;
   cursor: pointer;
+  animation: blurRise 600ms var(--ease) 550ms backwards;
   transition:
     box-shadow 200ms ease,
+    translate 200ms ease,
     transform 420ms var(--spring);
+}
+
+.chip:nth-child(2) {
+  animation-delay: 582ms;
+}
+
+.chip:nth-child(3) {
+  animation-delay: 614ms;
+}
+
+.chip:nth-child(4) {
+  animation-delay: 646ms;
 }
 
 .chip:active {
@@ -374,29 +452,89 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 26px 0 0;
+  margin: 0;
   color: var(--ink-muted);
   font-size: 15px;
   animation: blurRise 320ms var(--ease) backwards;
 }
 
-/* The answer to the report: one card under the field. */
-.results {
-  width: 660px;
-  max-width: calc(100% - 28px);
-  margin: 22px auto 0;
-  padding: 30px;
-  border-radius: 30px;
-  background: var(--surface);
-  box-shadow: var(--shadow-2);
-  text-align: left;
-  animation: cardReveal 420ms var(--ease) both;
+/* The chat: the bar sits at the bottom of the hero, the answers stack above it and fade out under the subtitle. */
+.hero[data-chatting] {
+  height: 100svh;
+  min-height: 560px;
 }
 
-@keyframes cardReveal {
+.hero[data-chatting] .heroSearch {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 28px;
+  translate: -50% 0;
+  width: 660px;
+  max-width: calc(100% - 28px);
+  margin: 0;
+}
+
+.chatLog {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  top: var(--log-top, 40%);
+  bottom: var(--log-bottom, 120px);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  mask-image: linear-gradient(transparent, #000 72px, #000 calc(100% - 36px), transparent);
+}
+
+.chatLogInner {
+  flex: none;
+  width: 660px;
+  max-width: calc(100% - 28px);
+  margin: auto auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 56px 0 30px;
+  text-align: left;
+}
+
+.chatTurn {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.chatUser {
+  justify-self: end;
+  max-width: 80%;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 20px 20px 6px 20px;
+  background: var(--blue);
+  color: #ffffff;
+  font-size: 17px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  animation: chatIn 420ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.chatBot {
+  min-width: 0;
+  padding: 22px 24px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--shadow-2);
+  animation: chatIn 520ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes chatIn {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(12px) scale(0.98);
   }
 }
 
@@ -424,16 +562,6 @@
 .metaText {
   font-size: 13px;
   color: var(--ink-faint);
-}
-
-.quoteBlock {
-  margin: 0 0 18px;
-  padding: 14px 18px;
-  border-radius: 18px;
-  background: var(--surface-2);
-  font-size: 15px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
 }
 
 .cardTitle {
@@ -561,11 +689,14 @@
     border-radius: 26px;
   }
 
-  .textarea {
+  .field {
     font-size: 16px;
+    margin-right: 4px;
+  }
+
+  .textarea {
     min-height: 44px;
     max-height: min(212px, 40svh);
-    margin-right: 4px;
   }
 
   .send {
@@ -573,10 +704,12 @@
     height: 44px;
   }
 
-  .results {
-    max-width: 100%;
-    padding: 24px;
-    border-radius: 26px;
+  .chatBot {
+    padding: 20px;
+  }
+
+  .chatUser {
+    font-size: 16px;
   }
 
   .detailList {
@@ -594,7 +727,9 @@
   .heading,
   .subtitle,
   .heroSearch,
-  .chips,
+  .chip,
+  .chatUser,
+  .chatBot,
   .thinking,
   .beamFrame,
   .beamFrame::before,
@@ -613,13 +748,7 @@
     transition: none;
   }
 
-  .results {
-    animation: crossfadeReveal 180ms ease-out both;
-  }
-}
-
-@keyframes crossfadeReveal {
-  from {
-    opacity: 0;
+  .examples span {
+    transition: none;
   }
 }

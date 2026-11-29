@@ -13,6 +13,15 @@ export interface ResolutionPlan {
   readonly inBuilding: boolean;
 }
 
+/** Examples that swap inside the empty field. */
+export const FIELD_EXAMPLES = [
+  "The shower in unit 4 has been cold since last night",
+  "The key box at the front door won't open",
+  "Wi-Fi is down in the apartment",
+  "The kitchen sink is leaking under the cabinet",
+] as const;
+
+/** Reports to tap under the field. */
 export const SUGGESTION_PROMPTS = [
   "No hot water in the shower",
   "Key box won't open at the front door",
