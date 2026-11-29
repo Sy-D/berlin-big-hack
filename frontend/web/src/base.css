@@ -73,6 +73,14 @@
   /* Mark status, matching the 3D glows in scene.ts. */
   --color-broken: #e5484d;
   --color-attention: #f5a524;
+  /* Lit units and the likely source, matching the 3D glows in scene.ts. */
+  --color-lit: #1d4ed8;
+  --color-source: #7c3aed;
+  /* Urgency tags on tickets: a tint behind dark text, 4.5:1 or more. */
+  --color-urgent-bg: #fff1f1;
+  --color-urgent-fg: #b4232a;
+  --color-same-day-bg: #fff7e8;
+  --color-same-day-fg: #8a5300;
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
   --radius-lg: 0.5rem;

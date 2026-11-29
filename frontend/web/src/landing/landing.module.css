@@ -12,8 +12,8 @@
   --line: var(--color-grey-200);
   --focus: var(--color-ink);
   /* The 3D glows in scene.ts; the labels over the model match them. */
-  --lit: #1d4ed8;
-  --source: #7c3aed;
+  --lit: var(--color-lit);
+  --source: var(--color-source);
   --broken: var(--color-broken);
   --attention: var(--color-attention);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -23,7 +23,7 @@
   --accent: var(--color-ink);
   --beam-a: var(--color-lime-deep);
   --beam-b: var(--color-lime);
-  --voice-ring: rgb(184 214 92 / 0.45);
+  --voice-ring: color-mix(in srgb, var(--color-lime-deep) 45%, transparent);
   background: var(--color-paper);
   color: var(--color-ink);
 }
@@ -506,8 +506,8 @@
 .urgency {
   padding: 0.375rem 0.625rem;
   border-radius: var(--radius-md);
-  background: #fff1f1;
-  color: #b4232a;
+  background: var(--color-urgent-bg);
+  color: var(--color-urgent-fg);
   font-family: var(--font-mono);
   font-size: 0.75rem;
   line-height: 1;
@@ -515,8 +515,8 @@
 }
 
 .urgency[data-urgency="Same-day"] {
-  background: #fff7e8;
-  color: #8a5300;
+  background: var(--color-same-day-bg);
+  color: var(--color-same-day-fg);
 }
 
 .composer {
