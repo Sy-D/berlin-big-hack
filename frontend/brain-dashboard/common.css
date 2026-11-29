@@ -233,6 +233,12 @@
     font-size: 16px;
     line-height: 1.5;
   }
+  /* Inter ships 400, 500 and 600 only: keep bold at 600 so the browser never fakes it. */
+  b,
+  strong,
+  th {
+    font-weight: 600;
+  }
   a {
     color: inherit;
     text-underline-offset: 3px;
