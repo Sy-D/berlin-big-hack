@@ -13,3 +13,8 @@ dist/
 assets3d/apartment.blend
 *.blend1
 __pycache__/
+
+# Case brain and Poppy demo stack (backend/, frontend/, deploy/)
+/data/
+test-results/
+*.log
