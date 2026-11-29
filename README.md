@@ -6,6 +6,9 @@
 
 **Live demo:** [https://34-49-226-54.sslip.io/](https://34-49-226-54.sslip.io/)
 
+> **`stage` is our main branch.** All current work, the demo deployment and the presentation live on
+> [`stage`](https://github.com/Sy-D/berlin-big-hack/tree/stage). `main` holds an earlier state; open pull requests against `stage`.
+
 Arbio operates 2,000+ furnished short-stay flats in Germany and Austria. When heating fails on a Saturday, one operations
 manager reads the chat, opens tickets, calls technicians, owners and building management, and chases everyone until the
 flat is warm again. SpareKey splits that work across three roles:
@@ -35,14 +38,14 @@ heating and the boiler shows fault F.28 for the second time in two weeks.
 
 ## Surfaces and architecture
 
-| Surface                                               | What it does                                                                                                                                                              | Stack                                               |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| **Web app (`frontend/web`)**                          | Public landing `/` (hero, 3D apartment, docked prompt bar) with 2FA login (password + TOTP) -> protected `/ops` (object -> apartment -> building -> city map -> globe explorer; Chat \| Tickets; 3D ticket status; toasts; header links to Poppy, Dashboard, Log out). `/guest`, `/caretaker` and `/hausmeister` redirect. | React 19, Vite, TanStack Router & Query, three.js, MapLibre |
-| **Poppy apps (`backend/sparekey-api`, `frontend/sparekey-web`)** | Guest terminal PWA (chat, voice calls, photo upload), worker/staff app, and office console (including the Stress lab tab).                                               | Node, Express, libsql, Web Push, plain HTML/JS      |
-| **Case brain (`backend/case-brain`)**                 | Event-sourced cases, Google ADK + Gemini agents, YAML playbook (9 case types), deterministic guards, Neo4j knowledge graph, FastMCP servers, and stress lab.              | Python 3.12, FastAPI, ADK, Gemini, Gradium, Neo4j   |
-| **Brain dashboard (`frontend/brain-dashboard`)**      | Run panel with decision tree and graph, decision trace, ticket board, guest page, softphone and Hausmeister board.                                                        | Plain HTML/JS, SSE                                  |
-| **Case API (`backend/api`)**                          | Staff auth (Better Auth + TOTP), Vonage Verify 2FA step-up, guest key-box verification, cases, ClickHouse event writer.                                                   | Bun 1.4.5, Hono, Drizzle ORM, PostgreSQL 17         |
-| **Deployment (`deploy/`)**                            | Local Docker Compose (`deploy/local`, `deploy/dev`) and hardened GCP VM (`deploy/gcp-vm`: GCE, Caddy strict CSP, Cloud Armor, Cloud SQL, IAP, Wazuh).                     | Docker Compose, OpenTofu, Caddy                     |
+| Surface                                                          | What it does                                                                                                                                                                                                                                                                                                               | Stack                                                       |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| **Web app (`frontend/web`)**                                     | Public landing `/` (hero, 3D apartment, docked prompt bar) with 2FA login (password + TOTP) -> protected `/ops` (object -> apartment -> building -> city map -> globe explorer; Chat \| Tickets; 3D ticket status; toasts; header links to Poppy, Dashboard, Log out). `/guest`, `/caretaker` and `/hausmeister` redirect. | React 19, Vite, TanStack Router & Query, three.js, MapLibre |
+| **Poppy apps (`backend/sparekey-api`, `frontend/sparekey-web`)** | Guest terminal PWA (chat, voice calls, photo upload), worker/staff app, and office console (including the Stress lab tab).                                                                                                                                                                                                 | Node, Express, libsql, Web Push, plain HTML/JS              |
+| **Case brain (`backend/case-brain`)**                            | Event-sourced cases, Google ADK + Gemini agents, YAML playbook (9 case types), deterministic guards, Neo4j knowledge graph, FastMCP servers, and stress lab.                                                                                                                                                               | Python 3.12, FastAPI, ADK, Gemini, Gradium, Neo4j           |
+| **Brain dashboard (`frontend/brain-dashboard`)**                 | Run panel with decision tree and graph, decision trace, ticket board, guest page, softphone and Hausmeister board.                                                                                                                                                                                                         | Plain HTML/JS, SSE                                          |
+| **Case API (`backend/api`)**                                     | Staff auth (Better Auth + TOTP), Vonage Verify 2FA step-up, guest key-box verification, cases, ClickHouse event writer.                                                                                                                                                                                                    | Bun 1.4.5, Hono, Drizzle ORM, PostgreSQL 17                 |
+| **Deployment (`deploy/`)**                                       | Local Docker Compose (`deploy/local`, `deploy/dev`) and hardened GCP VM (`deploy/gcp-vm`: GCE, Caddy strict CSP, Cloud Armor, Cloud SQL, IAP, Wazuh).                                                                                                                                                                      | Docker Compose, OpenTofu, Caddy                             |
 
 ```mermaid
 flowchart LR
@@ -81,20 +84,20 @@ flowchart LR
 
 ## Screenshots
 
-| Public landing (`/`)                                         | Protected `/ops` explorer & tickets                          |
-| ------------------------------------------------------------ | ------------------------------------------------------------ |
+| Public landing (`/`)                                                           | Protected `/ops` explorer & tickets                                                          |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
 | ![Landing page with 3D apartment and prompt bar](docs/screenshots/landing.png) | ![Ops 3D building explorer with selected flat and ticket](docs/screenshots/ops-explorer.png) |
 
-| City map view (MapLibre dots)                                | Globe overview                                               |
-| ------------------------------------------------------------ | ------------------------------------------------------------ |
+| City map view (MapLibre dots)                                      | Globe overview                                                  |
+| ------------------------------------------------------------------ | --------------------------------------------------------------- |
 | ![City map with property pins](docs/screenshots/explore-city.webp) | ![Globe view of properties](docs/screenshots/explore-globe.png) |
 
-| Poppy guest call                                             | Poppy office console                                         |
-| ------------------------------------------------------------ | ------------------------------------------------------------ |
-| ![Poppy guest voice call](docs/screenshots/poppy-guest.png)  | ![Poppy office overview](docs/screenshots/poppy-office.png)  |
+| Poppy guest call                                            | Poppy office console                                        |
+| ----------------------------------------------------------- | ----------------------------------------------------------- |
+| ![Poppy guest voice call](docs/screenshots/poppy-guest.png) | ![Poppy office overview](docs/screenshots/poppy-office.png) |
 
-| Case brain dashboard                                         |
-| ------------------------------------------------------------ |
+| Case brain dashboard                                                             |
+| -------------------------------------------------------------------------------- |
 | ![Case brain run panel and decision trace](docs/screenshots/brain-dashboard.png) |
 
 ## Run locally
@@ -126,16 +129,16 @@ make run DATA=../../../arbio-bbh-2026/data   # offline / in-memory on :8000
 `.env.example`, plus a 6-digit TOTP code from the gitignored enrollment file `.env.staff-enrollment.json` created by
 `bun run db:seed`. Never commit `.env` or `.env.staff-enrollment.json`.
 
-| Port   | Service                                   |
-| ------ | ----------------------------------------- |
-| `5173` | Web app (`/` landing, `/ops` 2FA console) |
-| `3000` | TypeScript Case API (`backend/api`)       |
-| `3100` | Poppy API + Guest/Staff/Office web apps   |
-| `8000` | Case brain API + Brain dashboard          |
-| `6006` | Arize Phoenix traces                      |
-| `7474` | Neo4j browser                             |
-| `8025` | Mailpit (captured local email)            |
-| `15432`| PostgreSQL 17 (host port)                 |
+| Port    | Service                                   |
+| ------- | ----------------------------------------- |
+| `5173`  | Web app (`/` landing, `/ops` 2FA console) |
+| `3000`  | TypeScript Case API (`backend/api`)       |
+| `3100`  | Poppy API + Guest/Staff/Office web apps   |
+| `8000`  | Case brain API + Brain dashboard          |
+| `6006`  | Arize Phoenix traces                      |
+| `7474`  | Neo4j browser                             |
+| `8025`  | Mailpit (captured local email)            |
+| `15432` | PostgreSQL 17 (host port)                 |
 
 Full setup, Docker Compose demo stack (`make up`), environment variables and troubleshooting are in
 [`docs/GUIDE.md`](docs/GUIDE.md).
@@ -170,18 +173,18 @@ scanning via `yarn.lock`).
 
 ## Documentation
 
-| Document                                                                                 | Contents                                                           |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| [`docs/GUIDE.md`](docs/GUIDE.md)                                                         | Local setup, ports, architecture details, gates and known gaps     |
-| [`docs/DEMO.md`](docs/DEMO.md)                                                           | Step-by-step laptop demo runbook                                   |
-| [`docs/FEATURES.md`](docs/FEATURES.md)                                                   | Features by layer, brief alignment and knowledge model             |
-| [`docs/ENDPOINTS.md`](docs/ENDPOINTS.md)                                                 | HTTP/WS endpoints across all services                              |
-| [`docs/CARETAKER.md`](docs/CARETAKER.md)                                                 | Caretaker / Hausmeister tickets, traced history and 3D view        |
-| [`docs/FRONTEND_INTEGRATION.md`](docs/FRONTEND_INTEGRATION.md)                           | Frontend and backend integration contract                          |
-| [`docs/SECURITY.md`](docs/SECURITY.md)                                                   | Security controls, standards and gate evidence                     |
-| [`backend/case-brain/docs/ARCHITECTURE.md`](backend/case-brain/docs/ARCHITECTURE.md)     | Case brain architecture, workflow and latency measurements         |
-| [`backend/case-brain/docs/AGENTIC_SYSTEM.md`](backend/case-brain/docs/AGENTIC_SYSTEM.md) | Agents, MCP tools, guardrails and evaluation                       |
-| [`presentation/`](presentation/)                                                         | 2-minute jury deck and script                                      |
+| Document                                                                                 | Contents                                                       |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| [`docs/GUIDE.md`](docs/GUIDE.md)                                                         | Local setup, ports, architecture details, gates and known gaps |
+| [`docs/DEMO.md`](docs/DEMO.md)                                                           | Step-by-step laptop demo runbook                               |
+| [`docs/FEATURES.md`](docs/FEATURES.md)                                                   | Features by layer, brief alignment and knowledge model         |
+| [`docs/ENDPOINTS.md`](docs/ENDPOINTS.md)                                                 | HTTP/WS endpoints across all services                          |
+| [`docs/CARETAKER.md`](docs/CARETAKER.md)                                                 | Caretaker / Hausmeister tickets, traced history and 3D view    |
+| [`docs/FRONTEND_INTEGRATION.md`](docs/FRONTEND_INTEGRATION.md)                           | Frontend and backend integration contract                      |
+| [`docs/SECURITY.md`](docs/SECURITY.md)                                                   | Security controls, standards and gate evidence                 |
+| [`backend/case-brain/docs/ARCHITECTURE.md`](backend/case-brain/docs/ARCHITECTURE.md)     | Case brain architecture, workflow and latency measurements     |
+| [`backend/case-brain/docs/AGENTIC_SYSTEM.md`](backend/case-brain/docs/AGENTIC_SYSTEM.md) | Agents, MCP tools, guardrails and evaluation                   |
+| [`presentation/`](presentation/)                                                         | 2-minute jury deck and script                                  |
 
 ## License
 

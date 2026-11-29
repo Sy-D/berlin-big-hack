@@ -4,14 +4,14 @@
 
 Extend this STRIDE table as application and infrastructure trust boundaries land.
 
-| STRIDE category        | Asset or trust boundary | Threat scenario | Mitigation and verification |
-| ---------------------- | ----------------------- | --------------- | --------------------------- |
-| Spoofing               | TBD                     | TBD             | TBD                         |
-| Tampering              | TBD                     | TBD             | TBD                         |
-| Repudiation            | TBD                     | TBD             | TBD                         |
-| Information disclosure | TBD                     | TBD             | TBD                         |
-| Denial of service      | TBD                     | TBD             | TBD                         |
-| Elevation of privilege | TBD                     | TBD             | TBD                         |
+| STRIDE category        | Asset or trust boundary                  | Threat scenario                                                                              | Mitigation and verification                                                                                                                                                     |
+| ---------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Spoofing               | Staff login, guest step-up, GitHub CI    | Stolen password or forged guest identity; compromised GitHub Action tag                      | Staff TOTP 2FA (`backend/api/src/staff.ts`), single-use Vonage guest step-up bound to booked phone (`backend/api/src/verify.ts`, `step-up.test.ts`), full-SHA pinned actions.   |
+| Tampering              | Browser DOM/scripts, DB guest passes     | XSS or inline script/style injection; replaying or racing a guest pass claim                 | Strict Caddyfile CSP with Playwright `securitypolicyviolation` tests (`deploy/gcp-vm/host/Caddyfile`, `landing.pw.ts`, `explore.pw.ts`); atomic guest pass claim (PR #76).      |
+| Repudiation            | Staff actions and key-box releases       | Unattributed or unlogged sensitive operations                                                | Wide-event structured JSON logging per request/action with actor/case IDs (`backend/api/src/app.ts`), verified in `step-up.test.ts`.                                            |
+| Information disclosure | Secrets, logs, key-box codes, map proxy  | Leaked credentials in git or logs; SSRF via `/api/map/*` to internal metadata or hosts       | Gitleaks full-history scan (`.github/workflows/security.yml`), Secret Manager (`deploy/gcp-vm/data.tf`), PII-free wide events (`step-up.test.ts`), strict `/api/map/*` allowlist (`map-proxy.ts`, `map-proxy.test.ts`). |
+| Denial of service      | Edge proxy, map tile proxy, auth routes  | Oversized request bodies, unbounded upstream tile fetches, or brute-force step-up requests   | Cloud Armor (`deploy/gcp-vm/edge.tf`), Caddy 8 MB body cap and timeouts (`Caddyfile`), `/api/map/*` 2 MB body cap, 8 s timeout, 120-fetch token bucket and 64 MB cache (`map-proxy.ts`), auth quotas (`auth.test.ts`). |
+| Elevation of privilege | GCE host, app container, `case-brain` API | Container escape or root execution; unauthenticated access to internal `case-brain` routes  | Shielded VM + OS Login 2FA (`deploy/gcp-vm/hosts.tf`), non-root `--read-only` `--cap-drop ALL` container (`host/app.sh.tftpl`); fail-closed `case-brain` token pending in PR #78. |
 
 ## Controls and standards
 
@@ -124,8 +124,16 @@ and MapLibre `AJAXError`s. With the rewrite restored, the test passed.
 
 ## Aikido findings
 
+Full scanner baseline and Aikido challenge report live in [AIKIDO.md](./AIKIDO.md). Live Aikido dashboard export is pending; local baseline on `origin/stage` (`11f84e1`, 2026-11-29) is recorded below.
+
 | Finding | Severity | Affected component | Status | Evidence |
-| ------- | -------- | ------------------ | ------ | -------- |
+| --- | --- | --- | --- | --- |
+| `esbuild` dev-server CORS advisory (`GHSA-67mh-4wv8-2f99`) | Moderate | Root workspace dev dependencies (`drizzle-kit`, `vite`, `@tanstack/router-plugin`) | Open (dev-only) | `bun audit` on `11f84e1` (2026-11-29); 0 high/critical. |
+| `minimatch` globparts amplification (`GHSA-g3hv-75wg-m249`) | Moderate | Root workspace dev/lint dependencies (`shadcn`, `react-doctor`) | Open (dev-only) | `bun audit` on `11f84e1` (2026-11-29); 0 high/critical. |
+| `uv-missing-dependency-cooldown` | Low / info | `backend/case-brain` (`uv` config) | Open | `semgrep scan` on `11f84e1` (2026-11-29). |
+| `java.android.security.exported_activity` | Medium | Android manifest | Open | `semgrep scan` on `11f84e1` (2026-11-29). |
+| Public Android signing-certificate hash (`generic-api-key`) | False positive | `tests/native-workers.test.js`, `backend/sparekey-api/tests/native-workers.test.js` | Ignored by exact fingerprint | `.gitleaksignore` (PR #65); `gitleaks git --log-opts=--all --redact .` exits 0. |
+| Live Aikido dashboard scan | Pending | Full repository (`yarn.lock` generated via PR #71) | Pending export | Placeholder in `docs/AIKIDO.md#aikido-dashboard-scan`. |
 
 On 2026-11-28, a temporary local Hono middleware returned HTTP 503 before the authentication routes. All 10 PostgreSQL HTTP integration tests failed. Removing the middleware restored all 10 tests, including session rotation, single-use recovery, concurrent verification, factor replacement, quotas, cancellation and Origin enforcement. The middleware was removed before commit.
 
