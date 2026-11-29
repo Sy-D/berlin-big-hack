@@ -9,14 +9,8 @@ export interface ResolutionPlan {
   readonly technicianName: string;
   readonly technicianTrade: string;
   readonly etaLabel: string;
-  readonly keyboxCode: string;
-  readonly keyboxLocation: string;
-  readonly operatorNote: string;
-  readonly confirmQuestion: string;
-  readonly confirmYesLabel: string;
-  readonly confirmNoLabel: string;
-  readonly confirmedSummary: string;
-  readonly escalatedSummary: string;
+  /** The shared-riser case continues in the building band below the hero. */
+  readonly inBuilding: boolean;
 }
 
 export const SUGGESTION_PROMPTS = [
@@ -31,23 +25,14 @@ const PLUMBING_PLAN: ResolutionPlan = {
   category: "Hot water and drainage",
   unitLabel: "Unit 4, Torstrasse 112",
   urgency: "Immediate",
-  summary:
-    "Shared hot-water riser pressure dropped across Units 4 and 7, paired with a slow shower drain.",
+  summary: "No hot water in the Unit 4 shower. The bathroom sits on the shared hot-water riser.",
   playbookStep: "Dispatch plumbing technician to inspect riser-1 on floor 2",
   triageReasoning:
-    "Matched against the Berlin Mitte plumbing playbook. Unit 7 reported cold water twenty minutes ago, linking both reports to riser-1.",
+    "Matched against the Berlin Mitte plumbing playbook. Any other unit on riser-1 that reports cold water joins the same ticket.",
   technicianName: "Lukas Brenner",
   technicianTrade: "Licensed plumber",
   etaLabel: "Arriving in 22 min",
-  keyboxCode: "4819#",
-  keyboxLocation: "Courtyard entrance lockbox, left of mailbox 4",
-  operatorNote: "Operator notified; riser-1 ticket linked to Units 4 and 7.",
-  confirmQuestion: "Is the hot water back?",
-  confirmYesLabel: "Yes",
-  confirmNoLabel: "Still cold",
-  confirmedSummary: "Hot water is running at 55 °C and the key-box code has been rotated.",
-  escalatedSummary:
-    "Ticket reopened as urgent. Lukas Brenner is heading back to check the mixing valve.",
+  inBuilding: true,
 };
 
 const ACCESS_PLAN: ResolutionPlan = {
@@ -62,15 +47,7 @@ const ACCESS_PLAN: ResolutionPlan = {
   technicianName: "Miriam Keller",
   technicianTrade: "Access specialist",
   etaLabel: "Arriving in 15 min",
-  keyboxCode: "7304#",
-  keyboxLocation: "Main street alcove, brass key-box behind the planter",
-  operatorNote: "Operator alerted; backup key-box code stays active until the latch is replaced.",
-  confirmQuestion: "Are you inside the apartment?",
-  confirmYesLabel: "Yes",
-  confirmNoLabel: "Still locked out",
-  confirmedSummary: "Entry confirmed and the primary key-box latch has been replaced.",
-  escalatedSummary:
-    "Operator is calling you directly while Miriam Keller arrives with the master key.",
+  inBuilding: false,
 };
 
 const WIFI_PLAN: ResolutionPlan = {
@@ -85,15 +62,7 @@ const WIFI_PLAN: ResolutionPlan = {
   technicianName: "Tomasz Nowak",
   technicianTrade: "Network technician",
   etaLabel: "Arriving in 30 min",
-  keyboxCode: "2951#",
-  keyboxLocation: "Rear stair landing, wall safe beside the utility cabinet",
-  operatorNote: "Operator logged the fiber drop and reserved a 5G hotspot backup.",
-  confirmQuestion: "Is the Wi-Fi working again?",
-  confirmYesLabel: "Yes",
-  confirmNoLabel: "Still offline",
-  confirmedSummary: "Fiber uplink restored at 250 Mbps and the spare hotspot is cleared.",
-  escalatedSummary:
-    "Ticket escalated to the building ISP while Tomasz sets up the 5G backup router.",
+  inBuilding: false,
 };
 
 const SINK_PLAN: ResolutionPlan = {
@@ -108,15 +77,7 @@ const SINK_PLAN: ResolutionPlan = {
   technicianName: "Lukas Brenner",
   technicianTrade: "Licensed plumber",
   etaLabel: "Arriving in 18 min",
-  keyboxCode: "6192#",
-  keyboxLocation: "Courtyard entrance lockbox, right of mailbox 6",
-  operatorNote: "Operator notified; moisture check scheduled for Unit 3 ceiling.",
-  confirmQuestion: "Has the leak stopped?",
-  confirmYesLabel: "Yes",
-  confirmNoLabel: "Still leaking",
-  confirmedSummary: "P-trap gasket replaced, cabinet dried, and key-box code rotated.",
-  escalatedSummary:
-    "Emergency shutoff crew paged. Please keep the under-sink valve turned clockwise.",
+  inBuilding: false,
 };
 
 export function matchResolutionPlan(problem: string): ResolutionPlan {

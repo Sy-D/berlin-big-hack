@@ -14,14 +14,13 @@ export interface SubmitWaveHandle {
 
 interface SubmitWaveProps {
   readonly ref?: React.Ref<SubmitWaveHandle>;
-  readonly variant: "calm" | "product";
 }
 
 function easeOutExpo(t: number): number {
   return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
 }
 
-export function SubmitWave({ ref, variant }: SubmitWaveProps) {
+export function SubmitWave({ ref }: SubmitWaveProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
 
@@ -56,8 +55,8 @@ export function SubmitWave({ ref, variant }: SubmitWaveProps) {
       const startRight = origin.left + origin.width;
       const startY = origin.bottom;
 
-      const primaryRgb = variant === "calm" ? "37, 99, 235" : "56, 189, 248";
-      const secondaryRgb = variant === "calm" ? "147, 197, 253" : "99, 102, 241";
+      const primaryRgb = "37, 99, 235";
+      const secondaryRgb = "147, 197, 253";
 
       const tick = (now: number) => {
         const raw = Math.min(1, (now - startTime) / durationMs);
