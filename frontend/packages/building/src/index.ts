@@ -1,13 +1,12 @@
-import { buildingInputSchema, type BuildingInput } from "./input";
+import { buildingInputSchema, type BuildingInput, type TemplateId } from "./input";
 
-export { buildingInputSchema, type BuildingInput } from "./input";
+export { buildingInputSchema, TEMPLATE_IDS, type BuildingInput, type TemplateId } from "./input";
 
 export const STOREY_PITCH = 2.75;
 
 const ROOM_HEIGHT = 2.5;
 const SLAB_THICKNESS = STOREY_PITCH - ROOM_HEIGHT;
 const EXTERIOR_THICKNESS = 0.2;
-const UNIT_WIDTH = 7.9;
 const UNIT_DEPTH = 6.4;
 const CUT_HEIGHT = 0.3;
 const SLAB_RECESS = 0.02;
@@ -25,7 +24,7 @@ export type CameraPreset = {
 export type UnitNode = {
   nodeId: string;
   unitId: string;
-  templateId: string;
+  templateId: TemplateId;
   floor: number;
   position: number;
   transform: { position: Vector3; rotationY: number };
@@ -62,11 +61,26 @@ export type BuildingScene = {
   overviewCamera: CameraPreset;
 };
 
-const assetPorts = {
+type Ports = Record<AssetInput["kind"], readonly [x: number, z: number]>;
+const heroPorts = {
   riser: [5.6, -5.92],
   uplink: [5.95, -5.92],
   boiler: [2.71, -5.83],
-} satisfies Record<AssetInput["kind"], readonly [x: number, z: number]>;
+} as const satisfies Ports;
+/** Each template's exterior width and where its shared assets meet it, from assets3d/README.md. */
+const templates = {
+  apartment: { width: 7.9, ports: heroPorts },
+  two_room: { width: 10.4, ports: heroPorts },
+  studio: {
+    width: 4.6,
+    ports: { riser: [0.85, -5.92], uplink: [1.2, -5.92], boiler: [4.03, -3.71] },
+  },
+} as const satisfies Record<TemplateId, { width: number; ports: Ports }>;
+/** An empty position keeps the hero apartment's width. */
+const EMPTY_COLUMN: TemplateId = "apartment";
+
+/** The x of each position's west edge, plus the building's east edge as the last entry. */
+type Columns = readonly number[];
 
 const exteriorSides = ["north", "east", "south", "west"] as const;
 
@@ -85,13 +99,19 @@ function cameraFor({ min, max }: Bounds): CameraPreset {
   };
 }
 
-function unitNode(unit: BuildingInput["units"][number]): UnitNode {
+function columnX(columns: Columns, position: number) {
+  const x = columns[position];
+  if (x === undefined) throw new Error(`No column at position ${position}`);
+  return x;
+}
+
+function unitNode(unit: BuildingInput["units"][number], columns: Columns): UnitNode {
   const { id, floor, position, templateId } = unit;
-  const x = position * UNIT_WIDTH;
+  const x = columnX(columns, position);
   const y = floor * STOREY_PITCH;
   const bounds: Bounds = {
     min: [x - EXTERIOR_THICKNESS, y - SLAB_THICKNESS, EXTERIOR_THICKNESS - UNIT_DEPTH],
-    max: [(position + 1) * UNIT_WIDTH - EXTERIOR_THICKNESS, y + ROOM_HEIGHT, EXTERIOR_THICKNESS],
+    max: [columnX(columns, position + 1) - EXTERIOR_THICKNESS, y + ROOM_HEIGHT, EXTERIOR_THICKNESS],
   };
   return {
     nodeId: `unit:${id}`,
@@ -105,7 +125,7 @@ function unitNode(unit: BuildingInput["units"][number]): UnitNode {
   };
 }
 
-function wallsForFloor({ floor, bounds }: FloorSlab, positions: number): ExteriorWall[] {
+function wallsForFloor({ floor, bounds }: FloorSlab, columns: Columns): ExteriorWall[] {
   const { min, max } = bounds;
   const [west, , north] = min;
   const [east, , south] = max;
@@ -128,8 +148,8 @@ function wallsForFloor({ floor, bounds }: FloorSlab, positions: number): Exterio
     } satisfies Record<(typeof exteriorSides)[number], Bounds>;
     return { nodeId: `wall:${floor}:${side}`, floor, side, cut, bounds: extents[side] };
   });
-  for (let position = 1; position < positions; position++) {
-    const boundary = position * UNIT_WIDTH;
+  for (let position = 1; position < columns.length - 1; position++) {
+    const boundary = columnX(columns, position);
     walls.push({
       nodeId: `wall:${floor}:party:${position}`,
       floor,
@@ -148,12 +168,18 @@ function segmentCenter(start: Vector3, end: Vector3): Vector3 {
   return [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2, (start[2] + end[2]) / 2];
 }
 
-function assetPath({ id, kind, units: members }: AssetInput, units: UnitNode[]): AssetPath {
+function assetPath(
+  { id, kind, units: members }: AssetInput,
+  units: UnitNode[],
+  columns: Columns,
+): AssetPath {
   const memberIds = new Set(members);
   const served = units.filter((unit) => memberIds.has(unit.unitId));
-  const [portX, portZ] = assetPorts[kind];
   const trunkPosition = Math.min(...served.map((unit) => unit.position));
-  const trunkX = trunkPosition * UNIT_WIDTH + portX;
+  const trunkTemplate =
+    served.find((unit) => unit.position === trunkPosition)?.templateId ?? EMPTY_COLUMN;
+  const [trunkPortX, portZ] = templates[trunkTemplate].ports[kind];
+  const trunkX = columnX(columns, trunkPosition) + trunkPortX;
   const topFloor = Math.max(...served.map((unit) => unit.floor));
   const segments = Array.from({ length: topFloor + 1 }, (_, floor): Segment => {
     const y = floor * STOREY_PITCH;
@@ -169,11 +195,11 @@ function assetPath({ id, kind, units: members }: AssetInput, units: UnitNode[]):
   });
   const branches: AssetPath["branches"] = [];
   const branchEndByFloor = new Map<number, number>();
-  for (const { unitId, floor, position } of served) {
+  for (const { unitId, floor, position, templateId } of served) {
     if (position === trunkPosition) continue;
 
     const y = floor * STOREY_PITCH;
-    const endX = position * UNIT_WIDTH + portX;
+    const endX = columnX(columns, position) + templates[templateId].ports[kind][0];
     const start: Vector3 = [branchEndByFloor.get(floor) ?? trunkX, y, portZ];
     const end: Vector3 = [endX, y, portZ];
     branches.push({
@@ -195,14 +221,20 @@ export function buildBuildingScene(input: BuildingInput): BuildingScene {
     units: inputUnits,
     sharedAssets: inputAssets,
   } = buildingInputSchema.parse(input);
+  const positions =
+    building.unitsPerFloor ?? Math.max(1, ...inputUnits.map((unit) => unit.position + 1));
+  const columnTemplate = new Map(inputUnits.map((unit) => [unit.position, unit.templateId]));
+  const columns = [0];
+  for (let position = 0; position < positions; position++) {
+    const width = templates[columnTemplate.get(position) ?? EMPTY_COLUMN].width;
+    columns.push(columnX(columns, position) + width);
+  }
   const units = inputUnits
     .toSorted((a, b) => a.floor - b.floor || a.position - b.position)
-    .map(unitNode);
-  const positions =
-    building.unitsPerFloor ?? Math.max(1, ...units.map((unit) => unit.position + 1));
+    .map((unit) => unitNode(unit, columns));
   const min: Vector3 = [-EXTERIOR_THICKNESS, -SLAB_THICKNESS, EXTERIOR_THICKNESS - UNIT_DEPTH];
   const max: Vector3 = [
-    positions * UNIT_WIDTH - EXTERIOR_THICKNESS,
+    columnX(columns, positions) - EXTERIOR_THICKNESS,
     (building.floors - 1) * STOREY_PITCH + ROOM_HEIGHT,
     EXTERIOR_THICKNESS,
   ];
@@ -220,14 +252,14 @@ export function buildBuildingScene(input: BuildingInput): BuildingScene {
   });
   const sharedAssets = inputAssets
     .toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-    .map((asset) => assetPath(asset, units));
+    .map((asset) => assetPath(asset, units, columns));
 
   return {
     buildingId: building.id,
     bounds,
     units,
     slabs,
-    cutaway: { walls: slabs.flatMap((slab) => wallsForFloor(slab, positions)) },
+    cutaway: { walls: slabs.flatMap((slab) => wallsForFloor(slab, columns)) },
     sharedAssets,
     overviewCamera: cameraFor(bounds),
   };
