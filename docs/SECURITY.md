@@ -57,16 +57,27 @@ in place of the operator token. Give it its own value only when the caller sends
 invite, dial or ring a call-back.
 
 The web app's Hausmeister view reaches the brain under `/brain`. Locally the Vite dev proxy adds the operator token on
-the server side (`frontend/web/vite.config.ts`). On the GCP VM, Caddy forwards only `/brain/api/hausmeister` and
-`/brain/api/hausmeister/*` and sets the `Authorization` header from `BRAIN_API_TOKEN` in its environment
-(`/etc/caddy/brain.env`), replacing any header the client sent. It answers 503 while the token is unset and 404 for
-everything else under `/brain`. That includes `/brain/api/stream`: the stream carries every case's events, so the
-hosted Hausmeister view has no live updates until a stream scoped to Hausmeister events exists.
+the server side (`frontend/web/vite.config.ts`). On the GCP VM, Caddy forwards exactly the five calls that
+`frontend/web/src/hausmeister/api.ts` makes:
 
-Caddy's token proves the proxy, not the user: anyone who reaches the VM can call the forwarded routes. They include
-ticket create, update, reassign, remove and archive, and `POST …/alternatives`, which runs a paid web search. Today
-only Cloud Armor's throttle limits them. Before a case brain is hosted behind this route, put IAP or a session check
-in front of it, or narrow the matcher to what the web app calls (`GET` routes and `POST …/tickets/{id}/status`).
+| Method | Path                                                 |
+| ------ | ---------------------------------------------------- |
+| GET    | `/brain/api/hausmeister` (roster)                    |
+| GET    | `/brain/api/hausmeister/statuses`                    |
+| GET    | `/brain/api/hausmeister/tickets` (with a query)      |
+| GET    | `/brain/api/hausmeister/tickets/hmt-<10 hex>`        |
+| POST   | `/brain/api/hausmeister/tickets/hmt-<10 hex>/status` |
+
+Caddy sets the `Authorization` header from `BRAIN_API_TOKEN` in its environment (`/etc/caddy/brain.env`), replacing
+any header the client sent. It answers 503 while the token is unset and 404 for everything else under `/brain`. That
+includes the other ticket writes (create, update, reassign, remove, archive), `POST …/alternatives` (a paid web
+search) and `/brain/api/stream`: the stream carries every case's events, so the hosted Hausmeister view has no live
+updates until a stream scoped to Hausmeister events exists. When the web app calls a new brain route, add it to the
+`@hausmeister` matcher in `deploy/gcp-vm/host/Caddyfile`.
+
+Caddy's token proves the proxy, not the user: anyone who reaches the VM can read the roster and tickets and change a
+ticket's status, limited only by Cloud Armor's throttle. Before a case brain is hosted behind this route, put IAP or
+a session check in front of it.
 
 `tests/test_api_auth.py` covers the attacks: no token (503), a short token (503), a wrong token or missing `Bearer`
 scheme (401), the cookie on a POST (401), signed Vonage and self-hosted webhooks without the operator token (204), a
@@ -77,10 +88,13 @@ the Hausmeister router temporarily included without the dependency, it reported
 `GET /api/hausmeister answered 500 without BRAIN_API_TOKEN` (the handler ran and failed for lack of state). The router was restored and all 8 tests passed.
 
 The Caddy route was checked on 2026-11-29 with `caddy:2` in Docker and a stub upstream. With the token unset,
-`/brain/api/hausmeister/tickets` answered 503. With it set, `/brain/api/hausmeister` and its subpaths (GET and POST)
-reached the stub as `/api/hausmeister…` with Caddy's bearer token in place of the client's. `/brain/api/stream`,
-`/brain/api/reset`, `/brain`, `/brain/api/hausmeisterX` and encoded `..` paths answered 404, and `/` still reached
-the app.
+`/brain/api/hausmeister/tickets` answered 503. With it set, the five calls above reached the stub as
+`/api/hausmeister…` (query kept) with Caddy's bearer token in place of the client's. These answered 404: ticket
+create, update, reassign, remove, archive and alternatives; `GET …/status` and `POST …/statuses` (wrong method); an
+upper-case or trailing-slash ticket id; an encoded `/` or `..` in the ticket id; `/brain/api/stream`,
+`/brain/api/reset`, `/brain` and `/brain/api/hausmeisterX`. Caddy cleans `..` and `//` segments before matching, so
+`/brain/api/hausmeister/x/../tickets` reached the stub as `/api/hausmeister/tickets`, an allowed path. `/` still
+reached the app.
 
 ## Deploy checklist
 
@@ -89,7 +103,7 @@ Check these before a URL is shared. They come from the security review of `stage
 Ingress:
 
 - [ ] The internet reaches only Caddy, through the load balancer and Cloud Armor. Nothing forwards `/brain/*`
-      wholesale; only `/brain/api/hausmeister` is forwarded (`deploy/gcp-vm/host/Caddyfile`).
+      wholesale; only the five Hausmeister calls are forwarded (`deploy/gcp-vm/host/Caddyfile`).
 - [ ] A tunnel for phone channels exposes only `/api/channels/{vonage,twilio}/{answer,event,ws}` (and `selfhosted`
       if used), never `/`, `/guest`, `/voice`, `/tickets`, `/hausmeister` or the rest of `/api/*`.
 - [ ] MCP (8101, 8102), Neo4j (7474, 7687) and Phoenix (6006) stay on loopback or the compose network.

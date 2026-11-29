@@ -25,10 +25,14 @@
 		request_body {
 			max_size 8MB
 		}
-		# The web app's Hausmeister view reads tickets from the case brain. Only that API is forwarded. Caddy adds
-		# the brain's operator token from its environment (/etc/caddy/brain.env, never in the repo) and answers 503
-		# while it is unset. Everything else under /brain, the event stream included, stays closed.
-		@hausmeister path /brain/api/hausmeister /brain/api/hausmeister/*
+		# The web app's Hausmeister view (frontend/web/src/hausmeister/api.ts) reads the roster, statuses, tickets and
+		# one ticket, and changes a ticket's status. Only those five calls are forwarded. Caddy adds the brain's
+		# operator token from its environment (/etc/caddy/brain.env, never in the repo) and answers 503 while it is
+		# unset. Everything else under /brain, the event stream and other ticket writes included, answers 404.
+		@hausmeister expression <<CEL
+			(method('GET') && path_regexp('^/brain/api/hausmeister(/statuses|/tickets(/hmt-[0-9a-f]{10})?)?$'))
+			|| (method('POST') && path_regexp('^/brain/api/hausmeister/tickets/hmt-[0-9a-f]{10}/status$'))
+			CEL
 		handle @hausmeister {
 			@brain_off expression `{env.BRAIN_API_TOKEN} == ""`
 			respond @brain_off "Case brain not configured" 503

@@ -35,7 +35,7 @@ because the data pack has no plumbing plan.
 The page reaches the case brain under `/brain`: the Vite dev server proxies it to `CASE_BRAIN_URL` (default
 `http://127.0.0.1:8000`) and adds `BRAIN_API_TOKEN` on the server side (`make web-dev` reads it from
 `backend/case-brain/.env`; `bun run dev` from the root `.env`, where `make env` copies it). On the GCP VM, Caddy
-forwards only `/brain/api/hausmeister` and its subpaths and adds the token from `/etc/caddy/brain.env`. The VM does
+forwards only the five calls this page makes (roster, statuses, tickets, one ticket, status change) and adds the token from `/etc/caddy/brain.env`. The VM does
 not run the case brain yet, so the page shows "not reachable" there. The event stream (`/brain/api/stream`) is not
 forwarded, because it carries every case's events: the hosted view has no live updates until the stream is scoped to
 Hausmeister events.
