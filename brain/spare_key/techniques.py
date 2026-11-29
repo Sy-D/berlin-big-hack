@@ -44,6 +44,15 @@ class Technique:
         }
 
 
+def live(name: str) -> Technique | None:
+    """The technique for the live brain (REASONING in .env). `standard` is the production setting itself (None)."""
+    if name == "standard":
+        return None
+    if name not in techniques():
+        raise ValueError(f"REASONING={name!r} is not a technique; use one of {sorted(techniques())}")
+    return techniques()[name]
+
+
 @cache
 def techniques() -> dict[str, Technique]:
     fast, main = SETTINGS.gemini_fast_model, SETTINGS.gemini_model

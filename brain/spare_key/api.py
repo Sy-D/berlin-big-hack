@@ -27,6 +27,7 @@ from .events import EventStore, current, project
 from .graph import graph
 from .graph_lite import lite_graph
 from .guardrails import guardrails, reset_guardrails, save_guardrails
+from .techniques import live as live_technique
 from .tickets import board
 
 log = logging.getLogger("spare_key")
@@ -43,7 +44,7 @@ async def lifespan(app: FastAPI):
     store.bind_loop(asyncio.get_running_loop())
     app.state.store = store
     graph().gv = store.active_version()["id"]
-    app.state.brain = Brain(store)
+    app.state.brain = Brain(store, technique=live_technique(SETTINGS.reasoning))  # REASONING=fast: faster replies
     app.state.eval_task = None
     app.state.eval_last = None
     cycle = asyncio.create_task(_janitor_cycle(app))
@@ -353,6 +354,7 @@ def status() -> dict:
     return {
         "llm": SETTINGS.use_llm,
         "model": SETTINGS.gemini_model if SETTINGS.use_llm else None,
+        "reasoning": SETTINGS.reasoning,
         "graph": graph().enabled,
         "tavily": bool(SETTINGS.tavily_api_key),
         "classifier": (f"jev ({SETTINGS.jev_model}), local fallback " if jev_on else "")

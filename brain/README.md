@@ -173,3 +173,7 @@ as `resource.booked`, drop-outs). The dispatcher schedules every resource agains
 finishes first, then the least booked; low-priority jobs to the cheapest that finishes before the deadline. A batch
 can start every scenario in a busy or overloaded world, and scenarios can book resources themselves (`world.busy`,
 see X13 and X14). Every run shows the agent's steps, with a dispatch table per search.
+
+Faster replies: `REASONING=fast` in `.env` runs the live brain with the small model for every agent. On X01 (four
+turns) the agent took 24.8 s instead of 93.4 s and 0.007 instead of 0.045 USD; compare quality on `/stress` first.
+`/api/status` and the header show the active technique.

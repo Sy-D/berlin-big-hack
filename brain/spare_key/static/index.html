@@ -1082,6 +1082,7 @@
         const s = await api("/api/status");
         $("status").innerHTML = [
           ["LLM " + (s.llm ? s.model : "off (fallback)"), s.llm],
+          ["reasoning: " + (s.reasoning || "standard"), true],
           ["graph", s.graph],
           ["classifier: " + s.classifier, true],
           ["Tavily", s.tavily],

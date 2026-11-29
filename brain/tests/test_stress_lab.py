@@ -303,3 +303,14 @@ def test_a_batch_downloads_as_one_self_contained_report_and_old_batches_are_back
     assert cell["backfilled"] and cell["timeline"]["fixed_at"].startswith("2026-11-28T18:00")
     assert cell["costs"]["totals"]["technicians_eur"] > 0 and "rebuilt" in cell["costs"]["note"]
     assert "costs" in _json.loads(path.read_text())["cells"]["X13|rules"]  # saved, so it is done once
+
+
+def test_the_live_brain_reasoning_can_be_switched_by_name():
+    import pytest
+
+    from spare_key.techniques import live
+
+    assert live("standard") is None  # the production setting itself
+    assert live("fast").id == "fast" and live("fast").main_model == live("fast").fast_model
+    with pytest.raises(ValueError, match="not a technique"):
+        live("turbo")
