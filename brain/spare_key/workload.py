@@ -9,7 +9,7 @@ of task, not only technicians:
   resource by name;
 - outside bookings written as `resource.booked` (a vendor's own calendar; the stress lab's busy worlds).
 
-A resource that dropped out of a job (`job.disrupted`) is not offered again for the rest of that day. `free_slot`
+A resource that dropped out of a job (`job.disrupted`) is not offered again on the day of that job. `free_slot`
 finds the first start at or after now plus travel that lies inside a working window, leaves room for travel after the
 previous booking, and finishes before the window closes.
 """
@@ -61,6 +61,7 @@ def calendar(events: list[Event], directory: dict, now: datetime) -> Calendar:
     cal = Calendar()
     by_name = {v["name"].lower(): v["id"] for v in directory["vendors"]}
     vendor_of_job: dict[str, str] = {}
+    job_day: dict[str, object] = {}  # the operational day each job was planned for
     for e in events:
         p = e.payload
         if e.type == "job.created":
@@ -72,6 +73,7 @@ def calendar(events: list[Event], directory: dict, now: datetime) -> Calendar:
             cal.add(rid, start, end, str(p.get("title") or p.get("category") or "job"))
             if p.get("job_id"):
                 vendor_of_job[p["job_id"]] = rid
+                job_day[p["job_id"]] = start.date()
         elif e.type == "resource.booked":
             start, end = _dt(p.get("start")), _dt(p.get("end"))
             if p.get("resource_id") and start and end:
@@ -80,8 +82,10 @@ def calendar(events: list[Event], directory: dict, now: datetime) -> Calendar:
         if e.type == "job.disrupted":
             p = e.payload
             rid = p.get("vendor_id") or vendor_of_job.get(p.get("job_id") or "")
-            at = _dt(e.at)
-            if rid and (at is None or at.date() <= now.date()):
+            # out on the day of the job it dropped (operational time), not on the day the event was recorded:
+            # the brain runs on the snapshot clock, while event timestamps are wall-clock time
+            day = job_day.get(p.get("job_id") or "")
+            if rid and (day is None or day == now.date()):
                 cal.out[rid] = f"dropped out of a job today ({p.get('kind', 'unknown')})"
                 # the job it dropped no longer blocks its calendar; it is not offered again today anyway
                 cal.busy[rid] = [b for b in cal.busy.get(rid, []) if vendor_of_job.get(p.get("job_id") or "") != rid]

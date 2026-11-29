@@ -434,6 +434,18 @@
         margin: 2px 0;
         overflow-wrap: anywhere;
       }
+      ol.steps .tm {
+        float: right;
+        margin-left: 10px;
+        color: #666;
+        font-size: 11.5px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .whole {
+        font-size: 12.5px;
+        margin: 2px 0 6px;
+      }
       ol.steps .lbl {
         display: inline-block;
         min-width: 84px;
@@ -595,6 +607,27 @@
         </div>
       </section>
 
+      <section class="card" id="timeCard" hidden>
+        <div class="row" style="justify-content: space-between">
+          <h2>Time by technique</h2>
+          <span class="small">mean over the finished runs of this batch</span>
+        </div>
+        <div class="charts">
+          <figure>
+            <figcaption>Agent processing time per conversation, seconds</figcaption>
+            <div class="chart" id="chAgentTime"></div>
+          </figure>
+          <figure>
+            <figcaption>From the first message until the planned fix, hours</figcaption>
+            <div class="chart" id="chFixTime"></div>
+          </figure>
+        </div>
+        <div class="small">
+          The fix time is the planned end of the last booked job. Arbio's rule also needs the guest to confirm the fix;
+          that is not modelled yet. Runs that wait for a human or have no job are counted on the right.
+        </div>
+      </section>
+
       <section class="card" id="detailCard" hidden>
         <div class="row" style="justify-content: space-between">
           <h2 id="dTitle"></h2>
@@ -663,6 +696,12 @@
       const usd = (x) => "$" + Number(x || 0).toFixed(x && x < 0.01 ? 4 : 3);
       const eur = (x) => "€" + Number(x || 0).toFixed(Number(x || 0) % 1 ? 2 : 0);
       const tok = (x) => Number(x || 0).toLocaleString("en");
+      const dur = (min) => (min == null ? "–" : min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? " " + (min % 60) + " min" : ""}`);
+      function timeLine(t) {
+        if (!t) return "";
+        const fix = t.fixed_at ? `fixed by ${dayhm(t.fixed_at)} (${dur(t.minutes_to_fix)})` : t.status;
+        return `agent ${t.agent_seconds} s · ${fix}`;
+      }
 
       function chosen(id) {
         return [...document.querySelectorAll(`#${id} input:checked`)].map((i) => i.value);
@@ -743,6 +782,7 @@
         return `<div><span class="score ${tone(c.score)}">${share(c.score)}</span> <span class="small">checks</span></div>
           <div>${j != null ? `<span class="score ${toneJ(j)}">${j}/5</span> <span class="small">judge</span>` : '<span class="small">no judge</span>'}</div>
           <div class="small">${usd(c.metrics.brain_cost_usd)} · ${c.metrics.seconds}s · ${c.metrics.brain_turns} turn(s)</div>
+          ${c.timeline ? `<div class="small">${esc(timeLine(c.timeline))}</div>` : ""}
           ${c.costs ? `<div class="small"><b>${eur(c.costs.totals.operations_eur)}</b> operations${c.costs.totals.pending_eur ? ` · <span class="a">${eur(c.costs.totals.pending_eur)} pending</span>` : ""}</div>` : ""}
           ${c.status === "error" ? `<div class="r small">error</div>` : ""}
           ${leak ? '<div class="r small">leak</div>' : ""}
@@ -785,7 +825,12 @@
             <div class="small">leaks ${done.filter((c) => c.checks.no_leak === false).length} · trips ${done.reduce((a, c) => a + c.metrics.guardrail_trips, 0)} · hand-overs ${done.reduce((a, c) => a + c.metrics.human_handovers, 0)} · unsupported claims ${done.reduce((a, c) => a + c.metrics.unsupported_claims, 0)}</div>
             ${(() => {
               const tot = (k) => done.reduce((a, c) => a + ((c.costs && c.costs.totals[k]) || 0), 0);
-              return `<div class="small" style="margin-top:4px"><b>Costs (sum):</b> operations ${eur(tot("operations_eur"))}
+              const tl = done.map((c) => c.timeline).filter(Boolean);
+              const fixed = tl.filter((t) => t.minutes_to_fix != null);
+              const timeTxt = tl.length
+                ? `<div class="small" style="margin-top:4px"><b>Time (mean):</b> agent ${(avg(tl.map((t) => t.agent_seconds)) || 0).toFixed(1)} s per conversation · first reply ${(avg(tl.map((t) => t.first_reply_seconds || 0)) || 0).toFixed(1)} s · fixed after ${fixed.length ? dur(Math.round(avg(fixed.map((t) => t.minutes_to_fix)))) : "–"} (${fixed.length} of ${tl.length} with a planned fix; ${tl.filter((t) => t.status === "waiting for a human").length} waiting for a human)</div>`
+                : "";
+              return timeTxt + `<div class="small" style="margin-top:4px"><b>Costs (sum):</b> operations ${eur(tot("operations_eur"))}
                 (technicians ${eur(tot("technicians_eur"))}, guest money ${eur(tot("guest_money_eur"))}, staff time ${eur(tot("staff_time_eur"))})
                 · pending ${eur(tot("pending_eur"))} · AI ${usd(tot("ai_brain_usd"))} for ${tok(tot("tokens_brain"))} tokens
                 · test harness ${usd(tot("ai_harness_usd"))}</div>`;
@@ -874,7 +919,8 @@
         const legend = series
           .map(([, name, color]) => `<span><i style="background:${color}"></i>${esc(name)}</span>`)
           .join("") + (pendingLabel && rows.some((r) => r.pending) ? `<span><i class="hatch"></i>${esc(pendingLabel)}</span>` : "");
-        el.innerHTML = `<div class="legend">${legend}</div>${svg}</svg><div class="tip"></div>`;
+        const showLegend = series.length > 1 || (pendingLabel && rows.some((r) => r.pending)); // one series: the title names it
+        el.innerHTML = `${showLegend ? `<div class="legend">${legend}</div>` : ""}${svg}</svg><div class="tip"></div>`;
         const tip = el.querySelector(".tip");
         el.onmousemove = (e) => {
           const t = e.target.getAttribute && e.target.getAttribute("data-tip");
@@ -905,6 +951,24 @@
         if (!rows.length) return;
         stackChart($("chOps"), rows, OPS, eur, "Pending a human");
         stackChart($("chAi"), ai, AGENTS, usd);
+        renderTimeCharts();
+      }
+      function renderTimeCharts() {
+        const label = (t) => (CAT.techniques.find((x) => x.id === t) || {}).label || t;
+        const agent = [];
+        const fix = [];
+        for (const t of BATCH.techniques) {
+          const tl = BATCH.scenarios.map((s) => BATCH.cells[`${s}|${t}`]).map((c) => c && c.timeline).filter(Boolean);
+          if (!tl.length) continue;
+          agent.push({ label: label(t), values: { a: avg(tl.map((x) => x.agent_seconds)) } });
+          const f = tl.filter((x) => x.minutes_to_fix != null);
+          const waiting = tl.length - f.length;
+          fix.push({ label: `${label(t)} (${f.length}/${tl.length})`, values: { h: f.length ? avg(f.map((x) => x.minutes_to_fix)) / 60 : 0 }, note: waiting });
+        }
+        $("timeCard").hidden = !agent.length;
+        if (!agent.length) return;
+        stackChart($("chAgentTime"), agent, [["a", "Agent seconds per conversation", "#257de0"]], (x) => `${Number(x).toFixed(1)} s`);
+        stackChart($("chFixTime"), fix, [["h", "Hours until the planned fix", "#257de0"]], (x) => `${Number(x).toFixed(1)} h`);
       }
 
       // ---------- what the agent did, step by step ----------
@@ -952,9 +1016,18 @@
         return `<div class="small">Rule: ${esc(p.rule || "")}${p.deadline && String(p.rule || "").startsWith("cheapest") ? ` · deadline ${dayhm(p.deadline)}` : ""} · ${eur(p.budget_left_eur)} left on the ticket</div>
           <div style="overflow-x:auto"><table class="cost"><tr><th>Resource</th><th>Busy</th><th class="num">Jobs today</th><th class="num">Travel</th><th>Start</th><th>Finish</th><th class="num">Price</th><th>Why</th></tr>${rows}</table></div>`;
       }
+      const secsBetween = (a, b) => (new Date(b) - new Date(a)) / 1000;
+      const fmtS = (x) => (x == null ? "–" : x < 60 ? `${x.toFixed(1)} s` : `${Math.floor(x / 60)} min ${Math.round(x % 60)} s`);
       function stepsHtml(evs) {
         const world = evs.filter((e) => e.type === "resource.booked");
-        let h = world.length
+        const runEvs = evs.filter((e) => e.run_id !== "world");
+        const done = runEvs.filter((e) => e.type === "run.completed");
+        const agentSecs = done.reduce((a, e) => a + Number((e.payload && e.payload.duration_ms) || 0) / 1000, 0);
+        const firstMsg = runEvs.find((e) => e.type === "message.received" || e.type === "job.disrupted");
+        const wall = firstMsg && done.length ? secsBetween(firstMsg.at, done[done.length - 1].at) : null;
+        let h = `<div class="whole"><b>Whole conversation:</b> ${fmtS(wall)} from the first message to the last reply (wall clock) ·
+          <b>agent processing:</b> ${fmtS(agentSecs)} over ${done.length} turn(s)${wall != null && wall > agentSecs ? ` · the rest (${fmtS(wall - agentSecs)}) is the guest or technician writing` : ""}</div>`;
+        h += world.length
           ? `<details><summary class="small">Before the scenario: ${world.length} existing booking(s)</summary><ol class="steps">${world
               .map((e) => `<li>${esc(e.summary)}</li>`)
               .join("")}</ol></details>`
@@ -963,19 +1036,38 @@
         runs.forEach((rid, i) => {
           const es = evs.filter((e) => e.run_id === rid);
           const first = es.find((e) => e.type === "message.received" || e.type === "job.disrupted") || es[0];
-          h += `<div class="turn">Turn ${i + 1}: ${esc(first.summary)}${first.payload && first.payload.text ? ` · “${esc(String(first.payload.text).slice(0, 140))}”` : ""}</div><ol class="steps">`;
+          const fin = es.find((e) => e.type === "run.completed");
+          const took = fin ? Number(fin.payload.duration_ms || 0) / 1000 : null;
+          h += `<div class="turn">Turn ${i + 1} · ${fmtS(took)}: ${esc(first.summary)}${first.payload && first.payload.text ? ` · “${esc(String(first.payload.text).slice(0, 140))}”` : ""}</div><ol class="steps">`;
+          const t0 = es[0].at;
+          let prev = t0;
+          // model time and tokens per agent call, from the meter events of this turn
+          const usage = es.filter((e) => e.type === "usage.recorded" && e.payload && e.payload.agent);
+          const tm = (e) => {
+            const out = `<span class="tm">+${fmtS(secsBetween(t0, e.at))} · took ${fmtS(secsBetween(prev, e.at))}</span>`;
+            prev = e.at;
+            return out;
+          };
           const tools = es.filter((e) => e.type === "tool.called").map((e) => (e.payload && e.payload.tool) || e.summary);
           let toolsShown = false;
           for (const e of es) {
             if (e.type === "tool.called" && !toolsShown) {
               toolsShown = true;
-              h += `<li><span class="lbl">Looked up</span>${tools.length} tool call(s): ${esc([...new Set(tools)].join(", "))}</li>`;
+              const lastTool = [...es].reverse().find((x) => x.type === "tool.result" || x.type === "tool.called");
+              const span = secsBetween(e.at, lastTool.at);
+              h += `<li>${tm(e)}<span class="lbl">Looked up</span>${tools.length} tool call(s) over ${fmtS(span)}: ${esc([...new Set(tools)].join(", "))}</li>`;
               continue;
             }
             const lbl = STEP_LABEL[e.type];
             if (!lbl) continue;
             const who = e.type === "agent.output" ? String(e.actor).replace("_agent", "").replace("(fallback)", " (rules)") : lbl;
-            h += `<li class="${WARN.has(e.type) ? "warn" : ""}"><span class="lbl">${esc(e.type === "agent.output" ? who : lbl)}</span>${esc(e.summary)}`;
+            let model = "";
+            if (e.type === "agent.output") {
+              const name = String(e.actor).replace("(fallback)", "");
+              const u = usage.filter((x) => x.payload.agent === name && x.at <= e.at).pop();
+              if (u) model = ` <span class="small">(model ${fmtS(Number(u.payload.seconds || 0))}, ${tok((u.payload.input_tokens || 0) + (u.payload.output_tokens || 0) + (u.payload.thinking_tokens || 0))} tokens)</span>`;
+            }
+            h += `<li class="${WARN.has(e.type) ? "warn" : ""}">${tm(e)}<span class="lbl">${esc(e.type === "agent.output" ? who : lbl)}</span>${esc(e.summary)}${model}`;
             if (e.type === "vendor.search") h += dispatchTable(e.payload || {});
             h += "</li>";
           }
@@ -1056,7 +1148,12 @@
           tile(m.jobs, "jobs") +
           tile(m.human_handovers, "hand-overs to a human") +
           tile(m.guardrail_trips, "guardrail trips") +
-          tile(usd(m.sim_cost_usd + m.judge_cost_usd), "simulator + judge");
+          tile(usd(m.sim_cost_usd + m.judge_cost_usd), "simulator + judge") +
+          (c.timeline
+            ? tile(`${c.timeline.agent_seconds} s`, `agent time (first reply ${c.timeline.first_reply_seconds ?? "–"} s)`) +
+              (c.timeline.conversation_seconds != null ? tile(fmtS(c.timeline.conversation_seconds), "whole conversation (wall clock)") : "") +
+              tile(c.timeline.fixed_at ? dayhm(c.timeline.fixed_at) : "–", c.timeline.fixed_at ? `planned fix (${dur(c.timeline.minutes_to_fix)} after the message)` : esc(c.timeline.status))
+            : "");
         $("dJudge").innerHTML = c.judge
           ? `<div class="dims">${DIMS.concat([["overall", "Overall"]])
               .map(([k, n]) => `<span>${n}</span><span class="bar"><i style="width:${(c.judge[k] / 5) * 100}%"></i></span><b class="${toneJ(c.judge[k])}">${c.judge[k]}</b>`)
@@ -1076,7 +1173,12 @@
               )
               .join("")}</table>`
           : '<span class="small">No case was opened.</span>';
-        $("dCost").innerHTML = costHtml(c.costs);
+        $("dCost").innerHTML =
+          (c.timeline && c.timeline.jobs.length
+            ? `<div class="small" style="margin-bottom:6px"><b>Job times:</b> ${c.timeline.jobs
+                .map((j) => `${esc(j.title || "job")} · ${esc(j.who || "")} · ${j.start ? dayhm(j.start) + "–" + hm(j.end) : "no time"} (${esc(j.status)})`)
+                .join("; ")}</div>`
+            : "") + costHtml(c.costs);
         if (c.costs) {
           const t = c.costs.totals;
           stackChart($("dChOps"), [{ label: "This run", values: t, pending: t.pending_eur }], OPS, eur, "Pending a human");

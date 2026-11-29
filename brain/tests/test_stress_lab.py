@@ -199,3 +199,76 @@ def test_every_stress_run_carries_its_cost_ledger(client):
     assert {"Technicians and vendors", "Staff time"} <= groups
     assert any("dropped out" in x["item"] for x in k["lines"]), "the sick and no-show vendors are listed at 0 EUR"
     assert k["totals"]["operations_eur"] > 0 and k["totals"]["ai_brain_usd"] == 0  # rules only: no model
+
+
+def test_timeline_counts_agent_time_and_the_planned_fix(tmp_path):
+    from datetime import datetime
+
+    from spare_key.stresslab import timeline
+
+    start = datetime.fromisoformat("2026-11-28T10:00:00+01:00")
+    store = EventStore(tmp_path / "t.sqlite")
+    add = store.append
+    add("run.completed", run_id="r1", actor="brain", summary="d", payload={"duration_ms": 21500})
+    add(
+        "job.created",
+        run_id="r1",
+        actor="t",
+        summary="j",
+        case_id="case-1",
+        payload={
+            "job_id": "job-sk-a",
+            "vendor": "Notdienst",
+            "eta": "2026-11-28T11:30:00+01:00",
+            "end": "2026-11-28T13:30:00+01:00",
+        },
+    )
+    add(
+        "job.disrupted",
+        run_id="r2",
+        actor="t",
+        summary="d",
+        case_id="case-1",
+        payload={"job_id": "job-sk-a", "kind": "sick"},
+    )
+    add(
+        "job.created",
+        run_id="r2",
+        actor="t",
+        summary="j",
+        case_id="case-1",
+        payload={
+            "job_id": "job-sk-b",
+            "vendor": "Kowalczyk",
+            "eta": "2026-11-28T16:00:00+01:00",
+            "category": "heating_hot_water",
+        },
+    )  # no end: estimated hours (2 h) apply
+    add("run.completed", run_id="r2", actor="brain", summary="d", payload={"duration_ms": 9000})
+    t = timeline(store.list(), start)
+    assert t["agent_seconds"] == 30.5 and t["first_reply_seconds"] == 21.5 and t["brain_runs"] == 2
+    assert t["status"] == "fix planned" and t["fixed_at"].startswith("2026-11-28T18:00")
+    assert t["minutes_to_fix"] == 480  # 10:00 -> 18:00; the dropped job does not count
+    assert [j["status"] for j in t["jobs"]] == ["dropped out", "booked"]
+
+    waiting = EventStore(tmp_path / "w.sqlite")
+    waiting.append(
+        "guard.blocked",
+        run_id="r",
+        actor="guards",
+        summary="b",
+        case_id="case-2",
+        payload={"step": "propose_relocation", "reason": "needs human approval"},
+    )
+    assert timeline(waiting.list(), start)["status"] == "waiting for a human"
+    assert timeline([], start)["status"] == "answered, no job needed"
+
+
+def test_every_stress_run_carries_its_timeline(client):
+    batch = client.post(
+        "/api/stress/run", json={"scenario_ids": ["X13"], "techniques": ["rules"], "judge": False, "wait": True}
+    ).json()
+    t = batch["cells"]["X13|rules"]["timeline"]
+    assert t["brain_runs"] == 1 and t["agent_seconds"] >= 0
+    assert t["conversation_seconds"] is not None and t["conversation_seconds"] >= t["agent_seconds"] - 0.5
+    assert t["status"] == "fix planned" and t["fixed_at"].startswith("2026-11-28T18:00")  # Kowalczyk 16:00-18:00

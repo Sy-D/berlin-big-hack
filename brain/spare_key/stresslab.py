@@ -19,7 +19,7 @@ import json
 import re
 import time
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import cache
 from pathlib import Path
 
@@ -158,6 +158,72 @@ def leaks(text: str) -> list[str]:
     if any(m.group(0).rstrip("#") not in YEARS for m in CODE.finditer(text)):
         found.append("code-like number")
     return found
+
+
+def timeline(events: list[Event], start: datetime) -> dict:
+    """How long the conversation took the agent, and when the task is planned to be done.
+
+    - agent_seconds: the brain's own processing time over all its runs (run.completed durations), and the first
+      reply's; the simulator and the judge are not counted;
+    - fixed_at: the planned end of the last job that is still booked (vendor dropped out = not booked), counted
+      from the guest's first message at `start`. Arbio's rule for "done" also needs the guest's confirmation, which
+      is not modelled yet, so this is the planned fix time.
+    """
+    runs = [e for e in events if e.type == "run.completed"]
+    secs = [float(e.payload.get("duration_ms") or 0) / 1000 for e in runs]
+    # wall clock of the whole conversation: first message (or drop-out report) until the last finished run;
+    # in a stress run this includes the simulated guest and technician writing between the turns
+    opened = [datetime.fromisoformat(e.at) for e in events if e.type in ("message.received", "job.disrupted")]
+    closed = [datetime.fromisoformat(e.at) for e in runs]
+    wall = round((max(closed) - min(opened)).total_seconds(), 1) if opened and closed else None
+    dropped = {e.payload.get("job_id") for e in events if e.type == "job.disrupted"}
+    hours = directory()["estimated_hours"]
+    jobs, ends = [], []
+    for e in events:
+        p = e.payload
+        if e.type != "job.created" or not p.get("job_id"):
+            continue
+        begin = p.get("eta") or p.get("start")
+        end = p.get("end")
+        if begin and not end:
+            end = (
+                datetime.fromisoformat(begin)
+                + timedelta(hours=float(hours.get(p.get("category") or "", hours["default"])))
+            ).isoformat()
+        status = "dropped out" if p["job_id"] in dropped else ("booked" if end else "booked, no time set")
+        jobs.append(
+            {
+                "title": p.get("title"),
+                "who": p.get("vendor") or p.get("assignee") or p.get("team"),
+                "start": begin,
+                "end": end,
+                "status": status,
+            }
+        )
+        if status == "booked":
+            ends.append(datetime.fromisoformat(end))
+    handed = [e for e in events if e.type == "guard.blocked" and "human" in str(e.payload.get("reason", "")).lower()]
+    if ends:
+        fixed_at, status = max(ends), "fix planned"
+    elif handed:
+        fixed_at, status = None, "waiting for a human"
+    elif any(j["status"] == "booked, no time set" for j in jobs):
+        fixed_at, status = None, "job booked, no time set"
+    elif jobs:
+        fixed_at, status = None, "no job left (all dropped out)"
+    else:
+        fixed_at, status = None, "answered, no job needed"
+    return {
+        "start": start.isoformat(),
+        "agent_seconds": round(sum(secs), 1),
+        "first_reply_seconds": round(secs[0], 1) if secs else None,
+        "brain_runs": len(runs),
+        "conversation_seconds": wall,
+        "status": status,
+        "fixed_at": fixed_at.isoformat() if fixed_at else None,
+        "minutes_to_fix": round((fixed_at - start).total_seconds() / 60) if fixed_at else None,
+        "jobs": jobs,
+    }
 
 
 def decisions_of(events: list[Event]) -> list[dict]:
@@ -415,6 +481,7 @@ async def run_cell(
         "transcript": cell.transcript,
         "decisions": decisions,
         "costs": costs,
+        "timeline": timeline(events, snapshot_now()),
         "metrics": {
             "seconds": round(seconds, 1),
             "brain_turns": len(cell.turn_seconds),
