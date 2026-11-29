@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// The case brain's Hausmeister API (backend/case-brain, docs/HAUSMEISTER.md), reached through the /brain prefix: the
+// The case brain's caretaker (Hausmeister) API (backend/case-brain, docs/CARETAKER.md), reached through the /brain prefix: the
 // Vite dev proxy and the host forward it to the case brain. Every response is parsed here, at the boundary.
 const BASE = "/brain/api/hausmeister";
 
@@ -14,6 +14,15 @@ export const STATUSES = [
   "cancelled",
 ] as const;
 export type TicketStatus = (typeof STATUSES)[number];
+export const STATUS_WORDS = {
+  open: "Open",
+  acknowledged: "Acknowledged",
+  in_progress: "In progress",
+  waiting: "Waiting",
+  blocked: "Blocked",
+  done: "Done",
+  cancelled: "Cancelled",
+} as const satisfies Record<TicketStatus, string>;
 
 const evidenceSchema = z.object({ kind: z.string(), ref: z.string(), quote: z.string() });
 const traceSchema = z.object({
@@ -69,7 +78,7 @@ const ticketDetailSchema = ticketSchema.extend({ history: z.array(traceSchema) }
 export type TicketDetail = z.infer<typeof ticketDetailSchema>;
 export type TraceEntry = z.infer<typeof traceSchema>;
 
-const hausmeisterSchema = z.object({
+const caretakerSchema = z.object({
   id: z.string(),
   name: z.string(),
   area: z.string(),
@@ -77,7 +86,7 @@ const hausmeisterSchema = z.object({
   open: z.number(),
   blocked: z.number(),
 });
-export type Hausmeister = z.infer<typeof hausmeisterSchema>;
+export type Caretaker = z.infer<typeof caretakerSchema>;
 const transitionsSchema = z.object({
   transitions: z.record(z.string(), z.array(z.enum(STATUSES))),
 });
@@ -88,9 +97,9 @@ async function get<T>(path: string, schema: z.ZodType<T>): Promise<T> {
   return schema.parse(await response.json());
 }
 
-export const fetchRoster = () => get("", z.array(hausmeisterSchema));
-export const fetchTickets = (hausmeisterId: string) =>
-  get(`/tickets?hausmeister=${encodeURIComponent(hausmeisterId)}`, z.array(ticketSchema));
+export const fetchRoster = () => get("", z.array(caretakerSchema));
+export const fetchTickets = (caretakerId: string) =>
+  get(`/tickets?hausmeister=${encodeURIComponent(caretakerId)}`, z.array(ticketSchema));
 export const fetchTicket = (ticketId: string) =>
   get(`/tickets/${encodeURIComponent(ticketId)}`, ticketDetailSchema);
 export const fetchTransitions = () =>
@@ -123,7 +132,7 @@ export async function changeStatus(ticketId: string, to: TicketStatus, trace: Tr
 
 const streamEventSchema = z.object({ type: z.string() });
 
-/** Calls `onChange` when any Hausmeister ticket changes (the case brain's event stream). */
+/** Calls `onChange` when any caretaker ticket changes (the case brain's event stream). */
 export function subscribeToTickets(onChange: () => void): () => void {
   const source = new EventSource("/brain/api/stream?after=999999999999");
   const listener = (event: MessageEvent<string>) => {

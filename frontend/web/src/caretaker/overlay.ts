@@ -2,7 +2,7 @@ import type { Mark } from "@/landing/parts";
 import type { LitUnit } from "@/landing/reply";
 import type { SceneView } from "@/landing/scene";
 import type { Ticket } from "./api";
-import type { HausmeisterBuilding } from "./buildings-layout";
+import type { CaretakerBuilding } from "./buildings-layout";
 
 // How live tickets light the building: a blocked ticket (or an open P1) glows red, any other open ticket amber, a
 // heating or hot-water ticket on a shared riser lights the riser, and a ticket for the whole building lights every
@@ -14,7 +14,8 @@ const RISER_CATEGORIES = new Set(["heating_hot_water"]);
 export const isActive = (ticket: Ticket) =>
   !ticket.removed && !ticket.archived && !CLOSED.has(ticket.status);
 
-function severity(ticket: Ticket): Mark["status"] {
+/** Red for a blocked ticket or an open P1, amber otherwise: the 3D glow, the labels and the search use it. */
+export function severity(ticket: Ticket): Mark["status"] {
   return ticket.status === "blocked" || (ticket.priority === "P1" && ticket.status === "open")
     ? "broken"
     : "attention";
@@ -22,7 +23,7 @@ function severity(ticket: Ticket): Mark["status"] {
 
 export type Lighting = Pick<SceneView, "marks" | "litUnits" | "riserLit">;
 
-export function lightingFor(building: HausmeisterBuilding, tickets: readonly Ticket[]): Lighting {
+export function lightingFor(building: CaretakerBuilding, tickets: readonly Ticket[]): Lighting {
   const unitIds = new Set(building.units.map((unit) => unit.id));
   const active = tickets.filter((ticket) => ticket.building_id === building.id && isActive(ticket));
   const worst = new Map<string, Mark["status"]>();

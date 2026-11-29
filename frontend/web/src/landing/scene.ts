@@ -176,7 +176,7 @@ function applyLightMaps(root: Object3D, name: string) {
   });
 }
 
-/** Loads the models the layout places, so a building of one template (the Hausmeister's) fetches only that one. */
+/** Loads the models the layout places, so a building of one template (the caretaker's) fetches only that one. */
 async function loadTemplates(used: ReadonlySet<TemplateId>) {
   // One fetch and one decode per detail texture, although all three models name it.
   Cache.enabled = true;

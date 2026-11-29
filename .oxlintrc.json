@@ -38,5 +38,53 @@
     "anti-slop/no-unsafe-dictionary-type": "error",
     "anti-slop/no-widen-then-assert": "error",
     "anti-slop/require-safety-comment-for-type-assertion": "error"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["frontend/web/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react-aria-components",
+                "importNames": [
+                  "ListBox",
+                  "ListBoxItem",
+                  "ListBoxSection",
+                  "ComboBox",
+                  "Select",
+                  "Menu",
+                  "MenuItem",
+                  "MenuSection",
+                  "MenuTrigger",
+                  "SubmenuTrigger",
+                  "TagGroup",
+                  "TagList",
+                  "Tag",
+                  "GridList",
+                  "GridListItem",
+                  "Table",
+                  "TableHeader",
+                  "TableBody",
+                  "Row",
+                  "Cell",
+                  "Column",
+                  "Tree",
+                  "TreeItem",
+                  "Tabs",
+                  "TabList",
+                  "Tab",
+                  "Breadcrumbs",
+                  "Autocomplete"
+                ],
+                "message": "The redact renderer crashes React Aria Components collections. Build on the react-aria and react-stately hooks instead (see components/ui/combobox.tsx, AGENTS.md)."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }
