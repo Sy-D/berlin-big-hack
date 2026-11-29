@@ -411,8 +411,8 @@ export function caseRoutes({ db, guest, writer, cookie, freshTotp }: Config) {
     const { unitId, code } = await read(c, keyBoxRelease);
     c.set("ticketId", id);
     const keyBoxCode = await staff(c, async (tx, session) => {
-      const ticket = await tx.query.tickets.findFirst({ where: eq(tickets.id, id) });
-      if (!ticket) throw new HTTPException(404);
+      // Locked like reassignment, so a technician who just lost the ticket cannot release.
+      const ticket = await lockTicket(tx, id);
       if (ticket.assigneeId !== session.userId) throw new HTTPException(403);
       if (ticket.status === "done") throw new HTTPException(409);
       const [unit] = await tx
@@ -423,15 +423,16 @@ export function caseRoutes({ db, guest, writer, cookie, freshTotp }: Config) {
         .where(and(eq(caseTickets.ticketId, id), eq(reservations.unitId, unitId)))
         .limit(1);
       if (!unit) throw new HTTPException(404);
+      // Refuse a unit without a key box before the TOTP step is spent on it.
+      const box = await guest.unitKeyBox(unit.id, tx);
+      if (box === null) throw new HTTPException(404);
       // A miss is committed so the lockout counts it; a spent step is refused like a wrong code.
-      if (!(await freshTotp(tx, session, code))) return undefined;
-      return guest.unitKeyBox(unit.id, tx);
+      return (await freshTotp(tx, session, code)) ? box : undefined;
     });
     if (keyBoxCode === undefined) {
       c.set("securityEvent", "auth.mfa_failed");
       return c.json({ error: "invalid_factor" }, 401);
     }
-    if (keyBoxCode === null) throw new HTTPException(404);
     c.set("securityEvent", "keybox.released");
     return c.json({ keyBoxCode, expiresInSeconds: keyBoxSeconds });
   });

@@ -385,7 +385,9 @@ test("a TOTP step spent on sign-in or a release cannot release the key box again
   try {
     const replayed = await release(spent);
     expect(replayed.status).toBe(401);
-    const events = log.mock.calls.map(([line]) => JSON.parse(z.string().parse(line)));
+    const events = log.mock.calls.map(([line]) =>
+      z.record(z.string(), z.unknown()).parse(JSON.parse(z.string().parse(line))),
+    );
     expect(events).toContainEqual(
       expect.objectContaining({ event: "auth.mfa_failed", ticket_id: job.ticketId, status: 401 }),
     );
@@ -419,6 +421,19 @@ test("only the assignee with a full session can release, and only for a unit on 
       .status,
   ).toBe(404);
   expect((await request(job.path, { data: { unitId: job.unitId, code } })).status).toBe(401);
+});
+
+test("a unit without a key box is refused without spending the TOTP step", async () => {
+  const tech = await enrolled();
+  const job = await assignedTicket(tech);
+  const unit = eq(schema.units.id, job.unitId);
+  const data = { unitId: job.unitId, code: await tech.otp.totp() };
+  await db.update(schema.units).set({ seed: null }).where(unit);
+  expect((await request(job.path, { cookie: tech.cookie, data })).status).toBe(404);
+  await db.update(schema.units).set({ seed: "demo" }).where(unit);
+  const released = await request(job.path, { cookie: tech.cookie, data });
+  expect(released.status).toBe(200);
+  expect(await released.json()).toEqual({ keyBoxCode: demoBox, expiresInSeconds: 60 });
 });
 
 const beacon = (route: string) =>
