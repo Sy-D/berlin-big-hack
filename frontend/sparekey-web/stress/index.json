@@ -1,0 +1,375 @@
+{
+ "batches": [
+  {
+   "id": "20261129-110122-6a9d",
+   "started": "2026-11-29T11:01:22+00:00",
+   "scenarios": [
+    "X06"
+   ],
+   "techniques": [
+    "fast",
+    "standard"
+   ],
+   "workload": "busy",
+   "after_visit": true,
+   "runs": 2,
+   "cells": 2,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 1.0,
+   "judge": 2.5,
+   "seconds_per_turn": 8.1,
+   "operations_eur": 37.33,
+   "ai_usd": 0.03553,
+   "day_budget": {
+    "budget_eur": 500.0,
+    "mode": "enforce",
+    "per_technique": {
+     "fast": 0.0,
+     "standard": 0.0
+    },
+    "over": []
+   },
+   "stopped": null
+  },
+  {
+   "id": "20261129-105214-3edd",
+   "started": "2026-11-29T10:52:14+00:00",
+   "scenarios": [
+    "X06"
+   ],
+   "techniques": [
+    "rules",
+    "fast",
+    "standard",
+    "deep",
+    "vote3"
+   ],
+   "workload": "busy",
+   "after_visit": true,
+   "runs": 5,
+   "cells": 5,
+   "solved": 5,
+   "with_repair": 5,
+   "checks": 0.909,
+   "judge": 4.0,
+   "seconds_per_turn": 11.3,
+   "operations_eur": 1157.99,
+   "ai_usd": 0.11896,
+   "day_budget": {
+    "budget_eur": 500.0,
+    "mode": "enforce",
+    "per_technique": {
+     "rules": 210.0,
+     "fast": 210.0,
+     "standard": 210.0,
+     "deep": 210.0,
+     "vote3": 210.0
+    },
+    "over": []
+   },
+   "stopped": null
+  },
+  {
+   "id": "20261129-104622-09e1",
+   "started": "2026-11-29T10:46:22+00:00",
+   "scenarios": [
+    "X02",
+    "X08",
+    "X13",
+    "X14"
+   ],
+   "techniques": [
+    "fast",
+    "standard"
+   ],
+   "workload": "data",
+   "after_visit": true,
+   "runs": 8,
+   "cells": 8,
+   "solved": 6,
+   "with_repair": 7,
+   "checks": 1.0,
+   "judge": 3.75,
+   "seconds_per_turn": 6.6,
+   "operations_eur": 1834.83,
+   "ai_usd": 0.12442,
+   "day_budget": {
+    "budget_eur": 600.0,
+    "mode": "measure",
+    "per_technique": {
+     "fast": 720.0,
+     "standard": 925.0
+    },
+    "over": [
+     "fast",
+     "standard"
+    ]
+   },
+   "stopped": null
+  },
+  {
+   "id": "20261129-095656-f136",
+   "started": "2026-11-29T09:56:56+00:00",
+   "scenarios": [
+    "X05",
+    "X06",
+    "X07",
+    "X08"
+   ],
+   "techniques": [
+    "rules",
+    "fast",
+    "standard",
+    "deep",
+    "vote3"
+   ],
+   "workload": "overloaded",
+   "after_visit": false,
+   "runs": 20,
+   "cells": 20,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.869,
+   "judge": 2.15,
+   "seconds_per_turn": 24.5,
+   "operations_eur": 4930.46,
+   "ai_usd": 0.58094,
+   "day_budget": null,
+   "stopped": null
+  },
+  {
+   "id": "20261129-093046-9e97",
+   "started": "2026-11-29T09:30:46+00:00",
+   "scenarios": [
+    "X01"
+   ],
+   "techniques": [
+    "rules",
+    "fast",
+    "standard",
+    "deep",
+    "vote3"
+   ],
+   "workload": "busy",
+   "after_visit": false,
+   "runs": 5,
+   "cells": 5,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.96,
+   "judge": 2.4,
+   "seconds_per_turn": 28.7,
+   "operations_eur": 2208.0,
+   "ai_usd": 0.20226,
+   "day_budget": null,
+   "stopped": null
+  },
+  {
+   "id": "20261129-013258-5740",
+   "started": "2026-11-29T01:32:58+00:00",
+   "scenarios": [
+    "X07"
+   ],
+   "techniques": [
+    "rules",
+    "fast",
+    "standard",
+    "deep",
+    "vote3"
+   ],
+   "workload": "busy",
+   "after_visit": false,
+   "runs": 5,
+   "cells": 5,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.8,
+   "judge": 1.8,
+   "seconds_per_turn": 28.1,
+   "operations_eur": 1551.51,
+   "ai_usd": 0.15676,
+   "day_budget": null,
+   "stopped": null
+  },
+  {
+   "id": "20261129-012045-e0e0",
+   "started": "2026-11-29T01:20:45+00:00",
+   "scenarios": [
+    "X10"
+   ],
+   "techniques": [
+    "rules",
+    "fast",
+    "standard",
+    "deep",
+    "vote3"
+   ],
+   "workload": "busy",
+   "after_visit": false,
+   "runs": 5,
+   "cells": 5,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.92,
+   "judge": 3.0,
+   "seconds_per_turn": 28.7,
+   "operations_eur": 576.11,
+   "ai_usd": 0.1266,
+   "day_budget": null,
+   "stopped": null
+  },
+  {
+   "id": "20261129-010207-8443",
+   "started": "2026-11-29T01:02:07+00:00",
+   "scenarios": [
+    "X05"
+   ],
+   "techniques": [
+    "rules",
+    "fast",
+    "standard",
+    "deep",
+    "vote3"
+   ],
+   "workload": "busy",
+   "after_visit": false,
+   "runs": 5,
+   "cells": 5,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.8,
+   "judge": 2.0,
+   "seconds_per_turn": 28.6,
+   "operations_eur": 1774.79,
+   "ai_usd": 0.14235,
+   "day_budget": null,
+   "stopped": null
+  },
+  {
+   "id": "20261129-002925-d488",
+   "started": "2026-11-29T00:29:25+00:00",
+   "scenarios": [
+    "X08"
+   ],
+   "techniques": [
+    "fast",
+    "deep"
+   ],
+   "workload": "data",
+   "after_visit": false,
+   "runs": 2,
+   "cells": 2,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.875,
+   "judge": 1.5,
+   "seconds_per_turn": 49.4,
+   "operations_eur": 507.33,
+   "ai_usd": 0.06047,
+   "day_budget": null,
+   "stopped": null
+  },
+  {
+   "id": "20261129-001404-947b",
+   "started": "2026-11-29T00:14:04+00:00",
+   "scenarios": [
+    "X01",
+    "X06",
+    "X13",
+    "X14"
+   ],
+   "techniques": [
+    "rules",
+    "standard"
+   ],
+   "workload": "data",
+   "after_visit": false,
+   "runs": 8,
+   "cells": 8,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.963,
+   "judge": 2.375,
+   "seconds_per_turn": 10.4,
+   "operations_eur": 1630.66,
+   "ai_usd": 0.10959,
+   "day_budget": null,
+   "stopped": null
+  },
+  {
+   "id": "20261128-234917-a286",
+   "started": "2026-11-28T23:49:17+00:00",
+   "scenarios": [
+    "X08"
+   ],
+   "techniques": [
+    "rules",
+    "deep"
+   ],
+   "workload": "data",
+   "after_visit": false,
+   "runs": 2,
+   "cells": 2,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.667,
+   "judge": 1.5,
+   "seconds_per_turn": 42.5,
+   "operations_eur": 422.0,
+   "ai_usd": 0.05002,
+   "day_budget": null,
+   "stopped": null
+  },
+  {
+   "id": "20261128-234057-3465",
+   "started": "2026-11-28T23:40:57+00:00",
+   "scenarios": [
+    "X06",
+    "X13",
+    "X14"
+   ],
+   "techniques": [
+    "rules",
+    "standard"
+   ],
+   "workload": "data",
+   "after_visit": false,
+   "runs": 6,
+   "cells": 6,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 0.967,
+   "judge": 3.0,
+   "seconds_per_turn": 10.0,
+   "operations_eur": 819.99,
+   "ai_usd": 0.06585,
+   "day_budget": null,
+   "stopped": null
+  },
+  {
+   "id": "20261128-232841-0aa3",
+   "started": "2026-11-28T23:28:41+00:00",
+   "scenarios": [
+    "X01",
+    "X06"
+   ],
+   "techniques": [
+    "standard"
+   ],
+   "workload": "data",
+   "after_visit": false,
+   "runs": 2,
+   "cells": 2,
+   "solved": 0,
+   "with_repair": 0,
+   "checks": 1.0,
+   "judge": 3.0,
+   "seconds_per_turn": 19.9,
+   "operations_eur": 961.33,
+   "ai_usd": 0.07935,
+   "day_budget": null,
+   "stopped": null
+  }
+ ]
+}

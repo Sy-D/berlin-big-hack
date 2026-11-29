@@ -102,8 +102,59 @@ const views = {
   requests: ['Requests', 'Guest issues', 'Review cases, update guests, and schedule follow-ups.'],
   calls: ['Calls', 'Username calls', 'Track dispatch, retries, and scheduled callbacks.'],
   workers: ['Workers', 'Worker roles', 'Invite workers and assign primary and backup usernames.'],
-  schedule: ['Calendar', 'Operations calendar', 'See planned visits and follow-ups across all properties.']
+  schedule: ['Calendar', 'Operations calendar', 'See planned visits and follow-ups across all properties.'],
+  stress: ['Stress lab', 'Stress lab', 'Saved stress tests of the case brain: did the agent solve the problem, and at what cost.']
 };
+// ---------------- Stress lab: saved stress tests of the case brain (stress/index.json, office account only) ----------------
+let stressTests = null;
+const eur = (x) => '€' + Number(x || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
+function solvedTag(t) {
+  if (!t.after_visit || !t.with_repair) return `<span class="status progress">${t.after_visit ? 'No repair' : 'Not measured'}</span>`;
+  const tone = t.solved === t.with_repair ? 'done' : t.solved ? 'waiting' : 'urgent';
+  return `<span class="status ${tone}">${t.solved} of ${t.with_repair} solved</span>`;
+}
+function budgetCell(t) {
+  const d = t.day_budget;
+  if (!d) return '<small>none</small>';
+  const per = Object.entries(d.per_technique).map(([k, v]) => `${esc(k)} ${eur(v)}`).join(', ');
+  return `<strong>${eur(d.budget_eur)} ${d.mode === 'enforce' ? '(agent must respect it)' : '(measured)'}</strong><small>${d.over.length ? `over: ${esc(d.over.join(', '))}` : 'all within'} · ${per}</small>`;
+}
+async function renderStress() {
+  if (!stressTests) {
+    try {
+      const res = await fetch('/stress/index.json', { credentials: 'same-origin' });
+      if (!res.ok) throw new Error(res.status === 403 ? 'The saved tests are for the office account.' : 'Could not load the saved tests.');
+      stressTests = (await res.json()).batches;
+    } catch (error) {
+      $('stressRows').innerHTML = `<tr><td colspan="7" class="empty">${esc(error.message)}</td></tr>`;
+      return;
+    }
+  }
+  $('stressRows').innerHTML = stressTests.length ? stressTests.map((t) => `<tr>
+    <td><strong>${esc(t.scenarios.join(', '))}</strong><small>${esc(dateTime.format(new Date(t.started)))} · workload ${esc(t.workload)} · after the visit ${t.after_visit ? 'on' : 'off'}${t.stopped ? ' · ' + esc(t.stopped) : ''}</small></td>
+    <td>${esc(t.techniques.join(', '))}<small>${t.runs} of ${t.cells} runs</small></td>
+    <td>${solvedTag(t)}</td>
+    <td><strong>${Math.round((t.checks || 0) * 100)} % checks</strong><small>${t.judge == null ? 'no judge' : `judge ${t.judge.toFixed(1)} of 5`}</small></td>
+    <td><strong>${t.seconds_per_turn ?? '–'} s per turn</strong><small>operations ${eur(t.operations_eur)} · AI $${Number(t.ai_usd || 0).toFixed(3)}</small></td>
+    <td>${budgetCell(t)}</td>
+    <td><button class="mini-btn" type="button" data-stress="${esc(t.id)}">Open</button></td></tr>`).join('') : '<tr><td colspan="7" class="empty">No saved tests yet.</td></tr>';
+}
+function openStress(id) {
+  const t = (stressTests || []).find((x) => x.id === id);
+  if (!t) return;
+  const url = `/stress/${encodeURIComponent(id)}.html`;
+  $('stressTitle').textContent = `${t.scenarios.join(', ')} · ${t.techniques.join(', ')}`;
+  $('stressSub').textContent = `Saved ${dateTime.format(new Date(t.started))}. Click a result box for the conversation, the step chart and the cost table.`;
+  $('stressOpen').href = url;
+  $('stressFrame').src = url;
+  $('stressViewer').hidden = false;
+  $('stressViewer').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+document.addEventListener('click', (event) => {
+  const open = event.target.closest('[data-stress]');
+  if (open) openStress(open.dataset.stress);
+  if (event.target.closest('#stressClose')) { $('stressViewer').hidden = true; $('stressFrame').src = 'about:blank'; }
+});
 function openView(name) {
   if (!views[name]) return;
   activeView = name;
@@ -119,6 +170,7 @@ function openView(name) {
   $('pageTitle').textContent = title;
   $('pageSubtitle').textContent = subtitle;
   render();
+  if (name === 'stress') renderStress();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll('.nav button').forEach((b) => b.onclick = () => openView(b.dataset.view)); document.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => openView(b.dataset.go));
