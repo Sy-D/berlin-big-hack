@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { SceneView, SplitScene } from "@/landing/scene";
-import type { HausmeisterBuilding } from "./buildings-layout";
+import type { CaretakerBuilding } from "./buildings-layout";
 import type { Lighting } from "./overlay";
-import styles from "./hausmeister.module.css";
+import styles from "./caretaker.module.css";
 
 let webgl: boolean | undefined;
 function supportsWebGL() {
@@ -11,7 +11,7 @@ function supportsWebGL() {
 }
 
 interface BuildingViewProps {
-  readonly building: HausmeisterBuilding;
+  readonly building: CaretakerBuilding;
   readonly lighting: Lighting;
   readonly counts: ReadonlyMap<string, number>;
   readonly focusUnitId: string | null;
@@ -20,7 +20,7 @@ interface BuildingViewProps {
 }
 
 /**
- * One building of the Hausmeister, drawn with the landing page's scene (the same apartment model and glows), lit by
+ * One building of the caretaker, drawn with the landing page's scene (the same apartment model and glows), lit by
  * the live tickets. Without WebGL 2 the flat list beside it does the same job.
  */
 export function BuildingView({

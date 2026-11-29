@@ -1,4 +1,4 @@
-/* The Hausmeister dashboard in the Arbio brand: filled cards without borders or shadows, display type at weight 400,
+/* The caretaker dashboard in the Arbio brand: filled cards without borders or shadows, display type at weight 400,
    mono for tags, counts and buttons. Every value comes from frontend/shared-tokens/arbio.css through base.css.
    Everything is in this stylesheet because the production CSP allows no inline styles. */
 

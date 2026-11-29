@@ -12,13 +12,13 @@ import {
   type TicketStatus,
 } from "./api";
 import { BuildingView } from "./building-view";
-import { buildings, type HausmeisterBuilding } from "./buildings-layout";
+import { buildings, type CaretakerBuilding } from "./buildings-layout";
 import { countsByUnit, isActive, lightingFor } from "./overlay";
-import styles from "./hausmeister.module.css";
+import styles from "./caretaker.module.css";
 
-// The Hausmeister dashboard: the caretaker's buildings in 3D (the landing page's scene), each flat lit by its live
-// tickets from the case brain, the tickets beside it, and traced status changes. A preview of the Hausmeister portal:
-// the login per Hausmeister comes later; until then the caretaker is picked from the roster.
+// The caretaker dashboard: the caretaker's buildings in 3D (the landing page's scene), each flat lit by its live
+// tickets from the case brain, the tickets beside it, and traced status changes. A preview of the caretaker portal:
+// the login per caretaker comes later; until then the caretaker is picked from the roster.
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 function subscribeToMotion(onChange: () => void) {
@@ -36,11 +36,11 @@ const STATUS_WORDS = {
   cancelled: "Cancelled",
 } as const satisfies Record<TicketStatus, string>;
 
-export function HausmeisterPage() {
+export function CaretakerPage() {
   const client = useQueryClient();
   const roster = useQuery({ queryKey: ["hm", "roster"], queryFn: fetchRoster });
-  const [hausmeisterId, setHausmeisterId] = useState<string | null>(null);
-  const caretaker = roster.data?.find((h) => h.id === hausmeisterId) ?? roster.data?.[0];
+  const [caretakerId, setCaretakerId] = useState<string | null>(null);
+  const caretaker = roster.data?.find((h) => h.id === caretakerId) ?? roster.data?.[0];
   const theirs = buildings.filter((b) => caretaker?.buildings.some((own) => own.id === b.id));
   const [buildingId, setBuildingId] = useState<string | null>(null);
   const building = theirs.find((b) => b.id === buildingId) ?? theirs[0];
@@ -66,7 +66,7 @@ export function HausmeisterPage() {
     return (
       <main className={styles.page}>
         <TopBar />
-        <h1 className={styles.title}>Hausmeister</h1>
+        <h1 className={styles.title}>Caretaker</h1>
         <p className={styles.error} role="alert">
           The case brain is not reachable. Start it with <code>make up</code> and reload.
         </p>
@@ -92,11 +92,11 @@ export function HausmeisterPage() {
           ) : null}
         </div>
         <label className={styles.picker}>
-          <span>Hausmeister</span>
+          <span>Caretaker</span>
           <select
             value={caretaker?.id ?? ""}
             onChange={(event) => {
-              setHausmeisterId(event.target.value);
+              setCaretakerId(event.target.value);
               setBuildingId(null);
               setFocusUnitId(null);
               setTicketId(null);
@@ -173,13 +173,13 @@ export function HausmeisterPage() {
               ))}
             </ul>
             {ticketId ? (
-              <TicketPanel ticketId={ticketId} by={caretaker?.name ?? "hausmeister"} />
+              <TicketPanel ticketId={ticketId} by={caretaker?.name ?? "caretaker"} />
             ) : null}
           </section>
         </div>
       ) : (
         <p className={styles.muted}>
-          {roster.isPending ? "Loading the roster…" : "No buildings for this Hausmeister."}
+          {roster.isPending ? "Loading the roster…" : "No buildings for this caretaker."}
         </p>
       )}
     </main>
@@ -192,12 +192,12 @@ function TopBar() {
       <Link to="/" className={styles.brand}>
         SpareKey
       </Link>
-      <p className={styles.eyebrow}>Hausmeister</p>
+      <p className={styles.eyebrow}>Caretaker</p>
     </div>
   );
 }
 
-function unitName(building: HausmeisterBuilding, ticket: Ticket) {
+function unitName(building: CaretakerBuilding, ticket: Ticket) {
   return building.units.find((u) => u.id === ticket.unit_id)?.label ?? "whole building";
 }
 
@@ -207,7 +207,7 @@ function Flats({
   focusUnitId,
   onFocus,
 }: {
-  readonly building: HausmeisterBuilding;
+  readonly building: CaretakerBuilding;
   readonly tickets: readonly Ticket[];
   readonly focusUnitId: string | null;
   readonly onFocus: (unitId: string | null) => void;

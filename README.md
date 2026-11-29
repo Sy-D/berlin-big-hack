@@ -5,15 +5,15 @@
 SpareKey is a suite that takes a guest problem from first message to fixed, provided to Arbio for its short-stay
 flats (Berlin Big Hack, Arbio track "From Guest Problem to Fixed"). Guests talk to **Poppy**, Arbio's AI call and chat
 assistant; behind Poppy the SpareKey suite runs the agentic case brain, the dashboards for property managers and
-Hausmeister, the 3D building view and the operations apps. A guest writes to or calls Poppy, or sends a photo. The case brain opens one case, decides
+caretakers, the 3D building view and the operations apps. A guest writes to or calls Poppy, or sends a photo. The case brain opens one case, decides
 the next steps from a playbook and guardrails, books the right team, and tells the guest only what they need to
-know. Each Hausmeister sees their buildings in 3D, every flat lit by its live tickets, and staff take over in the
+know. Each caretaker sees their buildings in 3D, every flat lit by its live tickets, and staff take over in the
 dashboard and the operations apps.
 
 What each part does: [`docs/FEATURES.md`](docs/FEATURES.md). Every endpoint: [`docs/ENDPOINTS.md`](docs/ENDPOINTS.md).
 The demo,
-step by step: [`docs/DEMO.md`](docs/DEMO.md). Hausmeister tickets per building, with a traced history and web
-alternatives, and the 3D view: [`docs/HAUSMEISTER.md`](docs/HAUSMEISTER.md).
+step by step: [`docs/DEMO.md`](docs/DEMO.md). Caretaker tickets per building, with a traced history and web
+alternatives, and the 3D view: [`docs/CARETAKER.md`](docs/CARETAKER.md).
 
 ## Repository layout
 
@@ -27,14 +27,14 @@ frontend/
   brain-dashboard/  case brain pages: chat, decision trace, tickets, guest page, softphone
   sparekey-web/     operations pages, served by sparekey-api
   sparekey-android/ Android launcher for a hosted deployment
-  web/              TypeScript web app (Vite, React): landing, Hausmeister 3D view
+  web/              TypeScript web app (Vite, React): landing, caretaker 3D view
   packages/         web-side libraries: shared, building
   assets3d/         Blender script that builds the 3D apartment models for frontend/web
 deploy/
   local/            the demo stack in containers: case brain, MCP servers, SpareKey API, Neo4j, Phoenix
   dev/              dev services for the TypeScript API: PostgreSQL, Mailpit, ClickHouse
   gcp-vm/           Google Cloud deployment (OpenTofu)
-docs/               features, endpoints, Hausmeister, demo, security evidence
+docs/               features, endpoints, caretakers, demo, security evidence
 tools/              brand (logo generator), vendored anti-slop lint plugin
 Makefile            build, test and run everything (`make help`)
 ```
@@ -102,7 +102,7 @@ not part of this repository.
 ```sh
 make env        # .env files, shared brain token, Web Push keys (all in ignored files)
 make up         # build and start 7 containers on 127.0.0.1
-make web-dev    # web app on :5173: the Hausmeister 3D view at /hausmeister
+make web-dev    # web app on :5173: the caretaker 3D view at /caretaker
 make test       # case brain and SpareKey API tests (no keys needed)
 make -C backend/case-brain smart-turn   # optional: Smart Turn v3.2 end-of-turn model (8.7 MB) for calls
 ```
@@ -110,20 +110,20 @@ make -C backend/case-brain smart-turn   # optional: Smart Turn v3.2 end-of-turn 
 Keys in `backend/case-brain/.env`: `GEMINI_API_KEY` (agents), `GRADIUM_API_KEY` (speech), optionally
 `TAVILY_API_KEY` (web search) and `OPENROUTER_API_KEY` (fast classifier).
 
-| URL                                       | What                                                                |
-| ----------------------------------------- | ------------------------------------------------------------------- |
-| http://localhost:8000/                    | case brain dashboard: chat, decision tree, graph                    |
-| http://localhost:8000/guest               | guest page: type, hold to talk or send a photo; every step timed    |
-| http://localhost:8000/voice               | softphone, guest app invites and calls, booked call-backs           |
-| http://localhost:8000/tickets             | ticket board                                                        |
-| http://localhost:5173/hausmeister         | Hausmeister 3D view: buildings lit by live tickets (`make web-dev`) |
-| http://localhost:8000/hausmeister         | Hausmeister tickets per building: status, trace, web alternatives   |
-| http://localhost:8000/docs                | case brain API (OpenAPI)                                            |
-| http://localhost:3100/                    | SpareKey public assistant                                           |
-| http://localhost:3100/sparekey.html       | SpareKey office console                                             |
-| http://localhost:3100/sparekey-guest.html | guest app (opened from an invite link)                              |
-| http://localhost:6006                     | Phoenix traces                                                      |
-| http://localhost:7474                     | Neo4j browser                                                       |
+| URL                                       | What                                                              |
+| ----------------------------------------- | ----------------------------------------------------------------- |
+| http://localhost:8000/                    | case brain dashboard: chat, decision tree, graph                  |
+| http://localhost:8000/guest               | guest page: type, hold to talk or send a photo; every step timed  |
+| http://localhost:8000/voice               | softphone, guest app invites and calls, booked call-backs         |
+| http://localhost:8000/tickets             | ticket board                                                      |
+| http://localhost:5173/caretaker           | caretaker 3D view: search, filters, buildings lit by live tickets |
+| http://localhost:8000/hausmeister         | Hausmeister tickets per building: status, trace, web alternatives |
+| http://localhost:8000/docs                | case brain API (OpenAPI)                                          |
+| http://localhost:3100/                    | SpareKey public assistant                                         |
+| http://localhost:3100/sparekey.html       | SpareKey office console                                           |
+| http://localhost:3100/sparekey-guest.html | guest app (opened from an invite link)                            |
+| http://localhost:6006                     | Phoenix traces                                                    |
+| http://localhost:7474                     | Neo4j browser                                                     |
 
 Checks against the running stack, in `backend/case-brain`: `make eval` (12 golden scenarios), `make photo-check` (photo use case) and `make call-check` (turn-taking;
 `ARGS=--ptt=yes` or `--ptt=no` for the call-back offer).

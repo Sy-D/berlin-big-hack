@@ -1,16 +1,18 @@
-# Hausmeister tickets
+# Caretaker tickets
 
-Each building has a Hausmeister (caretaker) who looks after it. The case brain decides what to do about a guest
-problem; the Hausmeister ticket is the building-side work that follows from it, plus anything the Hausmeister or the
-Verwaltung opens by hand. This is the base for the Hausmeister portal for Arbio partners: one login per Hausmeister,
-their buildings' tickets, and a 3D view of each of their buildings.
+Each building has a caretaker (Hausmeister) who looks after it. The case brain decides what to do about a guest
+problem; the caretaker ticket is the building-side work that follows from it, plus anything the caretaker or the
+Verwaltung opens by hand. This is the base for the caretaker portal for Arbio partners: one login per caretaker,
+their buildings' tickets, and a 3D view of each of their buildings. The case brain's API, its board and its roster
+file keep the German name (`/api/hausmeister`, `/hausmeister` on :8000, `hausmeister.yaml`).
 
-Pages: http://localhost:8000/hausmeister (plain board) and http://localhost:5173/hausmeister (3D view, below). API:
-`docs/ENDPOINTS.md`, section "Hausmeister tickets".
+Pages: http://localhost:8000/hausmeister (plain board) and http://localhost:5173/caretaker (3D view, below; the old
+address `/hausmeister` redirects there and keeps the query string). API: `docs/ENDPOINTS.md`, section "Hausmeister
+tickets".
 
 ## 3D view
 
-`frontend/web/src/hausmeister/` (route `/hausmeister` in the web app) draws each of a Hausmeister's buildings with the
+`frontend/web/src/caretaker/` (route `/caretaker` in the web app) draws each of a caretaker's buildings with the
 landing page's scene (`src/landing/scene.ts`, the same textured apartment model and glows; it fetches only the
 templates a building uses, so here the apartment and its lightmap) and lights each flat by its live tickets:
 
@@ -24,13 +26,13 @@ templates a building uses, so here the apartment and its lightmap) and lights ea
 
 Click a flat (in the model or the list) to filter the tickets; open a ticket to see its jobs, web alternatives and
 trace, and to change its status with an argument and reasoning steps. The page refreshes on every `hm.ticket.*`
-event from the case brain's stream. Without WebGL 2 the flat list does the same job. `e2e/hausmeister.pw.ts` answers
+event from the case brain's stream. Without WebGL 2 the flat list does the same job. `e2e/caretaker.pw.ts` answers
 the case brain's API with one caretaker and one ticket, and checks under the production CSP that the textured
 apartment loads with no failed fetch and that a tap on the model selects the flat.
 
 Layouts are generated ahead of time from the Arbio data pack, like the landing's demo building, so zod and the data
 pack stay out of the browser: `cd frontend/web && ARBIO_DATA_DIR=/path/to/data bun
-src/hausmeister/generate-buildings.ts && bun run fmt` writes `buildings-layout.ts` (unit ids, floors and listing
+src/caretaker/generate-buildings.ts && bun run fmt` writes `buildings-layout.ts` (unit ids, floors and listing
 names only). Floor and position come from the unit SKU; flats stacked in one column are assumed to share a riser,
 because the data pack has no plumbing plan.
 
@@ -42,9 +44,9 @@ reachable" until a `/brain` route is added to `deploy/gcp-vm/host/Caddyfile`.
 
 `backend/case-brain/src/case_brain/resources/hausmeister.yaml`. The data pack has no caretakers, so the roster is
 invented for the demo and holds no contact data. Building IDs are the data pack's; every building has exactly one
-Hausmeister (a test checks this).
+caretaker (a test checks this).
 
-| Hausmeister                   | Buildings                                                                |
+| Caretaker                     | Buildings                                                                |
 | ----------------------------- | ------------------------------------------------------------------------ |
 | `hm-lindenhof` Klaus Becker   | Lindenhof Vorderhaus `bld-c4dd6b9eba2c`, Hinterhaus `bld-650cdd7b0c00`   |
 | `hm-kanalblick` Mehmet Yilmaz | Kanalblick `bld-51c890fc63a9`                                            |
@@ -80,7 +82,7 @@ message.
 
 | Case brain event                                 | Ticket change                                                             |
 | ------------------------------------------------ | ------------------------------------------------------------------------- |
-| `job.created`, no ticket yet for the case        | Open a ticket for the building's Hausmeister with the job                 |
+| `job.created`, no ticket yet for the case        | Open a ticket for the building's caretaker with the job                   |
 | `job.created`, ticket exists                     | Add the job; a blocked ticket moves to `in_progress` (replacement booked) |
 | `job.disrupted` (cancelled, sick, no-show, late) | Move to `blocked` and search the web for alternatives                     |
 | `case.resolved`                                  | Move to `done`                                                            |
@@ -108,14 +110,14 @@ shops).
 
 ## Tests
 
-`backend/case-brain/tests/test_hausmeister.py`: every building has a Hausmeister; a booked job opens a traced ticket
+`backend/case-brain/tests/test_hausmeister.py`: every building has a caretaker; a booked job opens a traced ticket
 and a drop-out blocks it and searches (with a fake search); people change status, update, reassign, remove and
 archive with a trace; disallowed moves return 409; input validation; a missing key is reported, not raised.
 
 ## Open for the portal
 
-- Login per Hausmeister. Today `by` names the actor and anyone can change any ticket; the portal will take the
-  Hausmeister from the session and only show and change tickets of their buildings.
+- Login per caretaker. Today `by` names the actor and anyone can change any ticket; the portal will take the
+  caretaker from the session and only show and change tickets of their buildings.
 - The roster from Arbio's partner list instead of `hausmeister.yaml`.
 - Serve the case brain behind `/brain` on the VM so the 3D view works outside dev.
 - Real floor plans and riser data per building instead of the SKU-based layout.

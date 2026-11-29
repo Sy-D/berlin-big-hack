@@ -102,13 +102,13 @@ test("the sections below the split view render, and the guest call to action ope
   await expect(page.getByTestId("reply")).toBeVisible();
 });
 
-test("the operator call to action opens the Hausmeister view", async ({ page }) => {
+test("the operator call to action opens the caretaker view", async ({ page }) => {
   await page.route("**/brain/api/**", (route) => route.fulfill({ status: 503 }));
   await page.goto("/");
-  const view = page.getByRole("link", { name: "Open the Hausmeister view" });
-  await expect(view).toHaveAttribute("href", "/hausmeister");
+  const view = page.getByRole("link", { name: "Open the caretaker view" });
+  await expect(view).toHaveAttribute("href", "/caretaker");
   await view.click();
-  await expect(page).toHaveURL(/\/hausmeister$/);
+  await expect(page).toHaveURL(/\/caretaker$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 

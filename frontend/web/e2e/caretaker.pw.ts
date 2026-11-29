@@ -1,16 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { OrthographicCamera, Vector3 } from "three";
-import { buildings } from "../src/hausmeister/buildings-layout";
+import { buildings } from "../src/caretaker/buildings-layout";
 import { CAMERA_DISTANCE, FILL, MODELS, VIEW } from "../src/landing/scene";
 import { watchConsole } from "./watch-console";
 
-// /hausmeister draws its buildings with the landing page's scene and the textured apartment model. The case brain is
+// /caretaker draws its buildings with the landing page's scene and the textured apartment model. The case brain is
 // not part of the built app, so the test answers its API with one caretaker and one open ticket.
 const building = buildings.find((candidate) => candidate.name === "Lindenhof Vorderhaus");
 const topFloor = building?.layout.units.toSorted((a, b) => b.floor - a.floor)[0];
 const flat = building?.units.find((unit) => unit.id === topFloor?.unitId);
 
-test("the Hausmeister view draws the building with the textured apartment and a tap opens a flat", async ({
+test("the caretaker view draws the building with the textured apartment and a tap opens a flat", async ({
   page,
 }) => {
   if (!building || !topFloor || !flat) throw new Error("No Lindenhof Vorderhaus in the data");
@@ -66,7 +66,7 @@ test("the Hausmeister view draws the building with the textured apartment and a 
   );
   await page.emulateMedia({ reducedMotion: "reduce" });
 
-  await page.goto("/hausmeister");
+  await page.goto("/caretaker");
   const view = page.locator(`section[aria-label="3D view of ${building.name}"][data-ready]`);
   await expect(view).toBeAttached();
   await expect(view.locator(`[data-unit="${flat.id}"]`)).toContainText("1 open");
@@ -97,4 +97,11 @@ test("the Hausmeister view draws the building with the textured apartment and a 
     page.getByRole("group", { name: "Flats" }).getByRole("button", { name: flat.label }),
   ).toHaveAttribute("aria-pressed", "true");
   expect(problems).toEqual([]);
+});
+
+test("the old /hausmeister address lands on /caretaker with its query string", async ({ page }) => {
+  await page.route("/brain/api/**", (route) => route.fulfill({ status: 503 }));
+  await page.goto("/hausmeister?building=bld-c4dd6b9eba2c&unit=unt-04d1cfc2733a");
+  await expect(page).toHaveURL(/\/caretaker\?building=bld-c4dd6b9eba2c&unit=unt-04d1cfc2733a$/);
+  await expect(page.getByText("Caretaker", { exact: true }).first()).toBeVisible();
 });
