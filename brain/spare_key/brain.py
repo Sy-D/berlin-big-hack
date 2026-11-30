@@ -126,9 +126,9 @@ class Brain:
     ) -> None:
         self.store = store
         # repair money left for the day when this brain starts (None = no daily limit); bookings in this store
-        # count against it, and a job that does not fit goes to a person (the stress lab's daily budget option)
+        # count against it, and a job that does not fit goes to a person
         self.day_budget_eur = day_budget_eur
-        self.technique = technique  # None = production settings; the stress lab passes one per run
+        self.technique = technique  # None = production settings (REASONING)
         self.use_llm = technique.use_llm if technique else SETTINGS.use_llm
         self.agents = AgentRunner(technique)
         self.record_graph = record_graph  # False for golden evals: they read the graph but never write to it

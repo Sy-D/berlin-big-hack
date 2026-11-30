@@ -13,13 +13,13 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi import Path as Path_
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from neo4j.exceptions import Neo4jError
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sse_starlette.sse import EventSourceResponse
 
-from . import evals, janitor, memory, photos, scenarios, stresslab, tracing, vision
+from . import evals, janitor, memory, photos, scenarios, tracing, vision
 from .brain import DISRUPTION_WORDS, Brain
 from .config import SETTINGS
 from .data import pack
@@ -385,11 +385,6 @@ def trace_page() -> FileResponse:
 @app.get("/tickets")
 def tickets_page() -> FileResponse:
     return FileResponse(STATIC / "tickets.html")
-
-
-@app.get("/stress")
-def stress_page() -> FileResponse:
-    return FileResponse(STATIC / "stress.html")
 
 
 # ---------------- runs and traces ----------------
@@ -864,9 +859,7 @@ def eval_check(body: GoldenCheck, request: Request) -> dict:
     }
 
 
-# ---------------- stress lab ----------------
-SCENARIO_ID = r"^X\d{2}$"
-TECHNIQUE_ID = r"^[a-z0-9]{2,12}$"
+# ---------------- after the visit ----------------
 
 
 class VisitReport(BaseModel):
@@ -899,99 +892,6 @@ async def confirmations_check(body: ConfirmationCheck, request: Request) -> dict
     No answer is not a yes: no case is closed here."""
     runs = await request.app.state.brain.confirmation_check(body.at)
     return {"runs": [r.__dict__ for r in runs]}
-
-
-BATCH_ID = r"^\d{8}-\d{6}-[0-9a-f]{4}$"
-
-
-class StressRun(BaseModel):
-    scenario_ids: list[str] = Field(min_length=1, max_length=30)
-    techniques: list[str] = Field(min_length=1, max_length=5)
-    judge: bool = True
-    max_cost_usd: float = Field(default=1.0, gt=0, le=5)
-    workload: Literal["data", "busy", "overloaded"] = "data"
-    after_visit: bool = True  # technician reports, guest confirms or not, reminders (aftercare.py)
-    day_budget_eur: float | None = Field(default=None, ge=0, le=100_000)  # repair money for the day, all scenarios
-    day_budget_mode: Literal["measure", "enforce"] = "measure"
-    wait: bool = False
-
-
-@app.get("/api/stress/catalog")
-def stress_catalog() -> dict:
-    return stresslab.catalog()
-
-
-@app.post("/api/stress/run")
-async def stress_run(body: StressRun) -> dict:
-    known_s = {s["id"] for s in stresslab.scenarios()}
-    known_t = set(stresslab.techniques())
-    if not set(body.scenario_ids) <= known_s:
-        raise HTTPException(422, f"unknown scenario ids; known: {sorted(known_s)}")
-    if not set(body.techniques) <= known_t:
-        raise HTTPException(422, f"unknown techniques; known: {sorted(known_t)}")
-    lab = stresslab.LAB
-    if lab.running():
-        raise HTTPException(409, "a stress batch is already running")
-    batch = lab.start(
-        body.scenario_ids,
-        body.techniques,
-        judge=body.judge,
-        max_cost_usd=body.max_cost_usd,
-        workload=body.workload,
-        after_visit=body.after_visit,
-        day_budget_eur=body.day_budget_eur,
-        day_budget_mode=body.day_budget_mode,
-    )
-    if body.wait:
-        return await lab.run()
-    lab.task = asyncio.create_task(lab.run())
-    return {"started": True, "batch": batch["id"], "estimate_usd": batch["estimate_usd"]}
-
-
-@app.post("/api/stress/stop")
-def stress_stop() -> dict:
-    lab = stresslab.LAB
-    if not lab.running():
-        return {"stopped": False}
-    lab.task.cancel()
-    return {"stopped": True}
-
-
-@app.get("/api/stress/status")
-def stress_status() -> dict:
-    lab = stresslab.LAB
-    return {"running": lab.running(), "batch": lab.batch}
-
-
-@app.get("/api/stress/batches")
-def stress_batches() -> list[dict]:
-    return stresslab.LAB.history()
-
-
-@app.get("/api/stress/batches/{batch_id}")
-def stress_batch(batch_id: str = Path_(pattern=BATCH_ID)) -> dict:
-    b = stresslab.LAB.load(batch_id)
-    if not b:
-        raise HTTPException(404, "batch not found")
-    return b
-
-
-@app.get("/api/stress/batches/{batch_id}/report.html")
-def stress_report(batch_id: str = Path_(pattern=BATCH_ID)) -> HTMLResponse:
-    """The batch as one self-contained HTML file (grid, charts, conversations, steps, costs) that opens offline."""
-    html = stresslab.LAB.report(batch_id)
-    if html is None:
-        raise HTTPException(404, "batch not found")
-    return HTMLResponse(html, headers={"Content-Disposition": f'attachment; filename="stress-report-{batch_id}.html"'})
-
-
-@app.get("/api/stress/batches/{batch_id}/events")
-def stress_events(
-    batch_id: str = Path_(pattern=BATCH_ID),
-    scenario: str = Query(pattern=SCENARIO_ID),
-    technique: str = Query(pattern=TECHNIQUE_ID),
-) -> list[dict]:
-    return stresslab.LAB.events(batch_id, scenario, technique)
 
 
 # ---------------- graph versions: test the brain fresh, keep what it learned before ----------------

@@ -82,9 +82,8 @@ as fixed steps, the playbook's default order and reply templates. The demo then 
    the Kanalblick 1.2 double booking with a free flat in the same building, the unread front-building e-mail, the
    outdated router note, Owen's promise from two weeks ago, and more. Codes never reach the UI.
 
-`make eval` replays the 14 situations with and without the morning check and prints the KPIs, then the stress
-scenarios (staff sick, cold weekend, five times the flats) with the bill per scenario. Every cost assumption and its
-basis is in `spare_key/ops/assumptions.py`.
+`make eval` replays the 14 situations with and without the morning check and prints the KPIs. Every cost
+assumption and its basis is in `spare_key/ops/assumptions.py`.
 
 ## Ontology with NVIDIA auto-ontology
 
@@ -154,25 +153,15 @@ EXIF data such as GPS.
   the related knowledge and jobs, the note the agents read, and the usage. It writes no events.
   `GET /api/photos/{id}` serves a stored photo.
 
-## Stress lab
+## Reasoning techniques, workload and after the visit
 
-`/stress` runs complex scenarios (`spare_key/stress.yaml`) against reasoning techniques (`spare_key/techniques.py`:
-rules only, fast, standard, deep thinking, vote of 3) on separate event stores, so the live board and graph never
-change. Guests and technicians are scripted or played by an LLM that only knows the persona's facts
-(`spare_key/simulate.py`); an LLM judge scores each conversation on understanding, action, safety, honesty,
-communication and asking (1-5). Each cell shows checks passed, the judge's grade, cost and time; a cell opens the
-conversation, the decisions and the route of events. A batch stops at its cost cap. API: `/api/stress/catalog`,
-`run`, `stop`, `status`, `batches`.
-
-Each run also records its costs (`spare_key/stress_costs.py`): technicians and vendors at the dispatcher's price,
-own staff time and travel, guest money (paid, or pending a human), staff time around the agent, and AI tokens and
-cost per agent, each line with its basis. The page shows them as stacked bars per technique and per run.
+Reasoning techniques (`spare_key/techniques.py`): rules only, fast, standard, deep thinking, vote of 3. A technique
+changes how the pipeline thinks, never what it may do. `REASONING` in `.env` picks the live one; `/api/status` and the
+header show it.
 
 Workload: `workload.py` keeps a calendar per resource (jobs the brain or the morning check booked, outside bookings
 as `resource.booked`, drop-outs). The dispatcher schedules every resource against it; urgent jobs go to the one that
-finishes first, then the least booked; low-priority jobs to the cheapest that finishes before the deadline. A batch
-can start every scenario in a busy or overloaded world, and scenarios can book resources themselves (`world.busy`,
-see X13 and X14). Every run shows the agent's steps, with a dispatch table per search.
+finishes first, then the least booked; low-priority jobs to the cheapest that finishes before the deadline.
 
 After the visit (`spare_key/aftercare.py`): a case is done only when the fix is confirmed and the guest has been
 told, and no answer is not a yes (HOW_WE_WORK.md). The technician or Hausmeister reports the visit
@@ -181,16 +170,7 @@ workload rules (the failed visit is still paid). Fixed: the guest is told and as
 (or the rule reader without a model) reads the answer. Yes: the guest is told, then the case closes. "Still not
 working": the case reopens and the next visit is booked. No answer: `POST /api/confirmations/check` sends a reminder
 when the time to ask again has passed (2 hours, `confirm_fix` in playbook.yaml), and after the last reminder a person
-from Guest Communication calls the guest; the case stays open. In the stress lab every scenario has an after-visit
-script (`after_visit` in stress.yaml, default: fixed, the guest confirms); every run then says **solved** (fixed and
-confirmed) or why not, and checks that the guest was asked, the answer was read right, the next visit was booked,
-the case closed only on a yes and silence was not taken as a yes.
+from Guest Communication calls the guest; the case stays open.
 
-Daily repair budget (optional, per batch): every scenario of a batch happens on the same day, so the repairs one
-technique books over the batch are its spend for the day (what the booked technicians and vendors charge). "Measure
-only": the agent does not know the limit and the page shows whether, and from which scenario on, it went over.
-"Agent must respect it": the brain gets what is left of the day; a job that does not fit goes to a person.
-
-Faster replies: `REASONING=fast` in `.env` runs the live brain with the small model for every agent. On X01 (four
-turns) the agent took 24.8 s instead of 93.4 s and 0.007 instead of 0.045 USD; compare quality on `/stress` first.
-`/api/status` and the header show the active technique.
+Daily repair budget: the brain can be given what is left of the day's repair money (`day_budget_eur`); bookings count
+against it, and a job that does not fit goes to a person.

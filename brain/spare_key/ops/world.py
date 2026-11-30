@@ -131,7 +131,7 @@ def load(data_dir: Path | str | None = None) -> World:
 
 
 def build(raw: dict) -> World:
-    """A World from the raw JSON of the ten files (lets stress tests build changed worlds)."""
+    """A World from the raw JSON of the ten files (lets tests build changed worlds)."""
     j = raw.__getitem__
     meta = j("_meta.json")
     tz = ZoneInfo(meta["timezone"])

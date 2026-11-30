@@ -1,4 +1,4 @@
-"""Reasoning techniques the stress lab compares on the same scenarios.
+"""Reasoning techniques: ways the brain can reason, chosen with REASONING.
 
 A technique changes how the pipeline thinks, never what it may do: the playbook, guards, budgets and the reply
 review stay the same, so differences in the results come from the reasoning alone.

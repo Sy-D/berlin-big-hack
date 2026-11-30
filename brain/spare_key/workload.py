@@ -7,7 +7,7 @@ of task, not only technicians:
 - jobs the brain booked (`job.created` with `vendor_id`, from `eta` for the category's estimated hours, or to `end`);
 - jobs the morning check assigned to a person (`job.created` with `assignee`, `start` and `end`), matched to a
   resource by name;
-- outside bookings written as `resource.booked` (a vendor's own calendar; the stress lab's busy worlds).
+- outside bookings written as `resource.booked` (a vendor's own calendar).
 
 A resource that dropped out of a job (`job.disrupted`) is not offered again on the day of that job, whichever day
 that is (`out` when it is today, `out_days` for any day; `free_slot` skips those days). `free_slot`

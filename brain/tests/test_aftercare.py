@@ -6,7 +6,6 @@ from datetime import datetime, timedelta
 from spare_key import aftercare
 from spare_key.brain import Brain
 from spare_key.events import EventStore, current
-from spare_key.stresslab import aftercare_checks, scenarios, timeline
 
 ANNA = "rsv-3eeb36b503f1"  # Lindenhof Loft 31, boiler F.28, P1 heating
 VIENNA = "rsv-42e3c5922f83"  # dirty flat in Vienna, cheap cleaning job
@@ -100,55 +99,9 @@ def test_a_failed_fix_books_the_next_visit_and_still_broken_reopens(tmp_path):
     assert third["visit"] == 3  # booked again, with the same workload rules
 
 
-def test_the_checks_catch_a_case_closed_without_the_guests_yes(tmp_path):
-    store, brain, cid, job = _case_with_job(tmp_path)
-    asyncio.run(brain.handle_visit_report(job["job_id"], "fixed", "", "test"))
-    store.append("case.resolved", run_id="bad", actor="test", summary="closed on silence", case_id=cid, payload={})
-    checks = aftercare_checks(store.list(), [{"technician": "fixed", "guest": "silent"}], [])
-    assert checks["closed_only_after_guest_yes"] is False and checks["silence_is_not_a_yes"] is False
-    assert aftercare.outcome(store.list(case_id=cid))["solved"] is False
-
-
-def test_stress_runs_end_solved_or_say_why_not_with_costs(client):
-    body = {"scenario_ids": ["X08", "X13", "X14"], "techniques": ["rules"], "judge": False, "wait": True}
-    cells = client.post("/api/stress/run", json=body).json()["cells"]
-    for key in ("X08|rules", "X13|rules", "X14|rules"):
-        assert cells[key]["status"] == "done", cells[key].get("error")
-        after = {k for k in cells[key]["checks"] if k in ("asked_guest_to_confirm", "closed_only_after_guest_yes")}
-        assert after == {"asked_guest_to_confirm", "closed_only_after_guest_yes"}
-        assert all(v for k, v in cells[key]["checks"].items() if k in after | {"answered_every_turn"})
-
-    silent = cells["X08|rules"]
-    assert silent["timeline"]["solved"] is False and "a person calls" in silent["timeline"]["status"]
-    assert silent["checks"]["silence_is_not_a_yes"]
-    assert any("calls 1 guest" in x["item"] for x in silent["costs"]["lines"])  # the call is staff time
-
-    happy = cells["X13|rules"]
-    assert happy["timeline"]["solved"] is True and happy["timeline"]["status"] == "fixed and confirmed"
-    assert happy["timeline"]["minutes_to_confirmed"] > happy["timeline"]["minutes_to_fix"]  # after the planned end
-    assert happy["checks"]["read_guest_answer_right"]
-
-    twice = cells["X14|rules"]
-    assert twice["timeline"]["solved"] is True and twice["checks"]["next_visit_when_not_fixed"]
-    vendor_lines = [x for x in twice["costs"]["lines"] if x["group"] == "Technicians and vendors"]
-    assert len(vendor_lines) == 2 and "visit 2" in vendor_lines[1]["item"]  # the failed visit is still paid
-
-
 def test_the_report_and_reminder_endpoints_validate_at_the_boundary(client):
     assert client.post("/api/jobs/job-sk-abc123/report", json={"outcome": "maybe"}).status_code == 422
     assert client.post("/api/jobs/job-sk-abc123/report", json={"outcome": "fixed", "by": "<script>"}).status_code == 422
     assert client.post("/api/jobs/../../x/report", json={"outcome": "fixed"}).status_code in (404, 422)
     assert client.post("/api/jobs/job-sk-abc123/report", json={"outcome": "fixed"}).status_code == 404
     assert client.post("/api/confirmations/check", json={}).json() == {"runs": []}
-
-
-def test_every_scenario_script_is_valid_and_the_security_test_skips_the_stage():
-    by_id = {s["id"]: s for s in scenarios()}
-    assert by_id["X04"]["after_visit"] == []
-    assert [v["guest"] for v in by_id["X08"]["after_visit"]] == ["silent"]
-
-
-def test_timeline_without_a_visit_report_keeps_the_planned_fix(tmp_path):
-    store, brain, cid, job = _case_with_job(tmp_path)
-    t = timeline(store.list(), datetime.fromisoformat("2026-11-28T10:00:00+01:00"))
-    assert t["status"] == "fix planned" and t["solved"] is None and t["confirmed_at"] is None

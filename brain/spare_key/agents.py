@@ -113,7 +113,7 @@ def _mcp_toolsets() -> list[McpToolset]:
 def _thinking(level: str | None = None) -> BuiltInPlanner | None:
     """Thinking level for Gemini 3 models (low cuts latency a lot); empty GEMINI_THINKING_LEVEL = model default.
 
-    `level` comes from a reasoning technique (stress lab); "none" switches the planner off.
+    `level` comes from a reasoning technique; "none" switches the planner off.
     """
     level = (level if level is not None else SETTINGS.gemini_thinking_level).strip().lower()
     if not level or level == "none":

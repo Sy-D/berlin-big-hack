@@ -58,7 +58,7 @@ eval-offline: ## golden eval without keys or containers (deterministic path, no 
 janitor: ## graph janitor agent now (prunes); use JANITOR_DRY=true to preview
 	curl -s -X POST localhost:8000/api/graph/janitor -H 'content-type: application/json' -d '{"dry_run":$(or $(JANITOR_DRY),false)}'
 
-ops-report: ## replay the 14 situations with and without the morning check, then stress scenarios with costs
+ops-report: ## replay the 14 situations with and without the morning check
 	unset VIRTUAL_ENV; ARBIO_DATA_DIR=$(ARBIO_DATA_HOST_DIR) uv run python -m spare_key.ops.report
 
 lint: ## ruff

@@ -522,11 +522,11 @@ New parts:
 - `spare_key/ops/`: the deterministic ops engine from the analysis repo: 16 morning-check rules with evidence, cases
   with jobs from HOW_WE_WORK.md, availability parsed from `people.json`, dispatch (earliest deadline first, one job
   at a time per person), move search (same building first), replay of the timed events with our reading of the
-  "If ..." conditions, cost model and stress scenarios.
+  "If ..." conditions and a cost model.
 - `POST /api/morning-check` and a `Morning check` button: the engine's plan written as events (`case.opened` with
   `source: morning_check`, `detector.fired`, `job.created` with assignee and planned time). Runs once until reset.
 - MCP tools: `get_conversation`, `who_can_act`, `free_flats`.
-- `make ops-report`: KPI table for S01-S14 and the stress scenarios (the "Eval report" open item).
+- `make ops-report`: KPI table for S01-S14 (the "Eval report" open item).
 
 Measured with `make ops-report` on the pack: without the morning check 8 of 8 "if nothing is done" outcomes happen; with
 it 0 of 8, assuming the planned jobs are done when the dispatch plan finishes them. Six problems are found from the
@@ -534,7 +534,7 @@ data before any guest writes, a median 13.8 hours ahead. 24 of 62 jobs miss Arbi
 staff on shift. At five times the flats with the same staff, 16 of 40 outcomes still happen; one extra person per
 weekend role brings it to 5.
 
-After merging `feat/case-brain-v2` (graph versions, follow-ups, guest photos, image extraction, stress lab), `make
+After merging `feat/case-brain-v2` (graph versions, follow-ups, guest photos, image extraction), `make
 test`, `ruff check` and `ruff format --check` pass. Not run locally: `bun run fmt:check` (no Bun here), gitleaks,
 Trivy.
 

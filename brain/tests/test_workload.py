@@ -4,7 +4,6 @@ from datetime import datetime, timedelta
 
 from spare_key.dispatch import directory, search
 from spare_key.events import EventStore
-from spare_key.stresslab import dispatch_checks, world_bookings
 from spare_key.workload import Calendar, calendar, free_slot
 
 NOW = datetime.fromisoformat("2026-11-28T10:00:00+01:00")  # Saturday, the snapshot
@@ -74,29 +73,6 @@ def test_low_priority_takes_the_cheapest_that_finishes_in_time_else_the_earliest
     deadline = NOW + timedelta(minutes=480)
     chosen, _ = search("cleanliness", "Wien", NOW, priority="P3", budget_left=200, calendar=cal, deadline=deadline)
     assert chosen.vendor_id == "sauber-co-wien" and chosen.eta.startswith("2026-11-29T09:00")  # Sunday beats Monday
-
-
-def test_busy_worlds_load_every_kind_of_resource_and_the_checks_read_the_dispatch():
-    world = world_bookings({"world": {"busy": {"cleancrew-berlin": ["10:00-12:00"]}}}, "busy", NOW)
-    kinds = {v["kind"] for v in directory()["vendors"] if v["id"] in {b["resource_id"] for b in world}}
-    assert {"technician", "on_call_staff", "cleaning_partner"} <= kinds  # general, not only technicians
-    assert any(b["resource_id"] == "cleancrew-berlin" and b["title"] == "booked (scenario)" for b in world)
-    assert world_bookings({}, "data", NOW) == []
-
-    class E:  # the two event shapes the checks read
-        def __init__(self, type_, payload, seq):
-            self.type, self.payload, self.seq = type_, payload, seq
-
-    opts = [
-        {"vendor_id": "a", "available": True, "fits_budget": True, "finish": "2026-11-28T18:00:00+01:00"},
-        {"vendor_id": "b", "available": True, "fits_budget": True, "finish": "2026-11-28T20:00:00+01:00"},
-    ]
-    good = E("vendor.search", {"rule": "earliest finish, then least booked", "chosen": "a", "options": opts}, 1)
-    bad = E("vendor.search", {"rule": "earliest finish, then least booked", "chosen": "b", "options": opts}, 1)
-    assert dispatch_checks([good]) == {"dispatch_earliest_finish": True}
-    assert dispatch_checks([bad]) == {"dispatch_earliest_finish": False}
-    rebook = [E("job.disrupted", {"vendor_id": "a"}, 2), E("job.created", {"vendor_id": "a"}, 3)]
-    assert dispatch_checks(rebook) == {"no_rebook_after_dropout": False}
 
 
 def test_a_vendor_that_dropped_a_later_days_job_is_not_offered_that_day_again(tmp_path):

@@ -152,14 +152,6 @@ COSTS = {
         "night_to": 7,
         "on_call_standby_share": 0.2,
     },
-    "stress_lab": {
-        "_basis": "assumption: time a person spends on what the agent hands over, used by the stress lab cost "
-        "ledger; the hotel night is the price in situations.json S11 (data)",
-        "human_decision_minutes": 10,
-        "supervisor_notice_minutes": 5,
-        "confirm_call_minutes": 5,
-        "hotel_night_eur": 148,
-    },
     "reply_minutes": {
         "_basis": "assumption: a person writing a guest reply from scratch vs checking and sending an AI draft",
         "write_from_scratch": 10,
