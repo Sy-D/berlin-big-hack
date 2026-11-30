@@ -2,6 +2,9 @@
 
 # berlin big hack
 
+Case brain demo (event-sourced cases, Neo4j knowledge graph, ADK agents, MCP tools): see
+[`brain/README.md`](brain/README.md).
+
 ## Local development
 
 Install Docker with Docker Compose and Bun 1.4.5. From the repository root, run:
