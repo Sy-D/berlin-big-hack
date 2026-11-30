@@ -293,6 +293,8 @@ def apply(view: CaseView, ev: Event) -> CaseView:
         case "case.reopened":
             view.status, view.resolved_at = "in_progress", None
             view.because.append(ev.summary)
+        case "visit.reported" | "fix.confirmed" | "fix.rejected" | "reminder.sent" | "confirmation.missing":
+            view.because.append(ev.summary)
         case "graph.pruned":
             view.pruned = p.get("mode") in ("soft", "hard") and p.get("node_id") == view.id
         case "graph.restored":

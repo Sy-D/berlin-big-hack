@@ -77,6 +77,13 @@ as fixed steps, the playbook's default order and reply templates. The demo then 
    to see the case after each event. Open Phoenix to see the same run as a trace.
 4. Operator question: "Is the washing machine in Kanalblick Loft working? Compare the unit data with the knowledge
    entries."
+5. Click `Morning check` before any message. The ops engine reads the whole pack at Sat 10:00 and opens 17 cases with
+   62 jobs, each assigned to a person who works at that hour: the 9% lock before Daniel's arrival (Sophie, on call),
+   the Kanalblick 1.2 double booking with a free flat in the same building, the unread front-building e-mail, the
+   outdated router note, Owen's promise from two weeks ago, and more. Codes never reach the UI.
+
+`make eval` replays the 14 situations with and without the morning check and prints the KPIs. Every cost
+assumption and its basis is in `spare_key/ops/assumptions.py`.
 
 ## Ontology with NVIDIA auto-ontology
 
@@ -123,3 +130,47 @@ flows (two guests → one building incident with one job, input validation, oper
   branches; it also runs every 30 minutes (`guardrails.yaml`, `janitor.interval_minutes`).
 - Vendor drop-out: `POST /api/jobs/{job_id}/disruption` with `kind` `sick`, `cancelled`, `no_show` or `delayed`.
 - Ticket budget: `budget_eur` on `/api/ask`, or `POST /api/cases/{id}/budget`.
+
+## Guest photos and image extraction
+
+A guest can attach a photo of the damage (`photo: {mime, data_b64}` on `POST /api/ask`, or "Attach a photo" in the
+custom message form; on a phone it opens the camera). The browser redraws it at most 1600 px as JPEG, which also drops
+EXIF data such as GPS.
+
+- `photos.py` accepts JPEG, PNG or WebP up to 5 MB only when the bytes match the declared type, stores the file under
+  `STATE_DIR/photos/` and puts only its id, type, size and hash in the event log.
+- `vision.py` sends the photo and the message to Gemini and gets a typed finding: description, objects, damage (kind,
+  severity, where), visible text such as error codes, safety risk, whether it matches the message, a case type and
+  facts. Text in an image is treated as untrusted; codes, phone numbers and e-mail addresses are written as `[hidden]`
+  by the model and redacted again in code.
+- The finding is read before the classifier, so a message like "look at this" still gets the right case type and
+  priority. Once the case exists, the photo is attached (`photo.attached`), its facts are recorded with source
+  `photo:<id>`, a photo that contradicts the message raises `conflict.detected`, and knowledge entries and earlier
+  jobs in the same flat that mention the same object or error code are linked (`photo.matched`).
+- Graph: `Photo` nodes with `HAS_PHOTO` (case), `SHOWS` (unit), `FOUND` (facts) and `RELATES_TO` (knowledge, jobs),
+  in Neo4j and in the in-memory graph.
+- Image extraction on its own: `POST /api/photos/extract` with `{photo, text?, reservation_id?}` returns the finding,
+  the related knowledge and jobs, the note the agents read, and the usage. It writes no events.
+  `GET /api/photos/{id}` serves a stored photo.
+
+## Reasoning techniques, workload and after the visit
+
+Reasoning techniques (`spare_key/techniques.py`): rules only, fast, standard, deep thinking, vote of 3. A technique
+changes how the pipeline thinks, never what it may do. `REASONING` in `.env` picks the live one; `/api/status` and the
+header show it.
+
+Workload: `workload.py` keeps a calendar per resource (jobs the brain or the morning check booked, outside bookings
+as `resource.booked`, drop-outs). The dispatcher schedules every resource against it; urgent jobs go to the one that
+finishes first, then the least booked; low-priority jobs to the cheapest that finishes before the deadline.
+
+After the visit (`spare_key/aftercare.py`): a case is done only when the fix is confirmed and the guest has been
+told, and no answer is not a yes (HOW_WE_WORK.md). The technician or Hausmeister reports the visit
+(`POST /api/jobs/{job_id}/report`, `fixed` or `not_fixed`). Not fixed: the next visit is booked at once with the same
+workload rules (the failed visit is still paid). Fixed: the guest is told and asked to confirm; the confirm agent
+(or the rule reader without a model) reads the answer. Yes: the guest is told, then the case closes. "Still not
+working": the case reopens and the next visit is booked. No answer: `POST /api/confirmations/check` sends a reminder
+when the time to ask again has passed (2 hours, `confirm_fix` in playbook.yaml), and after the last reminder a person
+from Guest Communication calls the guest; the case stays open.
+
+Daily repair budget: the brain can be given what is left of the day's repair money (`day_budget_eur`); bookings count
+against it, and a job that does not fit goes to a person.

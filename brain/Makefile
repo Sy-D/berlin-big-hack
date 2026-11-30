@@ -4,7 +4,7 @@ COMPOSE := docker compose
 DATA ?= ../../arbio-bbh-2026/data
 export ARBIO_DATA_HOST_DIR := $(abspath $(DATA))
 
-.PHONY: help env up down logs seed ui traces ps test lint dev mcp ontology-sqlite ontology-bootstrap reset clean eval eval-offline janitor
+.PHONY: help env up down logs seed ui traces ps test lint dev mcp ontology-sqlite ontology-bootstrap reset clean eval eval-offline janitor ops-report
 
 help: ## list targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-20s %s\n", $$1, $$2}'
@@ -12,7 +12,7 @@ help: ## list targets
 env: ## create .env from the example (fill GEMINI_API_KEY, TAVILY_API_KEY, NEO4J_PASSWORD)
 	@test -f .env || (cp .env.example .env && echo "created .env")
 	@for k in NEO4J_PASSWORD PHOENIX_SECRET PHOENIX_ADMIN_SECRET; do \
-	  grep -qE "^$$k=.+" .env || (grep -q "^$$k=" .env && sed -i "s/^$$k=.*/$$k=$$(openssl rand -hex 24)/" .env || echo "$$k=$$(openssl rand -hex 24)" >> .env); done
+	  grep -qE "^$$k=.+" .env || (grep -q "^$$k=" .env && sed -i.bak "s/^$$k=.*/$$k=$$(openssl rand -hex 24)/" .env && rm -f .env.bak || echo "$$k=$$(openssl rand -hex 24)" >> .env); done
 
 up: env ## build and start everything (neo4j, phoenix, seed, 2 MCP servers, brain + UI)
 	@test -d "$(ARBIO_DATA_HOST_DIR)" || (echo "data pack not found at $(ARBIO_DATA_HOST_DIR); pass DATA=/path/to/arbio-bbh-2026/data" && exit 1)
@@ -57,6 +57,9 @@ eval-offline: ## golden eval without keys or containers (deterministic path, no 
 
 janitor: ## graph janitor agent now (prunes); use JANITOR_DRY=true to preview
 	curl -s -X POST localhost:8000/api/graph/janitor -H 'content-type: application/json' -d '{"dry_run":$(or $(JANITOR_DRY),false)}'
+
+ops-report: ## replay the 14 situations with and without the morning check
+	unset VIRTUAL_ENV; ARBIO_DATA_DIR=$(ARBIO_DATA_HOST_DIR) uv run python -m spare_key.ops.report
 
 lint: ## ruff
 	unset VIRTUAL_ENV; uv run ruff check spare_key tests && uv run ruff format --check spare_key tests

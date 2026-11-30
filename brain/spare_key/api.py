@@ -6,6 +6,7 @@ import logging
 import re
 import time
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
@@ -15,10 +16,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from neo4j.exceptions import Neo4jError
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sse_starlette.sse import EventSourceResponse
 
-from . import evals, janitor, memory, scenarios, tracing
+from . import evals, janitor, memory, photos, scenarios, tracing, vision
 from .brain import DISRUPTION_WORDS, Brain
 from .config import SETTINGS
 from .data import pack
@@ -26,6 +27,7 @@ from .events import EventStore, current, project
 from .graph import graph
 from .graph_lite import lite_graph
 from .guardrails import guardrails, reset_guardrails, save_guardrails
+from .techniques import live as live_technique
 from .tickets import board
 
 log = logging.getLogger("spare_key")
@@ -42,7 +44,7 @@ async def lifespan(app: FastAPI):
     store.bind_loop(asyncio.get_running_loop())
     app.state.store = store
     graph().gv = store.active_version()["id"]
-    app.state.brain = Brain(store)
+    app.state.brain = Brain(store, technique=live_technique(SETTINGS.reasoning))  # REASONING=fast: faster replies
     app.state.eval_task = None
     app.state.eval_last = None
     cycle = asyncio.create_task(_janitor_cycle(app))
@@ -95,19 +97,99 @@ async def wide_event(request: Request, call_next):
     return response
 
 
+class PhotoIn(BaseModel):
+    """A photo as base64 (a data: URL prefix is accepted). The bytes are checked against the type in photos.decode."""
+
+    mime: Literal["image/jpeg", "image/png", "image/webp"]
+    data_b64: str = Field(min_length=16, max_length=7_200_000)  # 5 MB of bytes is about 6.7 MB of base64
+
+
+def _photo_bytes(photo: PhotoIn) -> bytes:
+    try:
+        return photos.decode(photo.mime, photo.data_b64)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
 class Ask(BaseModel):
     text: str = Field(min_length=2, max_length=2000)
     role: Literal["guest", "operator"] = "guest"
     reservation_id: str | None = Field(default=None, pattern=ID_PATTERN)
     budget_eur: float | None = Field(default=None, ge=0, le=10_000)
+    photo: PhotoIn | None = None
+    at: datetime | None = Field(default=None, description="message time for replays; must carry a timezone")
+
+    @field_validator("at")
+    @classmethod
+    def _aware(cls, v: datetime | None) -> datetime | None:
+        if v is not None and v.tzinfo is None:
+            raise ValueError("at needs a timezone offset")
+        return v
 
 
 @app.post("/api/ask")
 async def ask(body: Ask, request: Request) -> dict:
     if body.role == "guest" and not body.reservation_id:
         raise HTTPException(422, "a guest message needs a reservation_id")
-    result = await request.app.state.brain.handle(body.text, body.reservation_id, body.role, body.budget_eur)
+    if body.photo and body.role != "guest":
+        raise HTTPException(422, "only a guest message can carry a photo")
+    photo = (_photo_bytes(body.photo), body.photo.mime) if body.photo else None
+    result = await request.app.state.brain.handle(
+        body.text, body.reservation_id, body.role, body.budget_eur, photo=photo, at=body.at
+    )
     return result.__dict__
+
+
+@app.post("/api/morning-check")
+async def morning_check(request: Request) -> dict:
+    """Open cases from the data alone, before any guest writes (runs once until reset)."""
+    return await request.app.state.brain.morning_check()
+
+
+class PhotoExtract(BaseModel):
+    photo: PhotoIn
+    text: str = Field(default="", max_length=2000)
+    reservation_id: str | None = Field(default=None, pattern=ID_PATTERN)
+
+
+@app.post("/api/photos/extract")
+async def photo_extract(body: PhotoExtract) -> dict:
+    """Image extraction on its own: what the photo shows, whether it matches the text, and (with a reservation)
+    which knowledge entries and earlier jobs in that flat it relates to. Writes no events; stores the photo."""
+    data = _photo_bytes(body.photo)
+    meta = photos.save(data, body.photo.mime)
+    if not vision.available():
+        raise HTTPException(503, "no vision model: set GEMINI_API_KEY and USE_LLM=1")
+    unit_id, scope, context = None, [], ""
+    if body.reservation_id:
+        res = pack().reservation_view(body.reservation_id)
+        if not res:
+            raise HTTPException(404, "reservation not found")
+        unit_id = res["unitId"]
+        scope = [n["resourceId"] for n in pack().chain(unit_id)]
+        context = f"Flat: {res['unitName']}"
+    finding, usage = await vision.extract(data, body.photo.mime, body.text, context=context)
+    if finding is None:
+        raise HTTPException(502, f"the vision model gave no usable answer ({usage.get('error', 'unknown')})")
+    rel = vision.related(finding, pack(), unit_id, scope)
+    return {
+        "photo": meta,
+        "finding": finding.model_dump(),
+        "related": rel,
+        "note": vision.note(finding, rel),
+        "usage": usage,
+    }
+
+
+@app.get("/api/photos/{photo_id}")
+def photo_file(photo_id: str) -> FileResponse:
+    hit = photos.find(photo_id)
+    if not hit:
+        raise HTTPException(404, "photo not found")
+    path, mime = hit
+    return FileResponse(
+        path, media_type=mime, headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private"}
+    )
 
 
 class Disruption(BaseModel):
@@ -272,6 +354,7 @@ def status() -> dict:
     return {
         "llm": SETTINGS.use_llm,
         "model": SETTINGS.gemini_model if SETTINGS.use_llm else None,
+        "reasoning": SETTINGS.reasoning,
         "graph": graph().enabled,
         "tavily": bool(SETTINGS.tavily_api_key),
         "classifier": (f"jev ({SETTINGS.jev_model}), local fallback " if jev_on else "")
@@ -774,6 +857,41 @@ def eval_check(body: GoldenCheck, request: Request) -> dict:
         "checks": checks,
         "best_answer": case.get("best_answer", ""),
     }
+
+
+# ---------------- after the visit ----------------
+
+
+class VisitReport(BaseModel):
+    outcome: Literal["fixed", "not_fixed"]
+    note: str = Field(default="", max_length=300)
+    by: str = Field(default="ops", pattern=WHO)
+    at: datetime | None = None  # operational time of the report (replays, tests); default: the job's planned end
+
+
+@app.post("/api/jobs/{job_id}/report")
+async def job_report(job_id: str, body: VisitReport, request: Request) -> dict:
+    """The technician or Hausmeister reports the visit. fixed: the guest is asked to confirm and the case stays open
+    until they do; not_fixed: the next visit is booked and the guest is told."""
+    if not job_id.startswith("job-") or len(job_id) > 40 or not re.fullmatch(r"[\w-]+", job_id):
+        raise HTTPException(422, "bad job id")
+    try:
+        result = await request.app.state.brain.handle_visit_report(job_id, body.outcome, body.note, body.by, body.at)
+    except KeyError as exc:
+        raise HTTPException(404, "job not found") from exc
+    return result.__dict__
+
+
+class ConfirmationCheck(BaseModel):
+    at: datetime | None = None  # operational time; default: the snapshot time
+
+
+@app.post("/api/confirmations/check")
+async def confirmations_check(body: ConfirmationCheck, request: Request) -> dict:
+    """Guests who have not confirmed a reported fix in time get a reminder; after the last one a person calls.
+    No answer is not a yes: no case is closed here."""
+    runs = await request.app.state.brain.confirmation_check(body.at)
+    return {"runs": [r.__dict__ for r in runs]}
 
 
 # ---------------- graph versions: test the brain fresh, keep what it learned before ----------------

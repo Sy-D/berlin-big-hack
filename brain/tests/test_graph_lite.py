@@ -43,6 +43,16 @@ def test_a_guest_message_shows_its_case_and_what_it_touched(client):
     assert {"AFFECTS", "PART_OF", "CLASSIFIED_AS"} <= edges
 
 
+def test_jobs_from_the_morning_check_hang_off_their_cases_and_teams(client):
+    client.post("/api/morning-check")
+    g = client.get("/api/graph?scope=all").json()
+    _check_edges(g)
+    spawned = [e for e in g["edges"] if e["type"] == "SPAWNED"]
+    assigned = {e["source"] for e in g["edges"] if e["type"] == "ASSIGNED_TO"}
+    assert len(spawned) >= 50 and {e["target"] for e in spawned} <= assigned
+    assert not any(n["label"] == "Event" for n in g["nodes"]), "the overview leaves single events out"
+
+
 def test_decision_branches_check_every_reference(client):
     run = _ask(client, SARAH, "The shower is cold, no hot water since this morning")
     b = client.get(f"/api/cases/{run['case_id']}/branches").json()
@@ -67,6 +77,7 @@ def test_golden_check_scores_a_dashboard_run(client):
 
 
 def test_graph_never_shows_codes(client):
+    client.post("/api/morning-check")
     _ask(client, SARAH, "The shower is cold, no hot water since this morning")
     blob = json.dumps(client.get("/api/graph?scope=all").json())
     for code in ("1937", "2580", "4471", "8124"):

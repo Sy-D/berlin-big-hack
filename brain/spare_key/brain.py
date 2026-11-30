@@ -22,13 +22,15 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from . import detectors, dispatch, memory, phoenix_obs, precedents, reviewer, tracing
+from . import aftercare, detectors, dispatch, memory, phoenix_obs, photos, precedents, reviewer, tracing, vision
 from .agents import (
     AgentRunner,
+    FixAnswer,
     Plan,
     PlannedStep,
     ReplyReview,
     Triage,
+    after_visit_reply,
     fallback_investigate,
     fallback_plan,
     fallback_reply,
@@ -36,13 +38,21 @@ from .agents import (
 )
 from .classifier import classify
 from .config import SETTINGS
-from .data import pack, snapshot_now
+from .data import CODE_IN_TEXT, CONTACT, pack, snapshot_now
 from .events import Event, EventStore, current
 from .graph import graph
-from .guardrails import RunBudget, guardrails
-from .playbook import allowed_steps, guard, initial_priority, playbook, required_steps
+from .guardrails import Guardrails, RunBudget, guardrails
+from .playbook import allowed_steps, case_types, guard, initial_priority, playbook, required_steps
+from .techniques import Technique
+from .workload import calendar as workload_calendar
 
-LEAK = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|\+?\d[\d \-/]{7,}\d|\b\d{4,6}#?\b")
+
+def leaks(text: str) -> list[str]:
+    """Contact data or a code from the data in a reply. Years, prices and postcodes are not leaks."""
+    hits = [m.group(0) for m in CONTACT.finditer(text)] + [m.group(0) for m in CODE_IN_TEXT.finditer(text)]
+    return hits + pack().contains_secret(text)
+
+
 PRIORITY_ORDER = ["P1", "P2", "P3", "P4"]
 UPDATE_MINUTES = {"P1": 30, "P2": 60, "P3": 120, "P4": 240}  # next guest update by priority
 SHIFT = (7, 23)  # Guest Communication shift 07:00 to 23:00 (people.json)
@@ -58,6 +68,19 @@ DISRUPTION_WORDS = {
     "no_show": "did not show up",
     "delayed": "is delayed beyond the agreed time",
 }
+
+
+def repair_spend(events: list[Event]) -> float:
+    """What the booked technicians and vendors charge (est_cost_eur of jobs that were not dropped)."""
+    dropped = {e.payload.get("job_id") for e in events if e.type == "job.disrupted"}
+    return round(
+        sum(
+            float(e.payload.get("est_cost_eur") or 0)
+            for e in events
+            if e.type == "job.created" and e.payload.get("job_id") not in dropped
+        ),
+        2,
+    )
 
 
 def next_update(prio: str, now: datetime) -> datetime:
@@ -89,13 +112,42 @@ class RunResult:
     llm: bool
     notes: list[str] = field(default_factory=list)
     meter: dict = field(default_factory=dict)
+    photo: dict | None = None  # what the vision step saw in the guest's photo (id, finding, related, note)
 
 
 class Brain:
-    def __init__(self, store: EventStore, *, record_graph: bool = True) -> None:
+    def __init__(
+        self,
+        store: EventStore,
+        *,
+        record_graph: bool = True,
+        technique: Technique | None = None,
+        day_budget_eur: float | None = None,
+    ) -> None:
         self.store = store
-        self.agents = AgentRunner()
+        # repair money left for the day when this brain starts (None = no daily limit); bookings in this store
+        # count against it, and a job that does not fit goes to a person
+        self.day_budget_eur = day_budget_eur
+        self.technique = technique  # None = production settings (REASONING)
+        self.use_llm = technique.use_llm if technique else SETTINGS.use_llm
+        self.agents = AgentRunner(technique)
         self.record_graph = record_graph  # False for golden evals: they read the graph but never write to it
+
+    def rails(self) -> Guardrails:
+        """Guardrails for one run; a reasoning technique may scale the time and cost limits (deep thinking)."""
+        rails = guardrails()
+        t = self.technique
+        if not t or (t.time_scale == 1.0 and t.cost_scale == 1.0):
+            return rails
+        run = rails.run.model_copy(
+            update={
+                "max_seconds": rails.run.max_seconds * t.time_scale,
+                "max_cost_usd": rails.run.max_cost_usd * t.cost_scale,
+                "max_tokens": int(rails.run.max_tokens * t.cost_scale),
+            }
+        )
+        timeouts = {k: v * t.time_scale for k, v in rails.agent_timeout_seconds.items()}
+        return rails.model_copy(update={"run": run, "agent_timeout_seconds": timeouts})
 
     def _graph_record(self, ev: Event) -> None:
         if self.record_graph:
@@ -137,20 +189,33 @@ class Brain:
 
     # ---------------- entry point ----------------
     async def handle(
-        self, text: str, reservation_id: str | None, role: str, budget_eur: float | None = None
+        self,
+        text: str,
+        reservation_id: str | None,
+        role: str,
+        budget_eur: float | None = None,
+        photo: tuple[bytes, str] | None = None,
+        at: datetime | None = None,
     ) -> RunResult:
+        """One message through the pipeline. `photo` is (bytes, mime) of an already validated guest photo.
+
+        `at` is the message time (replays, tests). Without it the live clock opens cases and the snapshot time
+        (Sat 28 Nov, 10:00) is the operational time for night rules, arrivals and update times."""
         run_id = uuid.uuid4().hex[:12]
         case_ref: list[str | None] = [None]
         emit = self._emitter(run_id, case_ref)
         t0 = time.perf_counter()
-        budget = RunBudget(guardrails())
+        budget = RunBudget(self.rails())
+        photo_out: dict = {}
         with tracing.stage("brain.run", run_id=run_id, role=role) as root:
             trace_id = tracing.current_trace_id()
             if role == "operator" or not reservation_id:
                 answer = await self._question(text, emit, budget)
                 mode = "question"
             else:
-                answer = await self._guest_case(text, reservation_id, emit, case_ref, budget, budget_eur)
+                answer = await self._guest_case(
+                    text, reservation_id, emit, case_ref, budget, budget_eur, photo=photo, photo_out=photo_out, at=at
+                )
                 mode = "case"
             meter = budget.meter()
             emit(
@@ -175,9 +240,67 @@ class Brain:
             trace_id,
             len(self.store.list(run_id=run_id)),
             mode,
-            SETTINGS.use_llm,
+            self.use_llm,
             meter=meter,
+            photo=photo_out or None,
         )
+
+    # ---------------- morning check ----------------
+    async def morning_check(self) -> dict:
+        """Open cases from the data alone at the snapshot time (lock batteries, double bookings, unread building
+        e-mails, outdated knowledge, broken promises ...), with jobs assigned to people who work at that hour."""
+        if any(e.type == "scan.completed" for e in self.store.list()):
+            return {"skipped": "the morning check already ran; reset to run it again"}
+        from .morning import plan_from_data
+
+        run_id = uuid.uuid4().hex[:12]
+        case_ref: list[str | None] = [None]
+        emit = self._emitter(run_id, case_ref)
+        t0 = time.perf_counter()
+        with tracing.stage("brain.morning_check", run_id=run_id):
+            planned, stats = await asyncio.to_thread(plan_from_data)
+            emit("scan.started", "morning_check", f"Morning check over the whole pack at {stats['snapshot'][:16]}", {})
+            for pc in planned:
+                case_ref[0] = f"case-{uuid.uuid4().hex[:8]}"
+                refs = [x for x in (pc.reservation_id, pc.unit_id) if x]
+                emit(
+                    "case.opened",
+                    "morning_check",
+                    f"Case {case_ref[0]}: {pc.case_type}, {pc.priority}. {pc.title}",
+                    {
+                        "case_type": pc.case_type,
+                        "priority": pc.priority,
+                        "opened_at": stats["snapshot"],
+                        "reservation_id": pc.reservation_id,
+                        "unit_id": pc.unit_id,
+                        "building_id": pc.building_id,
+                        "owner_team": playbook()["responsible_team"],
+                        "source": "morning_check",
+                    },
+                    refs,
+                )
+                for f in pc.findings:
+                    emit(
+                        "detector.fired", f"morning_check:{f['rule']}", f["summary"], {"evidence": f["evidence"]}, refs
+                    )
+                for j in pc.jobs:
+                    emit(
+                        "job.created",
+                        "actuator",
+                        f"Job for {j['team']}: {j['title']}"
+                        + (f" ({j['assignee']}, {j['start'][11:16]})" if j["assignee"] and j["start"] else ""),
+                        {"job_id": f"job-sk-{uuid.uuid4().hex[:6]}", **j},
+                        refs,
+                    )
+            case_ref[0] = None
+            emit(
+                "scan.completed",
+                "morning_check",
+                f"{stats['cases']} cases, {stats['jobs']} jobs for {stats['people']} people; "
+                f"{stats['late_jobs']} jobs cannot meet Arbio's response time with the people on shift",
+                stats,
+            )
+        return {**stats, "run_id": run_id, "seconds": round(time.perf_counter() - t0, 1)}
 
     # ---------------- disruption: a booked vendor drops out ----------------
     async def handle_disruption(self, job_id: str, kind: str, note: str, by: str) -> RunResult:
@@ -193,7 +316,7 @@ class Brain:
         case_ref: list[str | None] = [job_ev.case_id]
         emit = self._emitter(run_id, case_ref)
         t0 = time.perf_counter()
-        budget = RunBudget(guardrails())
+        budget = RunBudget(self.rails())
         job = job_ev.payload
         with tracing.stage("brain.disruption", run_id=run_id, kind=kind) as root:
             trace_id = tracing.current_trace_id()
@@ -231,7 +354,7 @@ class Brain:
                 {"budget_eur": total, "committed_eur": committed, "left_eur": left},
             )
             category = job.get("category") or view.case_type or "broken_item"
-            vendor, blocked_why = self._book_vendor(emit, category, city, prio, left, failed)
+            vendor, blocked_why = self._book_vendor(emit, category, city, prio, left, failed, now=snapshot_now())
             executed: list[str] = []
             refs = [job_id, *[x for x in [job.get("vendor_id")] if x]]
             emit(
@@ -266,6 +389,7 @@ class Brain:
                         "vendor_id": vendor.vendor_id if vendor else None,
                         "vendor": vendor.name if vendor else None,
                         "eta": vendor.eta if vendor else None,
+                        "end": vendor.finish if vendor else None,
                         "est_cost_eur": vendor.est_cost_eur if vendor else 0,
                         "price_assumed": vendor.assumed_price if vendor else False,
                         "budget_left_eur": round(left - float(vendor.est_cost_eur or 0), 2) if vendor else left,
@@ -376,9 +500,407 @@ class Brain:
             trace_id,
             len(self.store.list(run_id=run_id)),
             "disruption",
-            SETTINGS.use_llm,
+            self.use_llm,
             meter=meter,
         )
+
+    # ---------------- after the visit: report, guest confirmation, reminders (aftercare.py) ----------------
+    def _case_env(self, case_id: str) -> tuple:
+        """(view, guests of the case, city, priority) for after-visit messages."""
+        view = current(case_id, self.store.list(case_id=case_id))
+        guests = [g for g in (pack().reservation_view(r) for r in view.reservations) if g]
+        unit = guests[0].get("unitId") if guests else view.unit_id
+        chain = pack().chain(unit) if unit else []
+        city = next((n.get("city") for n in chain if n["layer"] == "city"), "") or ""
+        return view, guests, city, view.priority or "P2"
+
+    @staticmethod
+    def _thing(case_type: str | None) -> str:
+        label = case_types().get(case_type or "", {}).get("label") or "problem"
+        return label[0].lower() + label[1:]
+
+    def _waiting_fix(self, rid: str) -> tuple[str, dict] | None:
+        evs = self.store.list()
+        cases = [e.case_id for e in evs if e.type == "visit.reported" and rid in (e.payload.get("reservations") or [])]
+        for cid in dict.fromkeys(cases):
+            info = aftercare.waiting([e for e in evs if e.case_id == cid])
+            if info:
+                return cid, info
+        return None
+
+    async def _read_fix_answer(self, text: str, emit, budget: RunBudget) -> str:
+        """yes / no / unclear: the confirm agent when a model is used, else (and on failure) the rule reader."""
+        rule = aftercare.read_answer(text)
+        answer, how = rule, "rules"
+        if self._may_call("confirm_agent", budget, emit):
+            emit("agent.started", "confirm_agent", "Reads whether the guest confirms the fix", {})
+            raw = await self.agents.run("confirm_agent", f"Guest message:\n{text[:800]}", self._agent_cb(emit), budget)
+            got = parse(FixAnswer, raw) if raw else None
+            if isinstance(got, FixAnswer):
+                answer, how = got.answer, "confirm_agent"
+        emit(
+            "fix.answer_read",
+            how,
+            f"Guest's answer to 'is it fixed?': {answer} (read by {how.replace('_', ' ')})",
+            {"answer": answer, "rules": rule, "by": how},
+        )
+        return answer
+
+    async def _after_visit_reply(
+        self,
+        emit,
+        budget: RunBudget,
+        res: dict,
+        kind: str,
+        thing: str,
+        facts: list[str],
+        executed: list[str],
+        when: str = "",
+        *,
+        booked: bool = False,
+        text: str = "",
+    ) -> str:
+        mem = memory.load(res["id"], self.store, self.open_cases())
+        lang = res.get("language") or "en"
+        return await self._write_reply(
+            emit,
+            budget,
+            res,
+            text or "(no new guest message: update after the technician's visit)",
+            mem,
+            executed,
+            facts,
+            "",
+            "this flat",
+            when,
+            fallback=after_visit_reply(kind, lang, res.get("guestFirstName", ""), thing, when, booked),
+        )
+
+    def _second_visit(
+        self, emit, case_id: str, job: dict, view, city: str, prio: str, why: str, now: datetime
+    ) -> dispatch.Option | None:
+        """Book the next visit for a job that did not fix the problem, with the same workload rules."""
+        category = job.get("category") or view.case_type or "broken_item"
+        total, committed = self._ticket_money(case_id, prio)
+        left = round(total - committed, 2)
+        emit(
+            "budget.checked",
+            "guards",
+            f"{left:.0f} of {total:.0f} EUR left for a second visit",
+            {"budget_eur": total, "committed_eur": committed, "left_eur": left},
+        )
+        vendor, blocked_why = self._book_vendor(emit, category, city, prio, left, self._failed_on(case_id), now=now)
+        refs = [job["job_id"], *[x for x in [job.get("vendor_id")] if x]]
+        emit(
+            "step.proposed",
+            "dispatcher",
+            f"create_job: next visit ({why})",
+            {"step": "create_job", "why": why, "refs": refs, "ref_source": "after_visit", "category": category},
+            refs,
+        )
+        if vendor or not blocked_why:
+            team = vendor.team if vendor else job.get("team")
+            emit(
+                "job.created",
+                "actuator",
+                f"Next visit for {team}: {job.get('title')}"
+                + (f" → {vendor.name}, {vendor.why}" if vendor else " (internal team)"),
+                {
+                    "job_id": f"job-sk-{uuid.uuid4().hex[:6]}",
+                    "follows": job["job_id"],
+                    "visit": int(job.get("visit") or 1) + 1,
+                    "team": team,
+                    "category": category,
+                    "title": job.get("title"),
+                    "sla_minutes": job.get("sla_minutes"),
+                    "due": job.get("due"),
+                    "vendor_id": vendor.vendor_id if vendor else None,
+                    "vendor": vendor.name if vendor else None,
+                    "eta": vendor.eta if vendor else None,
+                    "end": vendor.finish if vendor else None,
+                    "est_cost_eur": vendor.est_cost_eur if vendor else 0,
+                    "price_assumed": vendor.assumed_price if vendor else False,
+                    "budget_left_eur": round(left - float(vendor.est_cost_eur or 0), 2) if vendor else left,
+                },
+                [view.unit_id] if view.unit_id else [],
+            )
+            emit(
+                "step.executed",
+                "actuator",
+                "Executed create_job (next visit)",
+                {"step": "create_job", "status_after": "in_progress"},
+            )
+            outcome = "executed"
+        else:
+            emit(
+                "guard.blocked",
+                "guards",
+                f"Blocked create_job: {blocked_why}",
+                {"step": "create_job", "reason": blocked_why, "category": category},
+            )
+            outcome = "blocked"
+        emit(
+            "decision.recorded",
+            "guards",
+            f"create_job {outcome} · next visit",
+            {
+                "step": "create_job",
+                "outcome": outcome,
+                "why": why if outcome == "executed" else blocked_why,
+                "refs": refs,
+                "precedents": [],
+                "ref_source": "after_visit",
+                "case_type": view.case_type,
+            },
+            refs,
+        )
+        return vendor
+
+    def _visit_facts(self, who: str, thing: str, note: str, vendor, prio: str, now: datetime) -> tuple[list[str], str]:
+        upd = next_update(prio, now)
+        facts = [f"{who} could not fix the {thing} on this visit" + (f" ({note[:160]})" if note else "")]
+        if vendor and vendor.eta:
+            facts.append(
+                f"next visit: {vendor.name} arrives {dispatch.fmt_when(datetime.fromisoformat(vendor.eta), now)}"
+            )
+        elif vendor is None:
+            facts.append("no next visit is booked yet; a supervisor is deciding")
+        facts.append(f"next update to the guest: {dispatch.fmt_when(upd, now)}")
+        return facts, upd
+
+    async def handle_visit_report(
+        self, job_id: str, outcome: str, note: str, by: str, at: datetime | None = None
+    ) -> RunResult:
+        """The technician or Hausmeister reports the visit. fixed: tell the guest and ask them to confirm; the case
+        stays open until they do. not_fixed: book the next visit at once and tell the guest."""
+        job_ev = next(
+            (e for e in self.store.list() if e.type == "job.created" and e.payload.get("job_id") == job_id), None
+        )
+        if job_ev is None or not job_ev.case_id:
+            raise KeyError(job_id)
+        job = job_ev.payload
+        now = at or aftercare.job_end(job, dispatch.directory()["estimated_hours"]) or snapshot_now()
+        run_id = uuid.uuid4().hex[:12]
+        emit = self._emitter(run_id, [job_ev.case_id])
+        t0 = time.perf_counter()
+        budget = RunBudget(self.rails())
+        with tracing.stage("brain.visit_report", run_id=run_id, outcome=outcome) as root:
+            trace_id = tracing.current_trace_id()
+            view, guests, city, prio = self._case_env(job_ev.case_id)
+            who = job.get("vendor") or job.get("assignee") or job.get("team") or "the technician"
+            thing = self._thing(view.case_type)
+            emit(
+                "visit.reported",
+                f"human:{by}",
+                f"{who} {aftercare.VISIT_WORDS[outcome]}" + (f": {note}" if note else ""),
+                {
+                    "job_id": job_id,
+                    "outcome": outcome,
+                    "note": note,
+                    "vendor_id": job.get("vendor_id"),
+                    "at": now.isoformat(),
+                    "reservations": view.reservations,
+                },
+                view.reservations[:3],
+            )
+            answers = []
+            if outcome == "fixed":
+                due = now + timedelta(minutes=aftercare.rules()["ask_again_after_minutes"])
+                facts = [
+                    f"{who} reports the {thing} is fixed" + (f" ({note[:160]})" if note else ""),
+                    "ask the guest to confirm that it works now; the case closes only when the guest confirms",
+                ]
+                for res in guests[:3]:
+                    answers.append(
+                        await self._after_visit_reply(emit, budget, res, "ask", thing, facts, ["reply_guest"])
+                    )
+                emit(
+                    "case.waiting",
+                    "brain",
+                    f"Waiting for the guest to confirm the fix; asking again at {due:%a %H:%M}",
+                    {
+                        "waiting": "waiting_guest",
+                        "about": "fix_confirmation",
+                        "job_id": job_id,
+                        "confirm_by": due.isoformat(),
+                        "at": now.isoformat(),
+                    },
+                )
+            else:
+                vendor = self._second_visit(emit, job_ev.case_id, job, view, city, prio, f"{who} could not fix it", now)
+                facts, upd = self._visit_facts(who, thing, note, vendor, prio, now)
+                executed = ["create_job", "reply_guest"] if vendor else ["reply_guest"]
+                for res in guests[:3]:
+                    when = when_text(upd, now, res.get("language") or "en")
+                    answers.append(
+                        await self._after_visit_reply(
+                            emit, budget, res, "again", thing, facts, executed, when, booked=bool(vendor)
+                        )
+                    )
+            self._case_state(emit, job_ev.case_id)
+            meter = self._finish_run(emit, budget, t0, trace_id, "visit_report")
+            root.set_attribute("spare_key.case_id", job_ev.case_id)
+            self._span_metrics(root, run_id, meter)
+        return RunResult(
+            run_id,
+            job_ev.case_id,
+            "\n\n".join(answers),
+            trace_id,
+            len(self.store.list(run_id=run_id)),
+            "visit_report",
+            self.use_llm,
+            meter=meter,
+        )
+
+    async def _fix_answer(
+        self, answer: str, text: str, case_id: str, info: dict, res: dict, emit, budget: RunBudget, at: datetime
+    ) -> str:
+        """The guest answered 'is it fixed?'. yes: tell the guest, then close. no: reopen and book the next visit."""
+        now = max(at, datetime.fromisoformat(info["reported_at"]))
+        view, _, city, prio = self._case_env(case_id)
+        thing = self._thing(view.case_type)
+        name = res.get("guestFirstName", "")
+        if answer == "yes":
+            emit(
+                "fix.confirmed",
+                "guest",
+                f"{name} confirms the {thing} works again",
+                {"job_id": info["job_id"], "at": now.isoformat(), "reservation_id": res["id"]},
+                [res["id"]],
+            )
+            facts = [f"the guest confirms the {thing} works again", "the case is closed now"]
+            reply = await self._after_visit_reply(emit, budget, res, "closed", thing, facts, ["reply_guest"], text=text)
+            emit(
+                "case.resolved",
+                "brain",
+                "Fixed and confirmed by the guest; the guest has been told",
+                {"note": "fix confirmed by the guest", "confirmed_by": "guest", "at": now.isoformat()},
+            )
+        else:
+            emit(
+                "fix.rejected",
+                "guest",
+                f"{name} says the {thing} still does not work",
+                {"job_id": info["job_id"], "at": now.isoformat(), "reservation_id": res["id"]},
+                [res["id"]],
+            )
+            emit("case.reopened", "brain", "Reopened: the guest says it still does not work", {"at": now.isoformat()})
+            job = next(
+                e.payload
+                for e in self.store.list(case_id=case_id)
+                if e.type == "job.created" and e.payload.get("job_id") == info["job_id"]
+            )
+            vendor = self._second_visit(
+                emit, case_id, job, view, city, prio, "the guest says it still does not work", now
+            )
+            who = job.get("vendor") or job.get("team") or "the technician"
+            facts, upd = self._visit_facts(who, thing, "the guest says it still does not work", vendor, prio, now)
+            executed = ["create_job", "reply_guest"] if vendor else ["reply_guest"]
+            when = when_text(upd, now, res.get("language") or "en")
+            reply = await self._after_visit_reply(
+                emit, budget, res, "again", thing, facts, executed, when, booked=bool(vendor), text=text
+            )
+        self._case_state(emit, case_id)
+        return reply
+
+    async def confirmation_check(self, at: datetime | None = None) -> list[RunResult]:
+        """Ask again when a guest has not confirmed a reported fix in time; after the last reminder a person from
+        Guest Communication calls the guest. No answer is not a yes: the case stays open."""
+        now = at or snapshot_now()
+        evs = self.store.list()
+        limit = aftercare.rules()["reminders_before_call"]
+        out: list[RunResult] = []
+        for cid in dict.fromkeys(e.case_id for e in evs if e.type == "visit.reported" and e.case_id):
+            info = aftercare.waiting([e for e in evs if e.case_id == cid])
+            if not info or info["handed_over"] or not info["confirm_by"]:
+                continue
+            if datetime.fromisoformat(info["confirm_by"]) > now:
+                continue
+            run_id = uuid.uuid4().hex[:12]
+            emit = self._emitter(run_id, [cid])
+            t0 = time.perf_counter()
+            budget = RunBudget(self.rails())
+            with tracing.stage("brain.confirmation_check", run_id=run_id) as root:
+                trace_id = tracing.current_trace_id()
+                view, guests, _, _ = self._case_env(cid)
+                thing = self._thing(view.case_type)
+                answers = []
+                if info["reminders"] < limit:
+                    n = info["reminders"] + 1
+                    due = now + timedelta(minutes=aftercare.rules()["ask_again_after_minutes"])
+                    facts = [
+                        f"the technician reported the {thing} fixed; we have not heard back from the guest",
+                        "ask the guest whether it works now",
+                    ]
+                    for res in guests[:3]:
+                        answers.append(
+                            await self._after_visit_reply(emit, budget, res, "remind", thing, facts, ["reply_guest"])
+                        )
+                    emit(
+                        "reminder.sent",
+                        "brain",
+                        f"Reminder {n}: no answer from the guest since the fix was reported",
+                        {"job_id": info["job_id"], "n": n, "at": now.isoformat()},
+                    )
+                    emit(
+                        "case.waiting",
+                        "brain",
+                        f"Waiting for the guest to confirm the fix; asking again at {due:%a %H:%M}",
+                        {
+                            "waiting": "waiting_guest",
+                            "about": "fix_confirmation",
+                            "job_id": info["job_id"],
+                            "confirm_by": due.isoformat(),
+                            "at": now.isoformat(),
+                        },
+                    )
+                else:
+                    emit(
+                        "confirmation.missing",
+                        "brain",
+                        f"No answer after {info['reminders']} reminder(s): Guest Communication calls the guest. "
+                        "No answer is not a yes; the case stays open",
+                        {"job_id": info["job_id"], "reminders": info["reminders"], "at": now.isoformat()},
+                    )
+                    emit(
+                        "case.waiting",
+                        "brain",
+                        "A person from Guest Communication calls the guest to confirm the fix",
+                        {"waiting": "needs_human", "about": "fix_confirmation", "job_id": info["job_id"]},
+                    )
+                self._case_state(emit, cid)
+                meter = self._finish_run(emit, budget, t0, trace_id, "confirmation_check")
+                root.set_attribute("spare_key.case_id", cid)
+                self._span_metrics(root, run_id, meter)
+            out.append(
+                RunResult(
+                    run_id,
+                    cid,
+                    "\n\n".join(answers),
+                    trace_id,
+                    len(self.store.list(run_id=run_id)),
+                    "confirmation_check",
+                    self.use_llm,
+                    meter=meter,
+                )
+            )
+        return out
+
+    def _finish_run(self, emit, budget: RunBudget, t0: float, trace_id, mode: str) -> dict:
+        meter = budget.meter()
+        emit(
+            "budget.status",
+            "meter",
+            f"{meter['tokens']} tokens · ${meter['cost_usd']:.4f} · {meter['seconds']}s",
+            meter,
+        )
+        emit(
+            "run.completed",
+            "brain",
+            f"Done in {time.perf_counter() - t0:.1f}s",
+            {"duration_ms": round((time.perf_counter() - t0) * 1000), "trace_id": trace_id, "mode": mode},
+        )
+        return meter
 
     def _span_metrics(self, root, run_id: str, meter: dict) -> None:
         """Run metrics on the root span and as Phoenix trace annotations (evidence of behaviour)."""
@@ -416,7 +938,7 @@ class Brain:
     # ---------------- guardrails and metering ----------------
     def _may_call(self, agent: str, budget: RunBudget, emit) -> bool:
         """Ask the budget before a model step. A breach writes guardrail.tripped and the step falls back."""
-        if not SETTINGS.use_llm:
+        if not self.use_llm:
             return False
         if budget.tripped and budget.rails.on_breach == "stop":
             return False
@@ -493,7 +1015,7 @@ class Brain:
                 )
         emit(
             "answer.sent",
-            "investigator_agent" if SETTINGS.use_llm else "investigator(fallback)",
+            "investigator_agent" if self.use_llm else "investigator(fallback)",
             "Answer to the operator",
             {"text": answer[:3000]},
             ids,
@@ -618,6 +1140,96 @@ class Brain:
 
         return cb
 
+    # ---------------- guest photo ----------------
+    async def _photo_read(
+        self, photo: tuple[bytes, str], text: str, rid: str, res: dict, chain_ids: list[str], emit, budget: RunBudget
+    ) -> dict:
+        """Store the photo, describe it with the vision model and match it with knowledge and earlier jobs."""
+        data, mime = photo
+        meta = photos.save(data, mime)
+        pid, unit_id = meta["photo_id"], res["unitId"]
+        emit(
+            "photo.received", "guest", f"{res['guestFirstName']} sent a photo ({meta['bytes'] // 1024} KB)", meta, [rid]
+        )
+        shot: dict = {"photo_id": pid, "meta": meta, "finding": None, "related": None, "note": ""}
+        if not (SETTINGS.gemini_api_key and self._may_call("vision_agent", budget, emit)):
+            emit(
+                "photo.unread",
+                "vision_agent",
+                "Photo stored; no model to describe it, a person has to look at it",
+                {"photo_id": pid},
+                [rid],
+            )
+            return shot
+        emit("agent.started", "vision_agent", "Vision agent reads the photo", {"photo_id": pid})
+        finding, usage = await vision.extract(data, mime, text, context=f"Flat: {res['unitName']}", budget=budget)
+        tokens = usage["input_tokens"] + usage["output_tokens"] + usage["thinking_tokens"]
+        emit(
+            "usage.recorded",
+            "meter",
+            f"vision_agent: {tokens} tokens · ${usage['cost_usd']:.5f}",
+            {"agent": "vision_agent", **usage, "run_tokens": budget.tokens, "run_cost_usd": round(budget.cost, 6)},
+        )
+        if finding is None:
+            emit(
+                "photo.unread",
+                "vision_agent",
+                f"The photo could not be read ({usage.get('error', 'no answer')}); a person has to look at it",
+                {"photo_id": pid, "error": usage.get("error")},
+                [rid],
+            )
+            return shot
+        rel = vision.related(finding, pack(), unit_id, chain_ids)
+        shot.update(finding=finding.model_dump(), related=rel, note=vision.note(finding, rel))
+        emit(
+            "photo.analysed",
+            "vision_agent",
+            f"{finding.description[:140]} · matches the message: {finding.matches_text}",
+            {"photo_id": pid, **finding.model_dump(), "related": rel},
+            [rid, unit_id],
+        )
+        return shot
+
+    def _photo_attach(self, shot: dict, rid: str, unit_id: str, emit) -> None:
+        """Once the case exists: link the photo, record its facts, flag a mismatch, link what it matches."""
+        pid, f = shot["photo_id"], shot.get("finding")
+        emit(
+            "photo.attached",
+            "vision_agent",
+            f"Photo {pid} added to the case",
+            {"photo_id": pid, "read": bool(f)},
+            [rid],
+        )
+        if not f:
+            return
+        for fact in f["facts"][:6]:
+            emit(
+                "fact.recorded",
+                "vision_agent",
+                f"{fact['predicate']} = {fact['value']} (photo)",
+                {**fact, "source": f"photo:{pid}"},
+                [unit_id],
+            )
+        if f["matches_text"] == "no":
+            emit(
+                "conflict.detected",
+                "vision_agent",
+                f"The photo does not show what the message says: {f['match_reason'][:160]}",
+                {"kind": "photo_vs_message", "photo_id": pid, "reason": f["match_reason"]},
+                [unit_id],
+            )
+        rel = shot.get("related") or {}
+        ids = [k["id"] for k in rel.get("knowledge", [])] + [j["id"] for j in rel.get("jobs", [])]
+        if ids:
+            emit(
+                "photo.matched",
+                "vision_agent",
+                f"Photo relates to {len(rel.get('knowledge', []))} knowledge entr(ies) and "
+                f"{len(rel.get('jobs', []))} earlier job(s) in this flat",
+                {"photo_id": pid, **rel},
+                ids,
+            )
+
     # ---------------- guest case ----------------
     async def _guest_case(
         self,
@@ -627,6 +1239,10 @@ class Brain:
         case_ref: list[str | None],
         budget: RunBudget,
         budget_eur: float | None = None,
+        *,
+        photo: tuple[bytes, str] | None = None,
+        photo_out: dict | None = None,
+        at: datetime | None = None,
     ) -> str:
         p = pack()
         res = p.reservation_view(rid)
@@ -662,6 +1278,24 @@ class Brain:
             mem.to_payload(),
             [rid, *[c["case_id"] for c in mem.open_cases]],
         )
+
+        # after the visit: is this the guest's answer to "is it fixed?" (aftercare.py)
+        pending_fix = self._waiting_fix(rid)
+        if pending_fix and not photo:
+            answer = await self._read_fix_answer(text, emit, budget)
+            if answer != "unclear":
+                case_ref[0] = pending_fix[0]
+                return await self._fix_answer(answer, text, *pending_fix, res, emit, budget, at or snapshot_now())
+
+        # 0. photo: read it before anything classifies the message, so every later step sees what it shows
+        shot: dict | None = None
+        if photo:
+            with tracing.stage("vision"):
+                shot = await self._photo_read(photo, text, rid, res, chain_ids, emit, budget)
+            if photo_out is not None:
+                photo_out.update(shot)
+            if shot.get("note"):
+                text = f"{text}\n[{shot['note']}]"
 
         # 1. fast classifier
         with tracing.stage("classify"):
@@ -720,7 +1354,8 @@ class Brain:
         )
 
         # 3. case manager: one case per guest; same building + type within the window -> building incident
-        now = datetime.now(UTC)
+        now = at or datetime.now(UTC)
+        clock = at or snapshot_now()  # operational time: night rules, arrivals, promises
         picked = next((c for c in mine if triage and c["case_id"] == triage.continues_case_id), None)
         existing = picked or next((c for c in reversed(mine) if c.get("case_type") == case_type), None)
         follow_reason = "triage: same problem" if picked else ("same case type" if existing else "")
@@ -747,6 +1382,7 @@ class Brain:
                 {
                     "case_type": case_type,
                     "priority": prio,
+                    "opened_at": now.isoformat(),
                     "reservation_id": rid,
                     "unit_id": res["unitId"],
                     "building_id": building_id,
@@ -835,12 +1471,15 @@ class Brain:
                     [building_id, *[c.get("reservation_id") for c in peers]],
                 )
 
+        if shot:
+            self._photo_attach(shot, rid, res["unitId"], emit)
+
         # 4. deterministic detectors
         findings: list[str] = []
         lock_alerts: list[dict] = []
         with tracing.stage("detectors"):
             for f in detectors.low_lock_battery(p, res["unitId"]):
-                tonight = detectors.arrivals_tonight(p, res["unitId"])
+                tonight = detectors.arrivals_tonight(p, res["unitId"], clock)
                 lock_alerts.append(
                     {"lock_id": f.payload["id"], "battery": f.payload["battery"], "tonight": bool(tonight)}
                 )
@@ -869,6 +1508,22 @@ class Brain:
             for f in detectors.amenity_conflicts(p, res["unitId"], conflict_text):
                 emit("conflict.detected", "detector:fact_conflict", f.summary, f.payload, f.refs)
                 findings.append("conflict: " + f.summary)
+            for f in detectors.auto_reply_conflicts(p, rid, res["unitId"]):
+                emit("conflict.detected", "detector:auto_reply", f.summary, f.payload, f.refs)
+                findings.append("conflict: " + f.summary)
+            for k in knowledge:
+                if k["stale"]:
+                    emit(
+                        "conflict.detected",
+                        "detector:stale_knowledge",
+                        f"Knowledge '{k['title']}' is out of date: {k['stale']}",
+                        {"knowledge_id": k["id"], "reason": k["stale"]},
+                        [k["id"], res["unitId"]],
+                    )
+                    findings.append(f"stale knowledge: {k['title']} ({k['stale']})")
+            for f in detectors.broken_promises(p, rid, clock):
+                emit("detector.fired", "detector:broken_promise", f.summary, f.payload, f.refs)
+                findings.append(f.summary)
             for f in detectors.double_bookings(p, res["unitId"]):
                 emit("detector.fired", "detector:double_booking", f.summary, f.payload, f.refs)
                 findings.append(f.summary)
@@ -887,13 +1542,7 @@ class Brain:
                     [building_id or res["unitId"]],
                 )
                 findings.append(f.summary)
-            repeat = [
-                j
-                for j in p.jobs
-                if j.get("unitResourceId") == res["unitId"]
-                and j.get("department") == "maintenance"
-                and case_type.split("_")[0] in f"{j.get('name', '')} {j.get('notes', '')}".lower()
-            ]
+            repeat = detectors.repeat_failures(p, res["unitId"], case_type)
             if repeat:
                 emit(
                     "detector.fired",
@@ -935,7 +1584,7 @@ class Brain:
         ev_index = self._evidence_index(emit.run_id, knowledge, prec)
         emit(
             "agent.output",
-            "investigator_agent" if SETTINGS.use_llm else "investigator(fallback)",
+            "investigator_agent" if self.use_llm else "investigator(fallback)",
             "Evidence collected",
             {"evidence": evidence[:3000], "evidence_ids": len(ev_index)},
             [res["unitId"]],
@@ -943,7 +1592,14 @@ class Brain:
 
         # 6. planner agent chooses from allowed steps; guards decide
         steps = allowed_steps(case_type)
-        _, hint_opts = dispatch.search(case_type, city, snapshot_now(), priority=prio, budget_left=money_left)
+        _, hint_opts = dispatch.search(
+            case_type,
+            city,
+            clock,
+            priority=prio,
+            budget_left=money_left,
+            calendar=workload_calendar(self.store.list(), dispatch.directory(), clock),
+        )
         vendor_hint = "\n".join(f"- {o.name}: {o.why}" for o in hint_opts) or "- none (internal team)"
         plan: Plan | None = None
         if self._may_call("planner_agent", budget, emit):
@@ -979,13 +1635,13 @@ class Brain:
         plan = self._with_lock_job(plan, lock_alerts, ev_index, emit)
         emit(
             "agent.output",
-            "planner_agent" if SETTINGS.use_llm else "planner(fallback)",
+            "planner_agent" if self.use_llm else "planner(fallback)",
             plan.summary[:200],
             {"plan": plan.model_dump()},
         )
-        planner_actor = "planner_agent" if SETTINGS.use_llm else "planner(fallback)"
+        planner_actor = "planner_agent" if self.use_llm else "planner(fallback)"
         executed: list[str] = []
-        night = detectors.is_night(snapshot_now())
+        night = detectors.is_night(clock)
         incident_job_exists = incident_cases and any(
             e.type == "job.created" and e.case_id in incident_cases for e in self.store.list()
         )
@@ -1060,7 +1716,9 @@ class Brain:
                 job_categories.add(category or case_type)
             vendor: dispatch.Option | None = None
             if st.step == "create_job":
-                vendor, blocked_why = self._book_vendor(emit, category or case_type, city, prio, money_left, set())
+                vendor, blocked_why = self._book_vendor(
+                    emit, category or case_type, city, prio, money_left, self._failed_on(case_ref[0]), now=clock
+                )
                 if blocked_why:
                     emit(
                         "guard.blocked",
@@ -1102,6 +1760,7 @@ class Brain:
                         "vendor_id": vendor.vendor_id if vendor else None,
                         "vendor": vendor.name if vendor else None,
                         "eta": vendor.eta if vendor else None,
+                        "end": vendor.finish if vendor else None,
                         "est_cost_eur": vendor.est_cost_eur if vendor else 0,
                         "price_assumed": vendor.assumed_price if vendor else False,
                         "budget_left_eur": money_left,
@@ -1127,7 +1786,7 @@ class Brain:
             f"After the plan: {committed:.0f} of {money_total:.0f} EUR committed",
             {"budget_eur": money_total, "committed_eur": committed, "left_eur": round(money_total - committed, 2)},
         )
-        snap = snapshot_now()
+        snap = clock
         upd = next_update(prio, snap)
         facts = [f"{s.step}: {s.why}" for s in plan.steps if s.step in executed] + [plan.summary]
         facts += [
@@ -1156,9 +1815,12 @@ class Brain:
         evidence: str,
         scope_note: str,
         when: str,
+        *,
+        fallback: str | None = None,
     ) -> str:
         lang = res["language"] or "en"
         name = res["guestFirstName"]
+        template = fallback or fallback_reply(lang, name, executed, when)
         reply = ""
         if "reply_guest" in executed and self._may_call("writer_agent", budget, emit):
             emit("agent.started", "writer_agent", "Writer drafts the guest reply", {})
@@ -1173,7 +1835,7 @@ class Brain:
                 self._agent_cb(emit),
                 budget,
             )
-        reply = reply.strip() or fallback_reply(lang, name, executed, when)
+        reply = reply.strip() or template
         team_text = "\n".join(x.text for x in mem.team_lines)
         facts_only = "\n".join(facts) + "\n" + team_text + "\n" + evidence[:3000]
         grounding = facts_only + "\n" + "\n".join(x.text for x in mem.guest_lines) + "\n" + text
@@ -1197,7 +1859,7 @@ class Brain:
                 if second.ok:
                     reply, review, final = rr.revised_reply.strip(), second, "reviewer_agent"
         if not review.ok:
-            reply = fallback_reply(lang, name, executed, when)
+            reply = template
             review, final = (
                 reviewer.check(reply, grounding + "\n" + when, executed, facts_only + "\n" + when),
                 "template",
@@ -1215,17 +1877,17 @@ class Brain:
                 "claims": [c.__dict__ for c in first.claims][:20],
             },
         )
-        if LEAK.search(reply):
+        if leaks(reply):  # contact data, code patterns, and the access codes known from the data
             emit(
                 "guard.blocked",
                 "leak_filter",
                 "Reply contained contact data or a code; replaced by template",
                 {},
             )
-            reply = fallback_reply(lang, name, executed, when)
+            reply = template
         emit(
             "reply.sent",
-            "writer_agent" if final != "template" and SETTINGS.use_llm else "writer(fallback)",
+            "writer_agent" if final != "template" and self.use_llm else "writer(fallback)",
             "Reply sent to the guest",
             {"text": reply, "reviewed": final},
             [res["id"]],
@@ -1233,11 +1895,33 @@ class Brain:
         return reply
 
     def _book_vendor(
-        self, emit, category: str, city: str, prio: str, money_left: float, exclude: set[str]
+        self,
+        emit,
+        category: str,
+        city: str,
+        prio: str,
+        money_left: float,
+        exclude: set[str],
+        *,
+        now: datetime | None = None,
     ) -> tuple[dispatch.Option | None, str]:
-        """Search vendors for a job. Returns (vendor or None, blocked reason or '')."""
+        """Search every resource for a job against its workload. Returns (resource or None, blocked reason or '')."""
+        now = now or snapshot_now()
+        cal = workload_calendar(self.store.list(), dispatch.directory(), now)
+        deadline = now + timedelta(minutes=playbook()["sla_minutes"][prio])
+        day_left = self.day_left()
+        ticket_left = money_left
+        if day_left is not None and day_left < money_left:
+            money_left = day_left  # the daily repair budget is the tighter limit
         chosen, options = dispatch.search(
-            category, city, snapshot_now(), priority=prio, budget_left=money_left, exclude=exclude
+            category,
+            city,
+            now,
+            priority=prio,
+            budget_left=money_left,
+            exclude=exclude,
+            calendar=cal,
+            deadline=deadline,
         )
         if not options:
             return None, ""  # nobody external does this category: the internal team takes it
@@ -1250,7 +1934,13 @@ class Brain:
                 "category": category,
                 "budget_left_eur": money_left,
                 "chosen": chosen.vendor_id if chosen else None,
+                "rule": "earliest finish, then least booked today, then price"
+                if prio in ("P1", "P2")
+                else "cheapest that finishes before the deadline, else earliest finish",
+                "deadline": deadline.isoformat(),
                 "options": [o.to_dict() for o in options],
+                "ticket_left_eur": ticket_left,
+                "day_left_eur": day_left,
             },
         )
         if chosen:
@@ -1258,11 +1948,29 @@ class Brain:
         priced = [o for o in options if o.available and o.est_cost_eur is not None]
         if priced:
             cheapest = min(priced, key=lambda o: o.est_cost_eur)
+            which = "the daily repair budget" if money_left < ticket_left else "the ticket budget"
             return None, (
-                f"no vendor fits the ticket budget (cheapest {cheapest.name} about {cheapest.est_cost_eur:.0f} EUR, "
+                f"no vendor fits {which} (cheapest {cheapest.name} about {cheapest.est_cost_eur:.0f} EUR, "
                 f"{money_left:.0f} EUR left): needs human approval for more budget"
             )
         return None, "no vendor available in the next 7 days: needs a human decision"
+
+    def _failed_on(self, case_id: str | None) -> set[str]:
+        """Vendors that dropped out of a job on this ticket: never booked again for it."""
+        if not case_id:
+            return set()
+        return {
+            e.payload["vendor_id"]
+            for e in self.store.list(case_id=case_id)
+            if e.type == "job.disrupted" and e.payload.get("vendor_id")
+        }
+
+    def day_left(self) -> float | None:
+        """Repair money left today: the day budget minus what technicians and vendors booked in this store charge
+        (a dropped-out visit costs nothing, a visit that did not fix the problem is still paid)."""
+        if self.day_budget_eur is None:
+            return None
+        return round(self.day_budget_eur - repair_spend(self.store.list()), 2)
 
     def _case_state(self, emit, case_id: str) -> None:
         view = current(case_id, self.store.list(case_id=case_id))
