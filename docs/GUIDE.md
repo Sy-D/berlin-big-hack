@@ -147,5 +147,3 @@ GCE VM running Caddy as reverse proxy, Cloud SQL, Identity-Aware Proxy (IAP), Wa
 - **Closing beat:** the final confirmation loop between Poppy and the case brain is still being wired end to end.
 - **Split case models:** `backend/api` (PostgreSQL) and `backend/case-brain` (SQLite event log + Neo4j) still store
   cases separately.
-- **Stress lab runner:** saved stress runs are viewable in the office console; triggering new runs from the current
-  layout still needs the runner ported.
