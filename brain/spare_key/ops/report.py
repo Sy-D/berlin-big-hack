@@ -1,11 +1,10 @@
-"""KPI report: the 14 situations replayed with and without the morning check, then the stress scenarios with costs.
+"""KPI report: the 14 situations replayed with and without the morning check.
 
 Run: make eval   (or: ARBIO_DATA_DIR=... uv run python -m spare_key.ops.report)
 Assumption printed with the numbers: planned jobs are done when the dispatch plan finishes them.
 """
 
 from .replay import replay, summary
-from .stress import run
 from .world import load
 
 
@@ -26,18 +25,7 @@ def main() -> None:
             f" (median {s['median_lead_hours_of_those']} h ahead)\n"
             f"    events that arrived to a case with a plan: {s['landed_in_planned_case']} of {s['problem_events']}"
         )
-    print(f"  assumption: {rows[1][1]['assumption']}\n")
-    out = run()
-    cascade = f"plan + {out['methods'][4]}"
-    print("Stress scenarios (cost for the replayed week, EUR)")
-    for name, r in out["scenarios"].items():
-        nop, c4 = r["cost"]["no plan (people write)"], r["cost"][cascade]
-        print(
-            f"  {name}\n    bad outcomes {r['bad_outcomes']['no_plan']} -> {r['bad_outcomes']['plan']}"
-            f" of {r['bad_outcomes']['possible']}; late jobs {r['late_jobs']} of {r['jobs']};"
-            f" cost {nop['total_eur']:.0f} -> {c4['total_eur']:.0f} (AI {c4.get('ai', 0):.2f})"
-        )
-    print("  every number's basis: spare_key/ops/assumptions.py (COSTS)")
+    print(f"  assumption: {rows[1][1]['assumption']}")
 
 
 if __name__ == "__main__":

@@ -45,7 +45,7 @@ traces: ## open Phoenix
 test: ## unit + end-to-end tests (no keys, no containers needed)
 	unset VIRTUAL_ENV; ARBIO_DATA_DIR=$(ARBIO_DATA_HOST_DIR) GRAPH_ENABLED=0 USE_LLM=0 CLASSIFIER_ENABLED=0 uv run pytest -q
 
-eval: ## replay the 14 situations with and without the morning check, then stress scenarios with costs
+eval: ## replay the 14 situations with and without the morning check
 	unset VIRTUAL_ENV; ARBIO_DATA_DIR=$(ARBIO_DATA_HOST_DIR) uv run python -m spare_key.ops.report
 
 lint: ## ruff
