@@ -193,7 +193,7 @@ Thinking is `low` everywhere except `deep`; `deep` also doubles the run time lim
 Why `balanced` is the default: the investigator only routes tool calls and summarises their results. On the main
 model it was the slowest step (16 s); the small model does the same in under 3 s. The planner decides money,
 compensation and hand-over to a human, and the vision agent has to read small text such as error codes, so those two
-keep the main model. A teammate's stress run saw the `fast` planner pay compensation itself (within the playbook's
+keep the main model. A test run saw the `fast` planner pay compensation itself (within the playbook's
 limit) where `standard` handed it to a human.
 
 ### Jev fast path
@@ -219,7 +219,7 @@ IPv6 first. It now uses one keep-alive client over IPv4 (`JEV_FORCE_IPV4`), conn
 
 Golden evaluation with live models (12 scenarios): `fast` 1.0 and `balanced` 1.0 (12 of 12 each), `standard` 0.983 (11 of 12; one reply used a phrase the scenario forbids). One run per profile, so a single miss is within noise. The golden set checks
 routing, guards, budgets and reply claims; it does not judge how generous a decision was, so compensation and
-hand-over choices still need the stress comparison.
+hand-over choices still need a separate comparison.
 
 Where tokens go: the investigator uses about 11 000 to 13 000 tokens per call (2 to 3 model requests carrying tool
 results); the planner about 2 400; triage and writer about 900 to 1 400. Trimming tool results is the next saving.

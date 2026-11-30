@@ -57,12 +57,6 @@
                 <path d="M7 3v4m10-4v4M3 10h18" /></svg
               >Calendar
             </button>
-            <button data-view="stress">
-              <svg viewBox="0 0 24 24">
-                <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" />
-                <path d="M7 15h10" /></svg
-              >Stress lab
-            </button>
           </nav>
         </div>
         <div class="side-bottom">
@@ -372,33 +366,6 @@
               </div>
               <div class="board-body" id="unscheduledRows"></div>
             </section>
-          </div>
-        </section>
-        <section class="section-view" id="view-stress" aria-label="Stress lab">
-          <div class="st-hero" id="stressHero"></div>
-          <p class="st-legend">
-            Each test plays real guest situations against the agent's reasoning techniques, with
-            guests and technicians played by an AI. A repair counts as solved only when the guest
-            confirms it works. Dots: the judge's score out of 5. Time: how long the agent takes per
-            reply.
-          </p>
-          <div class="st-grid" id="stressCards">
-            <div class="empty">Loading saved tests…</div>
-          </div>
-          <div class="card st-viewer" id="stressViewer" hidden>
-            <div class="board-head">
-              <div>
-                <h2 id="stressTitle">Saved test</h2>
-                <p id="stressSub"></p>
-              </div>
-              <div class="service-actions">
-                <a class="mini-btn" id="stressOpen" target="_blank" rel="noopener"
-                  >Open in a new tab</a
-                >
-                <button class="mini-btn" type="button" id="stressClose">Close</button>
-              </div>
-            </div>
-            <iframe id="stressFrame" class="st-frame" title="Saved stress test report"></iframe>
           </div>
         </section>
       </main>
