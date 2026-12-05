@@ -19,7 +19,7 @@
     "@sparekey/playbook": "workspace:*",
     "@vonage/verify2": "1.23.1",
     "better-auth": "1.7.28",
-    "hono": "4.13.22",
+    "hono": "4.13.23",
     "ipaddr.js": "2.5.0",
     "libphonenumber-js": "1.13.17",
     "nodemailer": "10.6.1",
